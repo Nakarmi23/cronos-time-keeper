@@ -31,7 +31,7 @@ type Env struct {
 // Run executes the command tree with args (without the program name) and
 // returns the process exit code.
 func Run(args []string, env Env) int {
-	cfg, err := config.Init(env.ConfigPath)
+	cfg, err := loadConfig(env)
 	if err != nil {
 		printError(env.Stderr, err)
 		return 1
@@ -52,8 +52,24 @@ func Run(args []string, env Env) int {
 	return 0
 }
 
-// app is the state shared by the commands of one run. The config is loaded,
-// with its defaults written, before anything else. The service is opened
+// loadConfig reads the config file and writes the defaults of any unset
+// settings into it. Failing to save them is only a warning: the defaults
+// still apply to this run.
+func loadConfig(env Env) (config.Config, error) {
+	cfg, err := config.Load(env.ConfigPath)
+	if err != nil {
+		return config.Config{}, err
+	}
+	if cfg.FillDefaults() {
+		if err := config.Save(env.ConfigPath, cfg); err != nil {
+			fmt.Fprintf(env.Stderr, "cronos: warning: could not save config defaults, using them for this run only: %v\n", err)
+		}
+	}
+	return cfg, nil
+}
+
+// app is the state shared by the commands of one run. The config is loaded
+// before anything else. The service is opened
 // before any command runs (help and other built-ins skip it) and closed when
 // the run ends.
 type app struct {

@@ -141,3 +141,43 @@ func TestHandWrittenValuesAreNormalised(t *testing.T) {
 		t.Errorf("week_start = %q, want sunday", got)
 	}
 }
+
+func TestUnwritableConfigWarnsAndUsesDefaults(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
+	db := tempDB(t)
+	dir := filepath.Join(filepath.Dir(db), "config")
+	if err := os.Mkdir(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+
+	r := runCLIAt(t, db, "client", "add", "Acme", "--json")
+
+	if r.code != 0 {
+		t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
+	}
+	if !strings.Contains(r.stderr, "warning") || !strings.Contains(r.stderr, "config") {
+		t.Errorf("stderr does not warn that the config could not be saved:\n%s", r.stderr)
+	}
+	if got := decodeJSON[map[string]any](t, r.stdout)["currency"]; got != "USD" {
+		t.Errorf("currency = %#v, want the USD default", got)
+	}
+}
+
+func TestConfigSetFailsWhenConfigIsUnwritable(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
+	db := tempDB(t)
+	dir := filepath.Join(filepath.Dir(db), "config")
+	if err := os.Mkdir(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+
+	if r := runCLIAt(t, db, "config", "set", "week_start", "sunday"); r.code == 0 {
+		t.Errorf("exit 0, want non-zero; stderr: %s", r.stderr)
+	}
+}

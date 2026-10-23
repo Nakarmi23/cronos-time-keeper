@@ -108,27 +108,17 @@ func DefaultPath() (string, error) {
 	return filepath.Join(home, ".config", "cronos", "config.toml"), nil
 }
 
-// Init loads the config file at path and writes the defaults of any unset
-// settings that have one, creating the file if needed. Settings already in
-// the file are kept.
-func Init(path string) (Config, error) {
-	c, err := Load(path)
-	if err != nil {
-		return Config{}, err
-	}
+// FillDefaults sets every unset setting that has a default and reports
+// whether anything changed. Settings already set are kept.
+func (c *Config) FillDefaults() bool {
 	changed := false
 	for _, k := range keys {
-		if f := k.field(&c); *f == "" && k.def != "" {
+		if f := k.field(c); *f == "" && k.def != "" {
 			*f = k.def
 			changed = true
 		}
 	}
-	if changed {
-		if err := Save(path, c); err != nil {
-			return Config{}, err
-		}
-	}
-	return c, nil
+	return changed
 }
 
 // Load reads the config file at path. A missing file is an empty Config.
