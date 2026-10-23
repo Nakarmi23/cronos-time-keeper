@@ -286,6 +286,16 @@ func clientByID(ctx context.Context, q queryer, id int64) (Client, error) {
 	return matches[0], nil
 }
 
+// activeClientByID is clientByID for a Client that Projects are joining,
+// which must not be archived.
+func activeClientByID(ctx context.Context, q queryer, id int64) (Client, error) {
+	c, err := clientByID(ctx, q, id)
+	if err == nil && c.Archived() {
+		return Client{}, fmt.Errorf("%w: client %q takes no projects; restore it first", ErrArchived, c.Name)
+	}
+	return c, err
+}
+
 // ResolveClient finds the one Client a reference names: an ID if the
 // reference is all digits (Slugs never are), otherwise a Slug or a name,
 // ignoring case. A reference that is one Client's Slug and another's name
@@ -319,11 +329,19 @@ func (s *Service) ResolveClient(ctx context.Context, ref string) (Client, error)
 	}
 }
 
-// ListClients returns the active (not archived) Clients sorted by name,
-// ignoring case.
-func (s *Service) ListClients(ctx context.Context) ([]Client, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+clientColumns+` FROM clients
-		WHERE archived_at IS NULL ORDER BY name_key, id`)
+// ClientFilter narrows ListClients.
+type ClientFilter struct {
+	IncludeArchived bool // archived Clients too, not only active ones
+}
+
+// ListClients returns the Clients that pass the filter sorted by name,
+// ignoring case: active ones only, unless it includes archived ones.
+func (s *Service) ListClients(ctx context.Context, f ClientFilter) ([]Client, error) {
+	query := `SELECT ` + clientColumns + ` FROM clients`
+	if !f.IncludeArchived {
+		query += ` WHERE archived_at IS NULL`
+	}
+	rows, err := s.db.QueryContext(ctx, query+` ORDER BY name_key, id`)
 	if err != nil {
 		return nil, fmt.Errorf("list clients: %w", err)
 	}

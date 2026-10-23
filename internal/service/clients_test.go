@@ -298,7 +298,7 @@ func TestListClientsSortsByNameIgnoringCase(t *testing.T) {
 		mustCreateClient(t, svc, service.NewClient{Name: name, Currency: "USD"})
 	}
 
-	clients, err := svc.ListClients(context.Background())
+	clients, err := svc.ListClients(context.Background(), service.ClientFilter{})
 	if err != nil {
 		t.Fatalf("ListClients: %v", err)
 	}
@@ -314,7 +314,7 @@ func TestListClientsSortsByNameIgnoringCase(t *testing.T) {
 func TestListClientsEmpty(t *testing.T) {
 	svc := newService(t)
 
-	clients, err := svc.ListClients(context.Background())
+	clients, err := svc.ListClients(context.Background(), service.ClientFilter{})
 	if err != nil {
 		t.Fatalf("ListClients: %v", err)
 	}

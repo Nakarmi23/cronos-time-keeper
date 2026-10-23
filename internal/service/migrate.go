@@ -42,6 +42,10 @@ var schemaMigrations = []string{
 		updated_at  TEXT    NOT NULL
 	);
 	CREATE UNIQUE INDEX projects_name_key ON projects (ifnull(client_id, 0), name_key)`,
+	// 3: archived_with_client marks a Project archived by its Client's
+	// archiving, so restoring the Client brings back only those Projects.
+	`ALTER TABLE projects ADD COLUMN archived_with_client INTEGER NOT NULL DEFAULT 0
+		CHECK (archived_with_client = 0 OR archived_at IS NOT NULL)`,
 }
 
 // migrate applies every migration newer than the database's schema version,
