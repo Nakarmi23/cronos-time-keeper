@@ -16,6 +16,7 @@ var (
 	ErrInvalidCurrency = errors.New("invalid currency")
 	ErrInvalidRate     = errors.New("invalid rate")
 	ErrAmbiguous       = errors.New("ambiguous reference")
+	ErrArchived        = errors.New("archived")
 )
 
 // AmbiguousError is returned when a reference matches more than one Client.

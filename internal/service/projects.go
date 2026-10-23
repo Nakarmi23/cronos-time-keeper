@@ -19,8 +19,11 @@ type Project struct {
 	Rate       *Money  // nil when the Project has no Rate of its own
 	Billable   bool
 	ArchivedAt *time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// ArchivedWithClient is set on a Project archived because its Client
+	// was, so restoring the Client brings it back.
+	ArchivedWithClient bool
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 // Personal reports whether the Project belongs to no Client.
@@ -54,6 +57,7 @@ type NewProject struct {
 // CreateProject adds a Project. Names are unique ignoring case within the
 // Project's Client, and Personal Projects form their own group. Slugs are
 // unique across all Projects and are generated and suffixed as for Clients.
+// An archived Client takes no new Projects.
 func (s *Service) CreateProject(ctx context.Context, in NewProject) (Project, error) {
 	p := Project{Name: strings.TrimSpace(in.Name)}
 	if p.Name == "" {
@@ -64,7 +68,7 @@ func (s *Service) CreateProject(ctx context.Context, in NewProject) (Project, er
 		if strings.TrimSpace(in.Currency) != "" {
 			return Project{}, fmt.Errorf("%w: a client's project uses the client's currency", ErrInvalidCurrency)
 		}
-		client, err := clientByID(ctx, s.db, in.ClientID)
+		client, err := activeClientByID(ctx, s.db, in.ClientID)
 		if err != nil {
 			return Project{}, err
 		}
@@ -145,6 +149,14 @@ func (p Project) ownerColumns() (clientID sql.NullInt64, currency sql.NullString
 	return sql.NullInt64{Int64: p.Client.ID, Valid: true}, sql.NullString{}
 }
 
+// clientID is the ID of the Project's Client, or 0 for a Personal Project.
+func (p Project) clientID() int64 {
+	if p.Personal() {
+		return 0
+	}
+	return p.Client.ID
+}
+
 // group names the set of Projects whose names must differ from this one's.
 func (p Project) group() string {
 	if p.Personal() {
@@ -176,6 +188,10 @@ type ProjectChanges struct {
 // its old Client's unless a Currency is given. Whenever the Currency
 // changes, the Project's own Rate is cleared with a warning, so 80 USD never
 // silently becomes 80 EUR, unless the same change sets a new Rate.
+//
+// A Project cannot move onto an archived Client. An archived Project that
+// moves counts as archived on its own from then on, so restoring its old
+// Client leaves it archived.
 func (s *Service) UpdateProject(ctx context.Context, id int64, ch ProjectChanges) (Project, []Warning, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -199,11 +215,11 @@ func (s *Service) UpdateProject(ctx context.Context, id int64, ch ProjectChanges
 			return Project{}, nil, err
 		}
 	}
-	oldCurrency := p.Currency
-	if ch.ClientID != nil {
-		p.Client = nil
+	oldCurrency, oldClientID := p.Currency, p.clientID()
+	if ch.ClientID != nil && *ch.ClientID != oldClientID {
+		p.Client, p.ArchivedWithClient = nil, false
 		if *ch.ClientID != 0 {
-			client, err := clientByID(ctx, tx, *ch.ClientID)
+			client, err := activeClientByID(ctx, tx, *ch.ClientID)
 			if err != nil {
 				return Project{}, nil, err
 			}
@@ -243,9 +259,11 @@ func (s *Service) UpdateProject(ctx context.Context, id int64, ch ProjectChanges
 
 	clientID, currency := p.ownerColumns()
 	_, err = tx.ExecContext(ctx, `
-		UPDATE projects SET name = ?, name_key = ?, slug = ?, client_id = ?, currency = ?, rate = ?, billable = ?, updated_at = ?
+		UPDATE projects SET name = ?, name_key = ?, slug = ?, client_id = ?, currency = ?, rate = ?, billable = ?,
+			archived_with_client = ?, updated_at = ?
 		WHERE id = ?`,
-		p.Name, nameKey(p.Name), p.Slug, clientID, currency, nullableRate(p.Rate), p.Billable, formatTime(p.UpdatedAt), p.ID)
+		p.Name, nameKey(p.Name), p.Slug, clientID, currency, nullableRate(p.Rate), p.Billable,
+		p.ArchivedWithClient, formatTime(p.UpdatedAt), p.ID)
 	switch {
 	case isUniqueViolation(err, "projects_name_key"):
 		return Project{}, nil, fmt.Errorf("%w by another project %s: %q", ErrDuplicateName, p.group(), p.Name)
@@ -314,18 +332,26 @@ func (s *Service) ResolveProject(ctx context.Context, ref string, clientID int64
 
 // ProjectFilter narrows ListProjects.
 type ProjectFilter struct {
-	ClientID int64 // only this Client's Projects; 0 for all, Personal included
+	ClientID        int64 // only this Client's Projects; 0 for all, Personal included
+	IncludeArchived bool  // archived Projects too, not only active ones
 }
 
-// ListProjects returns the active (not archived) Projects that pass the
-// filter, grouped by Client name with Personal Projects last, each group
+// ListProjects returns the Projects that pass the filter, active ones only
+// unless it includes archived ones, grouped by Client name with Personal Projects last, each group
 // sorted by name, ignoring case.
 func (s *Service) ListProjects(ctx context.Context, f ProjectFilter) ([]Project, error) {
-	query, args := `SELECT `+prefixed("p.", projectColumns)+` FROM projects p
-		LEFT JOIN clients c ON c.id = p.client_id
-		WHERE p.archived_at IS NULL`, []any{}
+	var where []string
+	var args []any
+	if !f.IncludeArchived {
+		where = append(where, `p.archived_at IS NULL`)
+	}
 	if f.ClientID != 0 {
-		query, args = query+` AND p.client_id = ?`, append(args, f.ClientID)
+		where, args = append(where, `p.client_id = ?`), append(args, f.ClientID)
+	}
+	query := `SELECT ` + prefixed("p.", projectColumns) + ` FROM projects p
+		LEFT JOIN clients c ON c.id = p.client_id`
+	if len(where) > 0 {
+		query += ` WHERE ` + strings.Join(where, ` AND `)
 	}
 	rows, err := s.db.QueryContext(ctx, query+` ORDER BY c.name_key IS NULL, c.name_key, p.name_key, p.id`, args...)
 	if err != nil {
@@ -338,7 +364,7 @@ func (s *Service) ListProjects(ctx context.Context, f ProjectFilter) ([]Project,
 	return projects, nil
 }
 
-const projectColumns = `id, name, slug, client_id, currency, rate, billable, archived_at, created_at, updated_at`
+const projectColumns = `id, name, slug, client_id, currency, rate, billable, archived_at, archived_with_client, created_at, updated_at`
 
 // prefixed qualifies each of a comma-separated list of columns with prefix,
 // e.g. "p.".
@@ -365,7 +391,7 @@ func scanProjects(ctx context.Context, q queryer, rows *sql.Rows) ([]Project, er
 				created, updated string
 			)
 			if err := rows.Scan(&r.p.ID, &r.p.Name, &r.p.Slug, &r.clientID, &r.currency, &r.rate,
-				&r.p.Billable, &archived, &created, &updated); err != nil {
+				&r.p.Billable, &archived, &r.p.ArchivedWithClient, &created, &updated); err != nil {
 				return err
 			}
 			if archived.Valid {

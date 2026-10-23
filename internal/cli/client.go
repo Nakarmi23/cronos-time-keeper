@@ -61,7 +61,7 @@ func (a *app) newClientListCmd() *cobra.Command {
 		Short: "List active Clients",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			clients, err := a.svc.ListClients(cmd.Context())
+			clients, err := a.svc.ListClients(cmd.Context(), service.ClientFilter{})
 			if err != nil {
 				return err
 			}
