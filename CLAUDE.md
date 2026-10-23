@@ -25,6 +25,15 @@ and [Lip Gloss v2](https://github.com/charmbracelet/lipgloss) (`charm.land/lipgl
 - **Git commits:** never add Claude as a co-author. Do not include any
   `Co-Authored-By: Claude ...` trailer (or similar AI attribution) in commit
   messages or PR descriptions.
+- **Atomic commits:** each commit contains one logical change that builds and
+  passes on its own. Split unrelated changes (e.g. a refactor and a feature)
+  into separate commits.
+- **Conventional Commits:** commit messages follow
+  [Conventional Commits](https://www.conventionalcommits.org/):
+  `<type>(<optional scope>): <description>`, e.g. `feat(ui): add timer view`.
+  Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
+  `ci`, `chore`, `revert`. Use `!` or a `BREAKING CHANGE:` footer for breaking
+  changes.
 - **Product.md:** always keep `Product.md` up to date. Whenever a change adds,
   removes, or alters a feature, screen, keybinding, or the project's direction,
   update `Product.md` in the same change. It is a high-level product overview,
