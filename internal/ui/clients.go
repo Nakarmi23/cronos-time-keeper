@@ -38,6 +38,8 @@ type clientsTab struct {
 	// asking is a question for the root model to put to the user. It is
 	// answered with a message to Update.
 	asking *confirmDialog
+	// openProjects asks the root model to show this Client's Projects.
+	openProjects *service.Client
 }
 
 // deleteClientMsg answers the question whether to delete client.
@@ -141,9 +143,11 @@ func (t clientsTab) updateBrowse(msg tea.Msg) (clientsTab, tea.Cmd) {
 	case key.Matches(press, keys.add):
 		t.mode, t.notices = editing, nil
 		t.form = newClientForm(nil, t.defaultCurrency)
-	case key.Matches(press, keys.edit) && hasSelection:
+	case key.Matches(press, keys.editClient) && hasSelection:
 		t.mode, t.notices = editing, nil
 		t.form = newClientForm(&c, t.defaultCurrency)
+	case key.Matches(press, keys.openProjects) && hasSelection:
+		t.openProjects = &c
 	case key.Matches(press, keys.archive) && hasSelection:
 		t.archive(c)
 	case key.Matches(press, keys.restore) && hasSelection:
@@ -296,8 +300,8 @@ func (t clientsTab) help() []key.Binding {
 	case editing:
 		return []key.Binding{keys.save, keys.nextField, keys.prevField, keys.cancel}
 	}
-	bindings := []key.Binding{keys.up, keys.down, keys.add, keys.edit, keys.archive, keys.restore,
-		keys.del, keys.search, keys.showArchived}
+	bindings := []key.Binding{keys.up, keys.down, keys.add, keys.editClient, keys.openProjects, keys.archive,
+		keys.restore, keys.del, keys.search, keys.showArchived}
 	if t.search.Value() != "" {
 		bindings = append(bindings, keys.clearSearch)
 	}
