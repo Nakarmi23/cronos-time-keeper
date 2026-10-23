@@ -39,3 +39,17 @@ and [Lip Gloss v2](https://github.com/charmbracelet/lipgloss) (`charm.land/lipgl
   update `Product.md` in the same change. It is a high-level product overview,
   not technical documentation.
 - Run `gofmt` and `go vet ./...` before committing.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues for `Nakarmi23/cronos-time-keeper`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
