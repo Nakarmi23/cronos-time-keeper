@@ -170,3 +170,8 @@ The help line at the bottom of the TUI shows the keys that apply on screen.
 
 In the add and edit form, `tab`/`↓` and `shift+tab`/`↑` move between fields,
 `enter` saves and `esc` cancels.
+
+A confirmation dialog has a Cancel button, focused when it opens, and a
+button for the action, such as Delete. `tab` or `←`/`→` (`h`/`l`) switch
+between them and `enter` or space presses the focused one. `y` presses the
+action button and `n` or `esc` cancels.
