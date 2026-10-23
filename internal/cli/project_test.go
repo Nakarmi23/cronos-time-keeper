@@ -224,3 +224,104 @@ func assertJSON(t *testing.T, got, want map[string]any) {
 		}
 	}
 }
+
+func TestProjectEditJSON(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme")
+	mustRun(t, db, "project", "add", "Website", "--client", "acme", "--rate", "80")
+
+	r := mustRun(t, db, "project", "edit", "website", "--name", "Web Shop", "--slug", "shop", "--no-billable", "--clear-rate", "--json")
+
+	got := decodeJSON[map[string]any](t, r.stdout)
+	if got["name"] != "Web Shop" || got["slug"] != "shop" || got["billable"] != false || got["rate"] != nil {
+		t.Errorf("project = %v, want Web Shop / shop / not billable / no rate", got)
+	}
+	if r.stderr != "" {
+		t.Errorf("stderr = %q, want empty", r.stderr)
+	}
+}
+
+func TestProjectEditPrintsUpdatedProject(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "project", "add", "Blog")
+
+	r := mustRun(t, db, "project", "edit", "blog", "--rate", "25", "--billable")
+
+	if !strings.Contains(r.stdout, "Blog") || !strings.Contains(r.stdout, "blog") {
+		t.Errorf("stdout does not name the project and its slug:\n%s", r.stdout)
+	}
+	got := decodeJSON[map[string]any](t, mustRun(t, db, "project", "show", "blog", "--json").stdout)
+	if got["rate"] != "25.00" || got["billable"] != true {
+		t.Errorf("project = %v, want rate 25.00 and billable", got)
+	}
+}
+
+func TestProjectEditMoveWarnsOnStderr(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme", "--currency", "USD")
+	mustRun(t, db, "client", "add", "Globex", "--currency", "EUR")
+	mustRun(t, db, "project", "add", "Website", "--client", "acme", "--rate", "80")
+
+	r := mustRun(t, db, "project", "edit", "website", "--to-client", "globex", "--json")
+
+	got := decodeJSON[map[string]any](t, r.stdout)
+	if c, _ := got["client"].(map[string]any); c["slug"] != "globex" || got["currency"] != "EUR" || got["rate"] != nil {
+		t.Errorf("project = %v, want Globex's in EUR with no rate", got)
+	}
+	if !strings.Contains(r.stderr, "warning") || !strings.Contains(r.stderr, "80.00 USD") {
+		t.Errorf("stderr has no warning about the cleared Rate:\n%s", r.stderr)
+	}
+}
+
+func TestProjectEditToPersonal(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme", "--currency", "USD")
+	mustRun(t, db, "project", "add", "Website", "--client", "acme")
+	mustRun(t, db, "project", "add", "Intranet", "--client", "acme")
+
+	kept := mustRun(t, db, "project", "edit", "website", "--to-personal", "--json")
+	given := mustRun(t, db, "project", "edit", "intranet", "--to-personal", "--currency", "npr", "--json")
+
+	if got := decodeJSON[map[string]any](t, kept.stdout); got["client"] != nil || got["currency"] != "USD" {
+		t.Errorf("project = %v, want Personal in the old Client's USD", got)
+	}
+	if got := decodeJSON[map[string]any](t, given.stdout); got["client"] != nil || got["currency"] != "NPR" {
+		t.Errorf("project = %v, want Personal in NPR", got)
+	}
+}
+
+func TestProjectEditQualifiedByClient(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme")
+	mustRun(t, db, "client", "add", "Globex")
+	mustRun(t, db, "project", "add", "Website", "--client", "acme")
+	mustRun(t, db, "project", "add", "Website", "--client", "globex")
+
+	if r := runCLIAt(t, db, "project", "edit", "Website", "--name", "Site"); r.code == 0 {
+		t.Error("ambiguous name: exit 0, want non-zero")
+	}
+	r := mustRun(t, db, "project", "edit", "Website", "--client", "globex", "--name", "Site", "--json")
+
+	if got := decodeJSON[map[string]any](t, r.stdout)["slug"]; got != "website-2" {
+		t.Errorf("edited %v, want Globex's website-2", got)
+	}
+}
+
+func TestProjectEditRejectsBadFlags(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme")
+	mustRun(t, db, "project", "add", "Website", "--client", "acme")
+
+	for _, args := range [][]string{
+		{"website"},
+		{"website", "--to-client", "acme", "--to-personal"},
+		{"website", "--rate", "5", "--clear-rate"},
+		{"website", "--billable", "--no-billable"},
+		{"website", "--currency", "EUR"},
+	} {
+		r := runCLIAt(t, db, append([]string{"project", "edit"}, args...)...)
+		if r.code == 0 || r.stdout != "" || !strings.HasPrefix(r.stderr, "cronos: ") {
+			t.Errorf("cronos project edit %s: exit %d, stdout %q, stderr %q; want only an error", strings.Join(args, " "), r.code, r.stdout, r.stderr)
+		}
+	}
+}

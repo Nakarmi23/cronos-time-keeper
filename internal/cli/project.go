@@ -18,7 +18,7 @@ func (a *app) newProjectCmd() *cobra.Command {
 		Use:   "project",
 		Short: "Manage Projects, the bodies of work you track time against",
 	}
-	cmd.AddCommand(a.newProjectAddCmd(), a.newProjectListCmd(), a.newProjectShowCmd())
+	cmd.AddCommand(a.newProjectAddCmd(), a.newProjectListCmd(), a.newProjectShowCmd(), a.newProjectEditCmd())
 	return cmd
 }
 
@@ -53,13 +53,7 @@ A Project without --rate uses its Client's Default Rate.`,
 			} else if in.Currency == "" {
 				in.Currency = a.cfg.DefaultCurrency
 			}
-			switch {
-			case cmd.Flags().Changed("billable"):
-				in.Billable = &billable
-			case cmd.Flags().Changed("no-billable"):
-				in.Billable = new(bool)
-				*in.Billable = !notBillable
-			}
+			in.Billable = billableFlags(cmd, billable, notBillable)
 
 			p, err := a.svc.CreateProject(cmd.Context(), in)
 			if err != nil {
@@ -176,6 +170,108 @@ used under several Clients, --client picks one.`,
 	cmd.Flags().StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
 	addJSONFlag(cmd, &asJSON)
 	return cmd
+}
+
+func (a *app) newProjectEditCmd() *cobra.Command {
+	var (
+		client, name, slug, currency, rate, toClient string
+		clearRate, toPersonal                        bool
+		billable, notBillable                        bool
+		asJSON                                       bool
+	)
+	cmd := &cobra.Command{
+		Use:   "edit <project>",
+		Short: "Change a Project's details or move it to another Client",
+		Long: `Change a Project's details. <project> is its ID, Slug or name. When a name is
+used under several Clients, --client picks one.
+
+Only the given flags change. Renaming keeps the Slug, and a changed Slug
+replaces the old one.
+
+--to-client moves the Project to another Client, and --to-personal makes it a
+Personal Project, which keeps its old Client's Currency unless --currency is
+given. If a move changes the Project's Currency, its own Rate is cleared and
+a warning is printed on stderr, unless --rate sets a new one.`,
+		Example: `  cronos project edit website --name "Web shop" --slug shop
+  cronos project edit Website --client acme --rate 95 --no-billable
+  cronos project edit website --to-client globex      # clears the Rate if Globex's Currency differs
+  cronos project edit website --to-personal --currency NPR --rate 1500
+  cronos project edit blog --clear-rate`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ch := service.ProjectChanges{
+				Name:     changedFlag(cmd, "name", name),
+				Slug:     changedFlag(cmd, "slug", slug),
+				Currency: changedFlag(cmd, "currency", currency),
+				Rate:     changedFlag(cmd, "rate", rate),
+				Billable: billableFlags(cmd, billable, notBillable),
+			}
+			if clearRate {
+				ch.Rate = new(string)
+			}
+			if toPersonal {
+				ch.ClientID = new(int64(0))
+			}
+			if toClient != "" {
+				c, err := a.svc.ResolveClient(cmd.Context(), toClient)
+				if err != nil {
+					return err
+				}
+				ch.ClientID = &c.ID
+			}
+			if ch == (service.ProjectChanges{}) {
+				return fmt.Errorf("nothing to change; give at least one of --name, --slug, --rate, --clear-rate, --billable, --no-billable, --to-client, --to-personal or --currency")
+			}
+
+			p, err := a.resolveProject(cmd.Context(), args[0], client)
+			if err != nil {
+				return err
+			}
+			p, warnings, err := a.svc.UpdateProject(cmd.Context(), p.ID, ch)
+			if err != nil {
+				return err
+			}
+			for _, w := range warnings {
+				warn(cmd.ErrOrStderr(), "%s", w.Message)
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), toProjectJSON(p))
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Updated project %q %s with slug %s (id %d).\n",
+				p.Name, owner(p), p.Slug, p.ID)
+			return err
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
+	f.StringVar(&name, "name", "", "new name")
+	f.StringVar(&slug, "slug", "", "new Slug; the old one stops working")
+	f.StringVar(&rate, "rate", "", "new Rate per hour, e.g. 80 or 80.50")
+	f.BoolVar(&clearRate, "clear-rate", false, "remove the Rate, so the Client's Default Rate applies")
+	f.BoolVar(&billable, "billable", false, "make it Billable")
+	f.BoolVar(&notBillable, "no-billable", false, "make it not Billable")
+	f.StringVar(&toClient, "to-client", "", "move it to this Client, by ID, Slug or name")
+	f.BoolVar(&toPersonal, "to-personal", false, "make it a Personal Project")
+	f.StringVar(&currency, "currency", "", "new ISO 4217 currency code of a Personal Project; clears its Rate")
+	cmd.MarkFlagsMutuallyExclusive("rate", "clear-rate")
+	cmd.MarkFlagsMutuallyExclusive("billable", "no-billable")
+	cmd.MarkFlagsMutuallyExclusive("to-client", "to-personal")
+	cmd.MarkFlagsMutuallyExclusive("to-client", "currency")
+	addJSONFlag(cmd, &asJSON)
+	return cmd
+}
+
+// billableFlags turns --billable and --no-billable into a Billable choice:
+// nil when neither was given. Explicit values such as --billable=false
+// count too.
+func billableFlags(cmd *cobra.Command, billable, notBillable bool) *bool {
+	switch {
+	case cmd.Flags().Changed("billable"):
+		return &billable
+	case cmd.Flags().Changed("no-billable"):
+		return new(!notBillable)
+	}
+	return nil
 }
 
 // resolveProject finds the Project ref names, qualified by the Client the
