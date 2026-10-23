@@ -139,7 +139,7 @@ func (m Model) View() tea.View {
 		bindings = append(tabHelp(), next, keys.quit)
 	}
 	tabBar := m.tabBar()
-	helpLine := helpStyle.Render(m.help.ShortHelpView(bindings))
+	helpLine := helpStyle.Render(m.helpView(bindings))
 	// The body fills the screen between them, keeping the help line at the
 	// bottom.
 	body := bodyStyle.
@@ -153,6 +153,28 @@ func (m Model) View() tea.View {
 	v := tea.NewView(content)
 	v.AltScreen = true
 	return v
+}
+
+// helpView lists bindings like the help model's short help, but wraps onto
+// more lines instead of cutting off keys that don't fit the width.
+func (m Model) helpView(bindings []key.Binding) string {
+	width := m.width - helpStyle.GetHorizontalFrameSize()
+	sep := m.help.Styles.ShortSeparator.Render(m.help.ShortSeparator)
+	var lines []string
+	line := ""
+	for _, b := range bindings {
+		item := m.help.ShortHelpView([]key.Binding{b})
+		switch {
+		case item == "":
+		case line == "":
+			line = item
+		case m.width > 0 && lipgloss.Width(line+sep+item) > width:
+			lines, line = append(lines, line), item
+		default:
+			line += sep + item
+		}
+	}
+	return strings.Join(append(lines, line), "\n")
 }
 
 // tabBar names the app and its tabs, with the active one highlighted.

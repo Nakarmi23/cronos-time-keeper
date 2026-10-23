@@ -157,7 +157,8 @@ run only.
 
 ## Keybindings
 
-The help line at the bottom of the TUI shows the keys that apply on screen.
+The help line at the bottom of the TUI shows the keys that apply on screen,
+wrapping onto more lines when they don't fit.
 
 | Key            | Action |
 | -------------- | ------ |
