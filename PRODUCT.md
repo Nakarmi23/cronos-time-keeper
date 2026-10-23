@@ -32,16 +32,19 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 ## Status
 
-Early boilerplate. The app launches a full-screen welcome view and can be
-quit. No time-keeping features exist yet. Managing Clients and Projects is
-next.
+Early foundations. `cronos` opens a full-screen welcome view that can be
+quit, and the command line exists alongside it: `cronos --help` shows the
+available commands, which Client and Project commands will join. The local
+database is created automatically on first run. No time-keeping features
+exist yet. Managing Clients and Projects is next.
 
 ## Features
 
 | Feature                                        | Status  |
 | ---------------------------------------------- | ------- |
 | Welcome screen                                 | Done    |
-| Local SQLite storage, no setup needed          | Planned |
+| CLI alongside the TUI (`cronos --help`)        | Done    |
+| Local SQLite storage, no setup needed          | Done    |
 | Manage Clients (add, edit, archive, delete)    | Planned |
 | Manage Projects, including Personal Projects   | Planned |
 | Rates, Default Rates and Currencies            | Planned |
