@@ -124,13 +124,7 @@ func (s *Service) CreateProject(ctx context.Context, in NewProject) (Project, er
 }
 
 func (s *Service) insertProject(ctx context.Context, p Project) (int64, error) {
-	var clientID sql.NullInt64
-	var currency sql.NullString
-	if p.Personal() {
-		currency = sql.NullString{String: p.Currency, Valid: true}
-	} else {
-		clientID = sql.NullInt64{Int64: p.Client.ID, Valid: true}
-	}
+	clientID, currency := p.ownerColumns()
 	res, err := s.db.ExecContext(ctx, `
 		INSERT INTO projects (name, name_key, slug, client_id, currency, rate, billable, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -142,12 +136,143 @@ func (s *Service) insertProject(ctx context.Context, p Project) (int64, error) {
 	return res.LastInsertId()
 }
 
+// ownerColumns is how a Project's owner is stored: a client_id for a Client
+// Project, or a currency of its own for a Personal one.
+func (p Project) ownerColumns() (clientID sql.NullInt64, currency sql.NullString) {
+	if p.Personal() {
+		return sql.NullInt64{}, sql.NullString{String: p.Currency, Valid: true}
+	}
+	return sql.NullInt64{Int64: p.Client.ID, Valid: true}, sql.NullString{}
+}
+
 // group names the set of Projects whose names must differ from this one's.
 func (p Project) group() string {
 	if p.Personal() {
 		return "among Personal Projects"
 	}
 	return fmt.Sprintf("of client %q", p.Client.Name)
+}
+
+// ProjectChanges is the input for UpdateProject. A nil field is left as it
+// is; the others are taken as typed by the user, as in NewProject, except
+// that an empty Slug is rejected rather than generated and an empty Rate
+// clears it.
+type ProjectChanges struct {
+	Name     *string
+	Slug     *string
+	ClientID *int64  // the Client to move the Project to; 0 makes it Personal
+	Currency *string // only for a Project that is Personal after the change
+	Rate     *string
+	Billable *bool
+}
+
+// UpdateProject changes the Project with the given ID, under the same name
+// and Slug rules as CreateProject, applied in the group it ends up in.
+// Renaming keeps the Slug, and a changed Slug replaces the old one, which
+// stops resolving.
+//
+// Moving the Project to another Client, or to or from Personal, may change
+// its Currency: it takes the new Client's, and a Project made Personal keeps
+// its old Client's unless a Currency is given. Whenever the Currency
+// changes, the Project's own Rate is cleared with a warning, so 80 USD never
+// silently becomes 80 EUR, unless the same change sets a new Rate.
+func (s *Service) UpdateProject(ctx context.Context, id int64, ch ProjectChanges) (Project, []Warning, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Project{}, nil, fmt.Errorf("update project: %w", err)
+	}
+	defer tx.Rollback()
+
+	p, err := projectByID(ctx, tx, id)
+	if err != nil {
+		return Project{}, nil, err
+	}
+
+	if ch.Name != nil {
+		if p.Name = strings.TrimSpace(*ch.Name); p.Name == "" {
+			return Project{}, nil, fmt.Errorf("%w: a project needs a name", ErrInvalidName)
+		}
+	}
+	if ch.Slug != nil {
+		p.Slug = strings.ToLower(strings.TrimSpace(*ch.Slug))
+		if err := validateSlug(p.Slug); err != nil {
+			return Project{}, nil, err
+		}
+	}
+	oldCurrency := p.Currency
+	if ch.ClientID != nil {
+		p.Client = nil
+		if *ch.ClientID != 0 {
+			client, err := clientByID(ctx, tx, *ch.ClientID)
+			if err != nil {
+				return Project{}, nil, err
+			}
+			p.Client, p.Currency = &client, client.Currency
+		}
+	}
+	if ch.Currency != nil {
+		if !p.Personal() {
+			return Project{}, nil, fmt.Errorf("%w: a client's project uses the client's currency", ErrInvalidCurrency)
+		}
+		if p.Currency, err = ParseCurrency(*ch.Currency); err != nil {
+			return Project{}, nil, err
+		}
+	}
+
+	var warnings []Warning
+	if p.Currency != oldCurrency && p.Rate != nil && ch.Rate == nil {
+		warnings = append(warnings, Warning{Message: fmt.Sprintf(
+			"Currency changed from %s to %s: Rate %s %s was cleared, as its number would now mean %s; set a new Rate",
+			oldCurrency, p.Currency, p.Rate, oldCurrency, p.Currency)})
+		p.Rate = nil
+	}
+	if ch.Rate != nil {
+		p.Rate = nil
+		if strings.TrimSpace(*ch.Rate) != "" {
+			rate, err := parseRate(*ch.Rate, p.Currency)
+			if err != nil {
+				return Project{}, nil, err
+			}
+			p.Rate = &rate
+		}
+	}
+	if ch.Billable != nil {
+		p.Billable = *ch.Billable
+	}
+	p.UpdatedAt = time.Now().UTC().Truncate(time.Second)
+
+	clientID, currency := p.ownerColumns()
+	_, err = tx.ExecContext(ctx, `
+		UPDATE projects SET name = ?, name_key = ?, slug = ?, client_id = ?, currency = ?, rate = ?, billable = ?, updated_at = ?
+		WHERE id = ?`,
+		p.Name, nameKey(p.Name), p.Slug, clientID, currency, nullableRate(p.Rate), p.Billable, formatTime(p.UpdatedAt), p.ID)
+	switch {
+	case isUniqueViolation(err, "projects_name_key"):
+		return Project{}, nil, fmt.Errorf("%w by another project %s: %q", ErrDuplicateName, p.group(), p.Name)
+	case isUniqueViolation(err, "projects.slug"):
+		return Project{}, nil, fmt.Errorf("%w by another project: %q", ErrDuplicateSlug, p.Slug)
+	case err != nil:
+		return Project{}, nil, fmt.Errorf("update project: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Project{}, nil, fmt.Errorf("update project: %w", err)
+	}
+	return p, warnings, nil
+}
+
+func projectByID(ctx context.Context, q queryer, id int64) (Project, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+projectColumns+` FROM projects WHERE id = ?`, id)
+	if err != nil {
+		return Project{}, fmt.Errorf("find project: %w", err)
+	}
+	matches, err := scanProjects(ctx, q, rows)
+	if err != nil {
+		return Project{}, fmt.Errorf("find project: %w", err)
+	}
+	if len(matches) == 0 {
+		return Project{}, fmt.Errorf("%w: no project has id %d", ErrNotFound, id)
+	}
+	return matches[0], nil
 }
 
 // ResolveProject finds the one Project a reference names, as ResolveClient
@@ -172,7 +297,7 @@ func (s *Service) ResolveProject(ctx context.Context, ref string, clientID int64
 	if err != nil {
 		return Project{}, fmt.Errorf("resolve project: %w", err)
 	}
-	matches, err := s.scanProjects(ctx, rows)
+	matches, err := scanProjects(ctx, s.db, rows)
 	if err != nil {
 		return Project{}, fmt.Errorf("resolve project: %w", err)
 	}
@@ -206,7 +331,7 @@ func (s *Service) ListProjects(ctx context.Context, f ProjectFilter) ([]Project,
 	if err != nil {
 		return nil, fmt.Errorf("list projects: %w", err)
 	}
-	projects, err := s.scanProjects(ctx, rows)
+	projects, err := scanProjects(ctx, s.db, rows)
 	if err != nil {
 		return nil, fmt.Errorf("list projects: %w", err)
 	}
@@ -223,7 +348,7 @@ func prefixed(prefix, columns string) string {
 
 // scanProjects reads Project rows and loads the Client of each Client
 // Project, from which it takes its Currency.
-func (s *Service) scanProjects(ctx context.Context, rows *sql.Rows) ([]Project, error) {
+func scanProjects(ctx context.Context, q queryer, rows *sql.Rows) ([]Project, error) {
 	type row struct {
 		p        Project
 		clientID sql.NullInt64
@@ -273,7 +398,7 @@ func (s *Service) scanProjects(ctx context.Context, rows *sql.Rows) ([]Project, 
 			client, ok := clients[r.clientID.Int64]
 			if !ok {
 				var err error
-				if client, err = clientByID(ctx, s.db, r.clientID.Int64); err != nil {
+				if client, err = clientByID(ctx, q, r.clientID.Int64); err != nil {
 					return nil, err
 				}
 				clients[client.ID] = client
