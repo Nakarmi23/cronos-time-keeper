@@ -28,8 +28,8 @@ func addArchivedFlag(cmd *cobra.Command, include *bool) {
 	cmd.Flags().BoolVar(include, "archived", false, "include archived items, with a STATUS column")
 }
 
-// status is how an item's archived state reads in human output.
-func status(archived bool) string {
+// archiveStatus is how an item's archived state reads in human output.
+func archiveStatus(archived bool) string {
 	if archived {
 		return "archived"
 	}
