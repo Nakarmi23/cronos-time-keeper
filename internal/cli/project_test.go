@@ -325,3 +325,19 @@ func TestProjectEditRejectsBadFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectEditSameCurrencyMoveDoesNotWarn(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme", "--currency", "USD")
+	mustRun(t, db, "client", "add", "Globex", "--currency", "USD")
+	mustRun(t, db, "project", "add", "Website", "--client", "acme", "--rate", "80")
+
+	r := mustRun(t, db, "project", "edit", "website", "--to-client", "globex", "--json")
+
+	if got := decodeJSON[map[string]any](t, r.stdout)["rate"]; got != "80.00" {
+		t.Errorf("rate = %#v, want 80.00 kept", got)
+	}
+	if r.stderr != "" {
+		t.Errorf("stderr = %q, want no warning", r.stderr)
+	}
+}
