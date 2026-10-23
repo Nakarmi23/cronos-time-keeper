@@ -178,6 +178,15 @@ func TestQuitKeys(t *testing.T) {
 	}
 }
 
+func TestHelpLineWrapsInsteadOfCuttingKeysOff(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.m, _ = u.m.Update(tea.WindowSizeMsg{Width: 50, Height: 40})
+
+	u.assertShows("↑/k up", "v show archived", "q quit")
+	u.assertHides("…")
+}
+
 func TestAddClientPrefillsSlugAndCurrency(t *testing.T) {
 	u := start(t, newService(t))
 
