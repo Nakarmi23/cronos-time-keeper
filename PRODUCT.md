@@ -45,9 +45,11 @@ Projects can be added, listed and shown from the CLI, either for a Client
 own Currency (not Billable by default). A Project without its own Rate uses
 its Client's Default Rate, and is shown as "not billable yet" when neither
 is set. The same Project name can be used under different Clients.
+Projects can be edited and moved to another Client or to or from Personal.
+A move that changes a Project's Currency clears its own Rate and warns, so
+80 USD never silently becomes 80 EUR.
 The local database is created automatically on first run. No time-keeping
-features exist yet. Editing Projects, and archiving and deleting Clients and
-Projects, are next.
+features exist yet. Archiving and deleting Clients and Projects are next.
 
 ## Features
 
@@ -58,8 +60,9 @@ Projects, are next.
 | Local SQLite storage, no setup needed          | Done    |
 | Add, list, show and edit Clients (CLI)         | Done    |
 | Archive and delete Clients                     | Planned |
-| Add, list and show Projects and Personal ones  | Done    |
-| Edit, archive and delete Projects              | Planned |
+| Add, list, show and edit Projects (CLI)        | Done    |
+| Move Projects between Clients and Personal     | Done    |
+| Archive and delete Projects                    | Planned |
 | Rates, Default Rates and Currencies            | Started |
 | TUI with Clients and Projects tabs             | Planned |
 | CLI for Clients and Projects (table or JSON)   | Started |
@@ -84,6 +87,7 @@ Projects, are next.
 | `cronos project add <name>`   | Add a Project for a Client (`--client`) or a Personal Project |
 | `cronos project list`         | List active Projects, optionally for one Client (`--client`) |
 | `cronos project show <project>` | Show one Project, by ID, Slug or name (`--client` picks between same-named Projects) |
+| `cronos project edit <project>` | Change a Project's name, Slug, Rate or Billable, or move it (`--to-client`, `--to-personal`) |
 | `cronos config get <key>`     | Print a setting from the config file           |
 | `cronos config set <key> <v>` | Change a setting, creating the file if needed  |
 
@@ -94,8 +98,8 @@ A name used by several Projects (or a Client name that is also another
 Client's Slug) is ambiguous: the command fails and lists the matches with
 their Client, Slug and ID, so you can retry with a Slug, an ID or `--client`.
 
-Renaming a Client keeps its Slug. A new Slug replaces the old one, which stops
-working.
+Renaming a Client or Project keeps its Slug. A new Slug replaces the old
+one, which stops working.
 
 ## Configuration
 
