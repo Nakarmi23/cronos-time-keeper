@@ -35,6 +35,8 @@ See `CONTEXT.md` for the exact meaning of these terms.
 Early foundations. `cronos` opens a full-screen welcome view that can be
 quit, and the command line exists alongside it. Clients can be added,
 listed and shown from the CLI, with a Currency and an optional Default Rate.
+A config file holds preferences, and a new Client's Currency defaults to the
+configured `default_currency`.
 The local database is created automatically on first run. No time-keeping
 features exist yet. Editing, archiving and deleting Clients, and Projects,
 are next.
@@ -52,7 +54,7 @@ are next.
 | Rates, Default Rates and Currencies            | Started |
 | TUI with Clients and Projects tabs             | Planned |
 | CLI for Clients and Projects (table or JSON)   | Started |
-| Config file for defaults (e.g. currency)       | Started |
+| Config file for defaults (e.g. currency)       | Done    |
 | Time tracking (timers and time entries)        | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
@@ -83,7 +85,7 @@ location is fixed and not configurable.
 
 | Key                | What it does                                  | Values                       |
 | ------------------ | --------------------------------------------- | ---------------------------- |
-| `default_currency` | Currency for new Clients when none is given   | Any ISO 4217 code, e.g. NPR  |
+| `default_currency` | Currency for new Clients without `--currency` | Any ISO 4217 code, e.g. NPR  |
 | `theme`            | Colour theme (not used yet)                   | `auto`, `light`, `dark`      |
 | `date_format`      | How dates are shown (not used yet)            | `iso`, `dmy`, `mdy`          |
 | `week_start`       | First day of the week (not used yet)          | `monday` … `sunday`          |

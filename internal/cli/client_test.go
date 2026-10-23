@@ -64,14 +64,54 @@ func TestClientAddJSON(t *testing.T) {
 	}
 }
 
-func TestClientAddRequiresCurrencyFlag(t *testing.T) {
+func TestClientAddUsesConfiguredDefaultCurrency(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "config", "set", "default_currency", "NPR")
+
+	r := mustRun(t, db, "client", "add", "Acme", "--json")
+
+	if got := decodeJSON[map[string]any](t, r.stdout)["currency"]; got != "NPR" {
+		t.Errorf("currency = %#v, want NPR", got)
+	}
+}
+
+func TestClientAddCurrencyFlagOverridesDefault(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "config", "set", "default_currency", "NPR")
+
+	r := mustRun(t, db, "client", "add", "Acme", "--currency", "USD", "--json")
+
+	if got := decodeJSON[map[string]any](t, r.stdout)["currency"]; got != "USD" {
+		t.Errorf("currency = %#v, want USD", got)
+	}
+}
+
+func TestClientAddWithoutCurrencyOrDefaultFailsClearly(t *testing.T) {
 	r := runCLI(t, "client", "add", "Acme Corp")
 
 	if r.code == 0 {
 		t.Error("exit code = 0, want non-zero")
 	}
-	if !strings.Contains(r.stderr, "currency") {
-		t.Errorf("stderr does not mention the missing --currency flag:\n%s", r.stderr)
+	for _, want := range []string{"--currency", "config set default_currency"} {
+		if !strings.Contains(r.stderr, want) {
+			t.Errorf("stderr does not suggest %q:\n%s", want, r.stderr)
+		}
+	}
+	if r := runCLIAt(t, r.dbPath, "client", "list", "--json"); strings.TrimSpace(r.stdout) != "[]" {
+		t.Errorf("a client was added anyway: %s", r.stdout)
+	}
+}
+
+func TestChangingDefaultCurrencyKeepsExistingClients(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "config", "set", "default_currency", "NPR")
+	mustRun(t, db, "client", "add", "Acme", "--rate", "5000")
+
+	mustRun(t, db, "config", "set", "default_currency", "USD")
+
+	got := decodeJSON[map[string]any](t, mustRun(t, db, "client", "show", "acme", "--json").stdout)
+	if got["currency"] != "NPR" || got["default_rate"] != "5000.00" {
+		t.Errorf("client = %v, want currency NPR and default_rate 5000.00 unchanged", got)
 	}
 }
 
