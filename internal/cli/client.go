@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -33,11 +32,7 @@ func (a *app) newClientAddCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			in.Name = args[0]
 			if in.Currency == "" {
-				cur, err := a.defaultCurrency()
-				if err != nil {
-					return err
-				}
-				in.Currency = cur
+				in.Currency = a.cfg.DefaultCurrency
 			}
 			c, err := a.svc.CreateClient(cmd.Context(), in)
 			if err != nil {
@@ -57,15 +52,6 @@ func (a *app) newClientAddCmd() *cobra.Command {
 	f.StringVar(&in.Notes, "notes", "", "free-text notes")
 	addJSONFlag(cmd, &asJSON)
 	return cmd
-}
-
-// defaultCurrency is the configured Currency for new items, used when none is
-// given on the command line.
-func (a *app) defaultCurrency() (string, error) {
-	if a.cfg.DefaultCurrency == "" {
-		return "", errors.New("no currency given: pass --currency <code>, or set a default with: cronos config set default_currency <code>")
-	}
-	return a.cfg.DefaultCurrency, nil
 }
 
 func (a *app) newClientListCmd() *cobra.Command {
@@ -88,7 +74,7 @@ func (a *app) newClientListCmd() *cobra.Command {
 				return writeJSON(out, rows)
 			}
 			if len(clients) == 0 {
-				_, err := fmt.Fprintln(out, "No clients. Add one with: cronos client add <name> --currency <code>")
+				_, err := fmt.Fprintln(out, "No clients. Add one with: cronos client add <name>")
 				return err
 			}
 			tw := newTable(out)

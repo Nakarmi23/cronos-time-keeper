@@ -52,17 +52,6 @@ func TestConfigSetRejectsInvalidValueWithoutChangingIt(t *testing.T) {
 	}
 }
 
-func TestConfigGetUnsetKeyPrintsEmpty(t *testing.T) {
-	r := runCLI(t, "config", "get", "default_currency")
-
-	if r.code != 0 {
-		t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
-	}
-	if strings.TrimSpace(r.stdout) != "" {
-		t.Errorf("stdout = %q, want empty", r.stdout)
-	}
-}
-
 func TestConfigDoesNotOpenDatabase(t *testing.T) {
 	r := runCLI(t, "config", "set", "week_start", "sunday")
 
@@ -74,7 +63,7 @@ func TestConfigDoesNotOpenDatabase(t *testing.T) {
 	}
 }
 
-func TestStartupWritesDateAndWeekDefaults(t *testing.T) {
+func TestStartupWritesDefaults(t *testing.T) {
 	r := runCLI(t)
 
 	if r.code != 0 {
@@ -84,13 +73,10 @@ func TestStartupWritesDateAndWeekDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("config file not created on startup: %v", err)
 	}
-	for _, want := range []string{`date_format = "iso"`, `week_start = "monday"`} {
+	for _, want := range []string{`default_currency = "USD"`, `date_format = "iso"`, `week_start = "monday"`} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("config file missing %s:\n%s", want, data)
 		}
-	}
-	if strings.Contains(string(data), "default_currency") {
-		t.Errorf("config file sets default_currency, want it left unset:\n%s", data)
 	}
 }
 
@@ -98,10 +84,11 @@ func TestStartupKeepsExistingSettings(t *testing.T) {
 	db := tempDB(t)
 	mustRun(t, db, "config", "set", "week_start", "sunday")
 	mustRun(t, db, "config", "set", "date_format", "dmy")
+	mustRun(t, db, "config", "set", "default_currency", "NPR")
 
 	mustRun(t, db, "client", "list")
 
-	for key, want := range map[string]string{"week_start": "sunday", "date_format": "dmy"} {
+	for key, want := range map[string]string{"week_start": "sunday", "date_format": "dmy", "default_currency": "NPR"} {
 		if got := strings.TrimSpace(mustRun(t, db, "config", "get", key).stdout); got != want {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
