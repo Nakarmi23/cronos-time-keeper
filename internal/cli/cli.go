@@ -18,8 +18,11 @@ import (
 // Env is everything a run of the command tree talks to, so tests can run it
 // in-process against a temp database with captured output.
 type Env struct {
-	Stdin          io.Reader
-	Stdout, Stderr io.Writer
+	Stdin io.Reader
+	// StdinIsTerminal is whether a person can answer questions on Stdin.
+	// Without one, commands that would ask for confirmation need --yes.
+	StdinIsTerminal bool
+	Stdout, Stderr  io.Writer
 	// DBPath is the database to open. main passes service.DefaultPath().
 	DBPath string
 	// ConfigPath is the config file. main passes config.DefaultPath().

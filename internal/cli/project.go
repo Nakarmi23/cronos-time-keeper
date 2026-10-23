@@ -19,7 +19,7 @@ func (a *app) newProjectCmd() *cobra.Command {
 		Short: "Manage Projects, the bodies of work you track time against",
 	}
 	cmd.AddCommand(a.newProjectAddCmd(), a.newProjectListCmd(), a.newProjectShowCmd(), a.newProjectEditCmd(),
-		a.newProjectArchiveCmd(), a.newProjectRestoreCmd())
+		a.newProjectArchiveCmd(), a.newProjectRestoreCmd(), a.newProjectDeleteCmd())
 	return cmd
 }
 
@@ -350,6 +350,51 @@ first, which also brings back the Projects archived with it.`,
 		},
 	}
 	cmd.Flags().StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
+	addJSONFlag(cmd, &asJSON)
+	return cmd
+}
+
+func (a *app) newProjectDeleteCmd() *cobra.Command {
+	var (
+		client      string
+		yes, asJSON bool
+	)
+	cmd := &cobra.Command{
+		Use:   "delete <project>",
+		Short: "Permanently delete a Project",
+		Long: `Permanently delete a Project, active or archived, freeing its name and Slug.
+<project> is its ID, Slug or name. When a name is used under several Clients,
+--client picks one.
+
+A Project with tracked time can't be deleted; archive it to keep its history.
+Asks for confirmation unless --yes is given, which is required when stdin is
+not a terminal.`,
+		Example: `  cronos project delete website
+  cronos project delete website --client acme --yes    # in scripts`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			p, err := a.resolveProject(cmd.Context(), args[0], client)
+			if err != nil {
+				return err
+			}
+			if !yes {
+				if err := a.confirmDelete(cmd, fmt.Sprintf("project %q %s", p.Name, owner(p))); err != nil {
+					return err
+				}
+			}
+			p, err = a.svc.DeleteProject(cmd.Context(), p.ID)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), toProjectJSON(p))
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Deleted project %q %s.\n", p.Name, owner(p))
+			return err
+		},
+	}
+	cmd.Flags().StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
+	addYesFlag(cmd, &yes)
 	addJSONFlag(cmd, &asJSON)
 	return cmd
 }

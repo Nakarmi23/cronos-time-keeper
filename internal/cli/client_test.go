@@ -365,3 +365,46 @@ func TestClientArchiveAndRestoreCascade(t *testing.T) {
 		t.Error("Old Site was restored, but it was archived before Acme")
 	}
 }
+
+func TestClientDeleteWithoutProjects(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme")
+
+	r := mustRun(t, db, "client", "delete", "acme", "--yes")
+
+	if !strings.Contains(r.stdout, `Deleted client "Acme".`) {
+		t.Errorf("stdout = %q, want it to say Acme was deleted", r.stdout)
+	}
+	if r := runCLIAt(t, db, "client", "show", "acme"); r.code == 0 {
+		t.Error("the deleted client can still be shown")
+	}
+	mustRun(t, db, "client", "add", "Acme", "--slug", "acme")
+}
+
+func TestClientDeleteWithProjectsFailsAndSaysWhy(t *testing.T) {
+	db := archiveFixture(t)
+
+	r := runCLIAt(t, db, "client", "delete", "acme", "--yes")
+
+	if r.code == 0 {
+		t.Fatal("exit 0, want non-zero")
+	}
+	if !strings.Contains(r.stderr, `"Acme"`) || !strings.Contains(r.stderr, "2 projects") {
+		t.Errorf("stderr = %q, want it to name Acme and its 2 projects", r.stderr)
+	}
+	if r.stdout != "" {
+		t.Errorf("stdout = %q, want empty", r.stdout)
+	}
+	mustRun(t, db, "client", "show", "acme")
+}
+
+func TestClientDeleteJSON(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme")
+
+	r := mustRun(t, db, "client", "delete", "acme", "--yes", "--json")
+
+	if got := decodeJSON[map[string]any](t, r.stdout)["name"]; got != "Acme" {
+		t.Errorf("name = %#v, want the deleted client Acme", got)
+	}
+}

@@ -53,8 +53,12 @@ archives its active Projects, and restoring it brings back only those; a
 Project archived on its own stays archived. Archived items are hidden from
 lists unless asked for, keep their names and Slugs, and an archived Client
 takes no new or moved-in Projects.
+Clients and Projects can be deleted for good, which frees their names and
+Slugs. A Client can only be deleted once it has no Projects, active or
+archived. Deleting asks for confirmation, or needs `--yes` when not run
+from a terminal.
 The local database is created automatically on first run. No time-keeping
-features exist yet. Deleting Clients and Projects is next.
+features exist yet.
 
 ## Features
 
@@ -65,11 +69,11 @@ features exist yet. Deleting Clients and Projects is next.
 | Local SQLite storage, no setup needed          | Done    |
 | Add, list, show and edit Clients (CLI)         | Done    |
 | Archive and restore Clients                    | Done    |
-| Delete Clients                                 | Planned |
+| Delete Clients                                 | Done    |
 | Add, list, show and edit Projects (CLI)        | Done    |
 | Move Projects between Clients and Personal     | Done    |
 | Archive and restore Projects                   | Done    |
-| Delete Projects                                | Planned |
+| Delete Projects                                | Done    |
 | Rates, Default Rates and Currencies            | Started |
 | TUI with Clients and Projects tabs             | Planned |
 | CLI for Clients and Projects (table or JSON)   | Started |
@@ -93,12 +97,14 @@ features exist yet. Deleting Clients and Projects is next.
 | `cronos client edit <client>` | Change a Client's name, Slug, Currency, Default Rate or notes |
 | `cronos client archive <client>` | Archive a Client and its active Projects    |
 | `cronos client restore <client>` | Restore a Client and the Projects archived with it |
+| `cronos client delete <client>` | Permanently delete a Client that has no Projects |
 | `cronos project add <name>`   | Add a Project for a Client (`--client`) or a Personal Project |
 | `cronos project list`         | List active Projects, optionally for one Client (`--client`); `--archived` includes archived ones |
 | `cronos project show <project>` | Show one Project, by ID, Slug or name (`--client` picks between same-named Projects) |
 | `cronos project edit <project>` | Change a Project's name, Slug, Rate or Billable, or move it (`--to-client`, `--to-personal`) |
 | `cronos project archive <project>` | Archive a Project                          |
 | `cronos project restore <project>` | Restore a Project (its Client must not be archived) |
+| `cronos project delete <project>` | Permanently delete a Project with no tracked time |
 | `cronos config get <key>`     | Print a setting from the config file           |
 | `cronos config set <key> <v>` | Change a setting, creating the file if needed  |
 
@@ -108,6 +114,9 @@ after a Currency change, go to stderr so they never mix into JSON output.
 A name used by several Projects (or a Client name that is also another
 Client's Slug) is ambiguous: the command fails and lists the matches with
 their Client, Slug and ID, so you can retry with a Slug, an ID or `--client`.
+
+`delete` asks for confirmation first. When stdin is not a terminal, as in
+scripts, it asks nothing and needs `--yes` instead.
 
 Renaming a Client or Project keeps its Slug. A new Slug replaces the old
 one, which stops working.
