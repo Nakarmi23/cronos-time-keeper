@@ -40,6 +40,16 @@ and [Lip Gloss v2](https://github.com/charmbracelet/lipgloss) (`charm.land/lipgl
   (status, features table, keybindings) in the same commit as the code. It is
   a high-level product overview, not technical documentation.
 - Run `gofmt` and `go vet ./...` before committing.
+- **Branch naming:** `<type>/<ticket-number>-<ticket-title>[-<meta-details>]`,
+  all lowercase kebab-case.
+  - `<type>` is a Conventional Commits type (`feat`, `fix`, `docs`,
+    `refactor`, `chore`, …) matching the ticket's main change.
+  - `<ticket-number>` is the GitHub issue number, without `#`.
+  - `<ticket-title>` is the issue title in kebab-case; shorten it if long,
+    but keep it recognizable.
+  - `<meta-details>` is optional extra context (e.g. `wip`, `spike`, `v2`).
+  - Examples: `feat/2-cobra-root-sqlite-bootstrap`,
+    `fix/14-timer-pause-drift-hotfix`.
 - **Branching for tickets:** every ticket gets its own branch. Never commit
   ticket work directly to `main`. Pick the base from the ticket's
   dependencies (its "blocked by" issues, see `docs/agents/issue-tracker.md`):
