@@ -337,3 +337,31 @@ func TestClientEditCurrencyChangeWarnsOnStderr(t *testing.T) {
 		t.Errorf("warning leaked into stdout:\n%s", r.stdout)
 	}
 }
+
+func TestClientArchiveAndRestoreCascade(t *testing.T) {
+	db := archiveFixture(t)
+
+	r := mustRun(t, db, "client", "archive", "acme")
+
+	if !strings.Contains(r.stdout, `Archived client "Acme" and 1 of its projects`) {
+		t.Errorf("stdout = %q, want it to say Acme and 1 project were archived", r.stdout)
+	}
+	if !archived(t, db, "client", "acme") || !archived(t, db, "project", "website") {
+		t.Error("Acme and Website are not both archived")
+	}
+	if archived(t, db, "project", "blog") {
+		t.Error("the Personal Project Blog was archived with Acme")
+	}
+
+	r = mustRun(t, db, "client", "restore", "acme")
+
+	if !strings.Contains(r.stdout, `Restored client "Acme" and 1 of its projects`) {
+		t.Errorf("stdout = %q, want it to say Acme and 1 project were restored", r.stdout)
+	}
+	if archived(t, db, "client", "acme") || archived(t, db, "project", "website") {
+		t.Error("Acme or Website is still archived")
+	}
+	if !archived(t, db, "project", "old-site") {
+		t.Error("Old Site was restored, but it was archived before Acme")
+	}
+}
