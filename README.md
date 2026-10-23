@@ -8,4 +8,4 @@ A terminal time keeper built with Go, Bubble Tea, and Lip Gloss.
 make run
 ```
 
-See [Product.md](Product.md) for a product overview.
+See [PRODUCT.md](PRODUCT.md) for a product overview.

@@ -34,10 +34,11 @@ and [Lip Gloss v2](https://github.com/charmbracelet/lipgloss) (`charm.land/lipgl
   Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
   `ci`, `chore`, `revert`. Use `!` or a `BREAKING CHANGE:` footer for breaking
   changes.
-- **Product.md:** always keep `Product.md` up to date. Whenever a change adds,
-  removes, or alters a feature, screen, keybinding, or the project's direction,
-  update `Product.md` in the same change. It is a high-level product overview,
-  not technical documentation.
+- **PRODUCT.md:** update `PRODUCT.md` yourself as you implement changes,
+  without waiting to be asked. Whenever a change adds, removes, or alters a
+  feature, screen, keybinding, or the project's direction, edit `PRODUCT.md`
+  (status, features table, keybindings) in the same commit as the code. It is
+  a high-level product overview, not technical documentation.
 - Run `gofmt` and `go vet ./...` before committing.
 
 ## Agent skills
