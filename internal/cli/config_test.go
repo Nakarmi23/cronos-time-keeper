@@ -2,9 +2,22 @@ package cli_test
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+// writeConfig hand-writes the config file used by runs against db.
+func writeConfig(t *testing.T, db, contents string) {
+	t.Helper()
+	path := filepath.Join(filepath.Dir(db), "config", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(contents), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestConfigSetCreatesFileAndGetPrintsValue(t *testing.T) {
 	db := tempDB(t)
@@ -92,5 +105,39 @@ func TestStartupKeepsExistingSettings(t *testing.T) {
 		if got := strings.TrimSpace(mustRun(t, db, "config", "get", key).stdout); got != want {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
+	}
+}
+
+func TestHandWrittenInvalidValueFailsEveryCommand(t *testing.T) {
+	for _, tc := range []struct{ contents, key, value string }{
+		{`week_start = "funday"`, "week_start", "funday"},
+		{`date_format = "yyyy"`, "date_format", "yyyy"},
+		{`default_currency = "dollars"`, "default_currency", "dollars"},
+	} {
+		db := tempDB(t)
+		writeConfig(t, db, tc.contents)
+
+		r := runCLIAt(t, db, "client", "list")
+
+		if r.code == 0 {
+			t.Errorf("%s: exit 0, want non-zero", tc.contents)
+		}
+		for _, want := range []string{"config.toml", tc.key, tc.value} {
+			if !strings.Contains(r.stderr, want) {
+				t.Errorf("%s: stderr missing %q:\n%s", tc.contents, want, r.stderr)
+			}
+		}
+	}
+}
+
+func TestHandWrittenValuesAreNormalised(t *testing.T) {
+	db := tempDB(t)
+	writeConfig(t, db, "default_currency = \"npr\"\nweek_start = \"Sunday\"\n")
+
+	if got := strings.TrimSpace(mustRun(t, db, "config", "get", "default_currency").stdout); got != "NPR" {
+		t.Errorf("default_currency = %q, want NPR", got)
+	}
+	if got := strings.TrimSpace(mustRun(t, db, "config", "get", "week_start").stdout); got != "sunday" {
+		t.Errorf("week_start = %q, want sunday", got)
 	}
 }
