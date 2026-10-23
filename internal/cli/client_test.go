@@ -319,6 +319,7 @@ func TestClientEditRejectionExitsNonZeroWithMessage(t *testing.T) {
 func TestClientEditCurrencyChangeWarnsOnStderr(t *testing.T) {
 	db := tempDB(t)
 	mustRun(t, db, "client", "add", "Acme", "--currency", "USD", "--rate", "60")
+	mustRun(t, db, "project", "add", "Website", "--client", "acme", "--rate", "80")
 
 	r := mustRun(t, db, "client", "edit", "acme", "--currency", "EUR", "--json")
 
@@ -328,6 +329,9 @@ func TestClientEditCurrencyChangeWarnsOnStderr(t *testing.T) {
 	}
 	if !strings.Contains(r.stderr, "warning") || !strings.Contains(r.stderr, "Default Rate") {
 		t.Errorf("stderr has no Default Rate warning:\n%s", r.stderr)
+	}
+	if !strings.Contains(r.stderr, `Project "Website" Rate 80.00 USD is now 80.00 EUR`) {
+		t.Errorf("stderr has no warning about the Project Rate:\n%s", r.stderr)
 	}
 	if strings.Contains(r.stdout, "warning") {
 		t.Errorf("warning leaked into stdout:\n%s", r.stdout)

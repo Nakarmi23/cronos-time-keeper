@@ -35,8 +35,9 @@ See `CONTEXT.md` for the exact meaning of these terms.
 Early foundations. `cronos` opens a full-screen welcome view that can be
 quit, and the command line exists alongside it. Clients can be added,
 listed, shown and edited from the CLI, with a Currency and an optional
-Default Rate. Changing a Client's Currency keeps its Default Rate's number
-(rounded if the new Currency has fewer decimal places) and warns about it.
+Default Rate. Changing a Client's Currency keeps the numbers of its Default
+Rate and its Projects' Rates (rounded if the new Currency has fewer decimal
+places) and warns about each one.
 A config file holds preferences, and a new Client's Currency defaults to the
 configured `default_currency` (USD unless changed).
 Projects can be added, listed and shown from the CLI, either for a Client
