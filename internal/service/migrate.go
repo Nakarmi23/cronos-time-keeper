@@ -8,7 +8,23 @@ import (
 // schemaMigrations is the ordered schema history. Migration N (1-based) brings the
 // schema from version N-1 to N. Never edit or reorder an applied migration;
 // append a new one instead.
-var schemaMigrations = []string{}
+var schemaMigrations = []string{
+	// 1: clients. name_key is the case-folded name, so names are unique
+	// ignoring case (SQLite's NOCASE only folds ASCII). Money columns hold
+	// integer minor units of the row's currency.
+	`CREATE TABLE clients (
+		id           INTEGER PRIMARY KEY,
+		name         TEXT    NOT NULL,
+		name_key     TEXT    NOT NULL UNIQUE,
+		slug         TEXT    NOT NULL UNIQUE,
+		currency     TEXT    NOT NULL,
+		default_rate INTEGER CHECK (default_rate > 0),
+		notes        TEXT    NOT NULL DEFAULT '',
+		archived_at  TEXT,
+		created_at   TEXT    NOT NULL,
+		updated_at   TEXT    NOT NULL
+	)`,
+}
 
 // migrate applies every migration newer than the database's schema version,
 // recorded in SQLite's user_version. Each migration runs in its own
