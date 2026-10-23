@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
@@ -447,5 +448,46 @@ func TestCreateProjectParsesRateInItsCurrency(t *testing.T) {
 		if !errors.Is(err, service.ErrInvalidRate) {
 			t.Errorf("%s: err = %v, want ErrInvalidRate", in.Name, err)
 		}
+	}
+}
+
+func TestClientCurrencyChangeKeepsProjectRatesAndWarns(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID, Rate: "80.50"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Support", ClientID: acme.ID})
+	other := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Intranet", ClientID: other.ID, Rate: "90"})
+
+	_, warnings := mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Currency: ptr("JPY")})
+
+	if site := mustResolveProject(t, svc, "website", 0); site.Rate == nil || site.Rate.String() != "81" || site.Rate.Currency != "JPY" {
+		t.Errorf("website rate = %v, want 81 JPY (number kept, rounded)", site.Rate)
+	}
+	if intranet := mustResolveProject(t, svc, "intranet", 0); intranet.Rate.String() != "90.00" || intranet.Currency != "USD" {
+		t.Errorf("another client's project changed: rate %v %s", intranet.Rate, intranet.Currency)
+	}
+	if len(warnings) != 2 {
+		t.Fatalf("warnings = %v, want one for the Default Rate and one for Website", warnings)
+	}
+	for _, want := range []string{"Website", "80.50 USD", "81 JPY", "rounded"} {
+		if !strings.Contains(warnings[1].Message, want) {
+			t.Errorf("warning %q does not mention %q", warnings[1].Message, want)
+		}
+	}
+}
+
+func TestClientCurrencyChangeWarnsAboutProjectRatesEvenWithNewDefaultRate(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID, Rate: "80"})
+
+	_, warnings := mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Currency: ptr("EUR"), DefaultRate: ptr("70")})
+
+	if len(warnings) != 1 || !strings.Contains(warnings[0].Message, "Website") {
+		t.Errorf("warnings = %v, want one about Website's Rate", warnings)
+	}
+	if got := mustResolveProject(t, svc, "website", 0).Rate; got.String() != "80.00" || got.Currency != "EUR" {
+		t.Errorf("rate = %v %s, want 80.00 EUR", got, got.Currency)
 	}
 }

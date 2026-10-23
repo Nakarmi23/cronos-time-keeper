@@ -123,7 +123,8 @@ type ClientChanges struct {
 // replaces the old one, which stops resolving. A Currency change keeps the
 // Default Rate's number, rounding it if the new Currency has fewer decimal
 // places, and warns about it, unless the same change sets or clears the
-// Default Rate.
+// Default Rate. The Rates of the Client's Projects keep their numbers the
+// same way, each with a warning.
 func (s *Service) UpdateClient(ctx context.Context, id int64, ch ClientChanges) (Client, []Warning, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -152,19 +153,15 @@ func (s *Service) UpdateClient(ctx context.Context, id int64, ch ClientChanges) 
 	}
 
 	var warnings []Warning
+	oldCurrency := c.Currency
 	if ch.Currency != nil {
 		cur, err := ParseCurrency(*ch.Currency)
 		if err != nil {
 			return Client{}, nil, err
 		}
 		if cur != c.Currency && c.DefaultRate != nil && ch.DefaultRate == nil {
-			rate, rounded := c.DefaultRate.withCurrency(cur)
-			msg := fmt.Sprintf("Currency changed from %s to %s: Default Rate %s %s is now %s %s",
-				c.Currency, cur, c.DefaultRate, c.Currency, rate, cur)
-			if rounded {
-				msg += fmt.Sprintf(" (rounded, as %s has fewer decimal places)", cur)
-			}
-			warnings = append(warnings, Warning{Message: msg + "; check it is still right"})
+			rate, w := keepRateNumber("Default Rate", *c.DefaultRate, cur)
+			warnings = append(warnings, w)
 			c.DefaultRate = &rate
 		}
 		c.Currency = cur
@@ -193,10 +190,71 @@ func (s *Service) UpdateClient(ctx context.Context, id int64, ch ClientChanges) 
 	case err != nil:
 		return Client{}, nil, fmt.Errorf("update client: %w", err)
 	}
+	if c.Currency != oldCurrency {
+		projectWarnings, err := keepProjectRateNumbers(ctx, tx, c.ID, oldCurrency, c.Currency)
+		if err != nil {
+			return Client{}, nil, fmt.Errorf("update client: %w", err)
+		}
+		warnings = append(warnings, projectWarnings...)
+	}
 	if err := tx.Commit(); err != nil {
 		return Client{}, nil, fmt.Errorf("update client: %w", err)
 	}
 	return c, warnings, nil
+}
+
+// keepProjectRateNumbers moves the Rates of a Client's Projects from one
+// Currency to another after the Client's Currency changes, keeping each
+// number as keepRateNumber does and warning about each.
+func keepProjectRateNumbers(ctx context.Context, tx *sql.Tx, clientID int64, from, to string) ([]Warning, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT id, name, rate FROM projects
+		WHERE client_id = ? AND rate IS NOT NULL ORDER BY name_key, id`, clientID)
+	if err != nil {
+		return nil, err
+	}
+	type projectRate struct {
+		id   int64
+		name string
+		rate Money
+	}
+	var rates []projectRate
+	err = func() error {
+		defer rows.Close()
+		for rows.Next() {
+			r := projectRate{rate: Money{Currency: from}}
+			if err := rows.Scan(&r.id, &r.name, &r.rate.Minor); err != nil {
+				return err
+			}
+			rates = append(rates, r)
+		}
+		return rows.Err()
+	}()
+	if err != nil {
+		return nil, err
+	}
+
+	var warnings []Warning
+	for _, r := range rates {
+		rate, w := keepRateNumber(fmt.Sprintf("Project %q Rate", r.name), r.rate, to)
+		if _, err := tx.ExecContext(ctx, `UPDATE projects SET rate = ? WHERE id = ?`, rate.Minor, r.id); err != nil {
+			return nil, err
+		}
+		warnings = append(warnings, w)
+	}
+	return warnings, nil
+}
+
+// keepRateNumber is what a Currency change does to a rate: it keeps the
+// number, rounded if cur has fewer decimal places, and warns that the rate
+// now means something different. what names the rate in the warning.
+func keepRateNumber(what string, rate Money, cur string) (Money, Warning) {
+	kept, rounded := rate.withCurrency(cur)
+	msg := fmt.Sprintf("Currency changed from %s to %s: %s %s %s is now %s %s",
+		rate.Currency, cur, what, rate, rate.Currency, kept, cur)
+	if rounded {
+		msg += fmt.Sprintf(" (rounded, as %s has fewer decimal places)", cur)
+	}
+	return kept, Warning{Message: msg + "; check it is still right"}
 }
 
 // nullableRate is how an optional rate is stored: NULL when there is none.
