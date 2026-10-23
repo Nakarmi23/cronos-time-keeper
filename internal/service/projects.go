@@ -26,6 +26,9 @@ type Project struct {
 // Personal reports whether the Project belongs to no Client.
 func (p Project) Personal() bool { return p.Client == nil }
 
+// Archived reports whether the Project is archived.
+func (p Project) Archived() bool { return p.ArchivedAt != nil }
+
 // EffectiveRate is the Rate new time on the Project is charged at: its own
 // Rate, else its Client's Default Rate. It is nil when neither is set, and
 // the Project is not billable yet.

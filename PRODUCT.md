@@ -39,8 +39,14 @@ Default Rate. Changing a Client's Currency keeps its Default Rate's number
 (rounded if the new Currency has fewer decimal places) and warns about it.
 A config file holds preferences, and a new Client's Currency defaults to the
 configured `default_currency` (USD unless changed).
+Projects can be added, listed and shown from the CLI, either for a Client
+(using its Currency, Billable by default) or as Personal Projects with their
+own Currency (not Billable by default). A Project without its own Rate uses
+its Client's Default Rate, and is shown as "not billable yet" when neither
+is set. The same Project name can be used under different Clients.
 The local database is created automatically on first run. No time-keeping
-features exist yet. Archiving and deleting Clients, and Projects, are next.
+features exist yet. Editing Projects, and archiving and deleting Clients and
+Projects, are next.
 
 ## Features
 
@@ -51,7 +57,8 @@ features exist yet. Archiving and deleting Clients, and Projects, are next.
 | Local SQLite storage, no setup needed          | Done    |
 | Add, list, show and edit Clients (CLI)         | Done    |
 | Archive and delete Clients                     | Planned |
-| Manage Projects, including Personal Projects   | Planned |
+| Add, list and show Projects and Personal ones  | Done    |
+| Edit, archive and delete Projects              | Planned |
 | Rates, Default Rates and Currencies            | Started |
 | TUI with Clients and Projects tabs             | Planned |
 | CLI for Clients and Projects (table or JSON)   | Started |
@@ -73,11 +80,18 @@ features exist yet. Archiving and deleting Clients, and Projects, are next.
 | `cronos client list`          | List active Clients                            |
 | `cronos client show <client>` | Show one Client, by ID, Slug or name           |
 | `cronos client edit <client>` | Change a Client's name, Slug, Currency, Default Rate or notes |
+| `cronos project add <name>`   | Add a Project for a Client (`--client`) or a Personal Project |
+| `cronos project list`         | List active Projects, optionally for one Client (`--client`) |
+| `cronos project show <project>` | Show one Project, by ID, Slug or name (`--client` picks between same-named Projects) |
 | `cronos config get <key>`     | Print a setting from the config file           |
 | `cronos config set <key> <v>` | Change a setting, creating the file if needed  |
 
 Commands print a table by default; add `--json` for JSON. Warnings, such as
 after a Currency change, go to stderr so they never mix into JSON output.
+
+A name used by several Projects (or a Client name that is also another
+Client's Slug) is ambiguous: the command fails and lists the matches with
+their Client, Slug and ID, so you can retry with a Slug, an ID or `--client`.
 
 Renaming a Client keeps its Slug. A new Slug replaces the old one, which stops
 working.
@@ -98,7 +112,7 @@ run only.
 
 | Key                | What it does                                  | Values                      | Default  |
 | ------------------ | --------------------------------------------- | --------------------------- | -------- |
-| `default_currency` | Currency for new Clients without `--currency` | Any ISO 4217 code, e.g. NPR | `USD`    |
+| `default_currency` | Currency for new Clients and Personal Projects without `--currency` | Any ISO 4217 code, e.g. NPR | `USD`    |
 | `date_format`      | How dates are shown (not used yet)            | `iso`, `dmy`, `mdy`         | `iso`    |
 | `week_start`       | First day of the week (not used yet)          | `monday` … `sunday`         | `monday` |
 
