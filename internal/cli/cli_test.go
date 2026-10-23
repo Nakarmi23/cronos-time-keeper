@@ -17,6 +17,7 @@ type result struct {
 	code           int
 	tuiRuns        int
 	dbPath         string
+	configPath     string
 }
 
 // runCLI runs the cronos root command with args against a fresh database in
@@ -27,17 +28,19 @@ func runCLI(t *testing.T, args ...string) result {
 	return runCLIAt(t, filepath.Join(t.TempDir(), "data", "cronos.db"), args...)
 }
 
-// runCLIAt is runCLI against the database at dbPath.
+// runCLIAt is runCLI against the database at dbPath. The config file sits
+// beside it, so runs that share a database also share a config.
 func runCLIAt(t *testing.T, dbPath string, args ...string) result {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	r := result{dbPath: dbPath}
+	r := result{dbPath: dbPath, configPath: filepath.Join(filepath.Dir(dbPath), "config", "config.toml")}
 
 	r.code = cli.Run(args, cli.Env{
-		Stdin:  strings.NewReader(""),
-		Stdout: &stdout,
-		Stderr: &stderr,
-		DBPath: r.dbPath,
+		Stdin:      strings.NewReader(""),
+		Stdout:     &stdout,
+		Stderr:     &stderr,
+		DBPath:     r.dbPath,
+		ConfigPath: r.configPath,
 		RunTUI: func(*service.Service) error {
 			r.tuiRuns++
 			return nil

@@ -21,6 +21,8 @@ type Env struct {
 	Stdout, Stderr io.Writer
 	// DBPath is the database to open. main passes service.DefaultPath().
 	DBPath string
+	// ConfigPath is the config file. main passes config.DefaultPath().
+	ConfigPath string
 	// RunTUI launches the interactive UI over the opened service.
 	RunTUI func(*service.Service) error
 }
@@ -80,7 +82,7 @@ func (a *app) newRootCmd() *cobra.Command {
 			return a.env.RunTUI(a.svc)
 		},
 	}
-	root.AddCommand(a.newClientCmd())
+	root.AddCommand(a.newClientCmd(), a.newConfigCmd())
 	return root
 }
 

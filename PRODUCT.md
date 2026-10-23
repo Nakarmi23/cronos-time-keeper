@@ -52,7 +52,7 @@ are next.
 | Rates, Default Rates and Currencies            | Started |
 | TUI with Clients and Projects tabs             | Planned |
 | CLI for Clients and Projects (table or JSON)   | Started |
-| Config file for defaults (e.g. currency)       | Planned |
+| Config file for defaults (e.g. currency)       | Started |
 | Time tracking (timers and time entries)        | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
@@ -69,8 +69,24 @@ are next.
 | `cronos client add <name>`    | Add a Client with its Currency and Default Rate |
 | `cronos client list`          | List active Clients                            |
 | `cronos client show <client>` | Show one Client, by ID, Slug or name           |
+| `cronos config get <key>`     | Print a setting from the config file           |
+| `cronos config set <key> <v>` | Change a setting, creating the file if needed  |
 
 Commands print a table by default; add `--json` for JSON.
+
+## Configuration
+
+Preferences live in `~/.config/cronos/config.toml`, edited by hand or with
+`cronos config set`. They only fill in defaults for new items and choose how
+things look; changing a setting never changes existing data. The database
+location is fixed and not configurable.
+
+| Key                | What it does                                  | Values                       |
+| ------------------ | --------------------------------------------- | ---------------------------- |
+| `default_currency` | Currency for new Clients when none is given   | Any ISO 4217 code, e.g. NPR  |
+| `theme`            | Colour theme (not used yet)                   | `auto`, `light`, `dark`      |
+| `date_format`      | How dates are shown (not used yet)            | `iso`, `dmy`, `mdy`          |
+| `week_start`       | First day of the week (not used yet)          | `monday` … `sunday`          |
 
 ## Keybindings
 
