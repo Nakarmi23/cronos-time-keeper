@@ -41,7 +41,7 @@ func isTerminal(f *os.File) bool {
 	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
-func runTUI(*service.Service) error {
-	_, err := tea.NewProgram(ui.New()).Run()
+func runTUI(svc *service.Service, cfg config.Config) error {
+	_, err := tea.NewProgram(ui.New(svc, cfg)).Run()
 	return err
 }

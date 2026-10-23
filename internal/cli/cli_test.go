@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/cli"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
@@ -54,7 +55,7 @@ func runCLIWithStdin(t *testing.T, dbPath, input string, terminal bool, args ...
 		Stderr:          &stderr,
 		DBPath:          r.dbPath,
 		ConfigPath:      r.configPath,
-		RunTUI: func(*service.Service) error {
+		RunTUI: func(*service.Service, config.Config) error {
 			r.tuiRuns++
 			return nil
 		},
