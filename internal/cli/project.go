@@ -54,10 +54,11 @@ A Project without --rate uses its Client's Default Rate.`,
 				in.Currency = a.cfg.DefaultCurrency
 			}
 			switch {
-			case billable:
+			case cmd.Flags().Changed("billable"):
 				in.Billable = &billable
-			case notBillable:
+			case cmd.Flags().Changed("no-billable"):
 				in.Billable = new(bool)
+				*in.Billable = !notBillable
 			}
 
 			p, err := a.svc.CreateProject(cmd.Context(), in)
