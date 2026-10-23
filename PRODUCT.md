@@ -79,8 +79,10 @@ Commands print a table by default; add `--json` for JSON.
 ## Configuration
 
 Preferences live in `~/.config/cronos/config.toml`, edited by hand or with
-`cronos config set`. They only fill in defaults for new items and choose how
-things look; changing a setting never changes existing data. The database
+`cronos config set`. Values written by hand are checked the same way, and
+`cronos` stops with an error naming the bad setting until it is fixed. Settings
+only fill in defaults for new items and choose how things look; changing a
+setting never changes existing data. The database
 location is fixed and not configurable.
 
 On every start, `cronos` creates the file if it is missing and writes the

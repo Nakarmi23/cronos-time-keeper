@@ -132,10 +132,19 @@ func Init(path string) (Config, error) {
 }
 
 // Load reads the config file at path. A missing file is an empty Config.
+// Values are checked and normalised as Set does, since the file may have
+// been edited by hand; an empty value counts as unset.
 func Load(path string) (Config, error) {
 	var c Config
 	if _, err := toml.DecodeFile(path, &c); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Config{}, fmt.Errorf("read config %s: %w", path, err)
+	}
+	for _, k := range keys {
+		if v := *k.field(&c); v != "" {
+			if err := c.Set(k.name, v); err != nil {
+				return Config{}, fmt.Errorf("read config %s: %w", path, err)
+			}
+		}
 	}
 	return c, nil
 }
