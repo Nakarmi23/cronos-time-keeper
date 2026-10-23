@@ -407,3 +407,69 @@ func generatedSlugBase(name, fallback string) string {
 	}
 	return slug
 }
+
+// ArchiveClient archives the Client with the given ID together with its
+// active Projects, which are marked as archived with it. It returns the
+// Client and how many Projects were archived with it. Archiving an archived
+// Client changes nothing.
+func (s *Service) ArchiveClient(ctx context.Context, id int64) (Client, int, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Client{}, 0, fmt.Errorf("archive client: %w", err)
+	}
+	defer tx.Rollback()
+
+	c, err := clientByID(ctx, tx, id)
+	if err != nil || c.Archived() {
+		return c, 0, err
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	c.ArchivedAt, c.UpdatedAt = &now, now
+
+	if _, err := tx.ExecContext(ctx, `UPDATE clients SET archived_at = ?, updated_at = ? WHERE id = ?`,
+		formatTime(now), formatTime(now), c.ID); err != nil {
+		return Client{}, 0, fmt.Errorf("archive client: %w", err)
+	}
+	n, err := execCount(ctx, tx, `UPDATE projects SET archived_at = ?, archived_with_client = 1, updated_at = ?
+		WHERE client_id = ? AND archived_at IS NULL`, formatTime(now), formatTime(now), c.ID)
+	if err != nil {
+		return Client{}, 0, fmt.Errorf("archive client: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Client{}, 0, fmt.Errorf("archive client: %w", err)
+	}
+	return c, n, nil
+}
+
+// RestoreClient restores the archived Client with the given ID and the
+// Projects archived with it. Projects archived on their own stay archived.
+// It returns the Client and how many Projects were restored with it.
+// Restoring an active Client changes nothing.
+func (s *Service) RestoreClient(ctx context.Context, id int64) (Client, int, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Client{}, 0, fmt.Errorf("restore client: %w", err)
+	}
+	defer tx.Rollback()
+
+	c, err := clientByID(ctx, tx, id)
+	if err != nil || !c.Archived() {
+		return c, 0, err
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	c.ArchivedAt, c.UpdatedAt = nil, now
+
+	if _, err := tx.ExecContext(ctx, `UPDATE clients SET archived_at = NULL, updated_at = ? WHERE id = ?`,
+		formatTime(now), c.ID); err != nil {
+		return Client{}, 0, fmt.Errorf("restore client: %w", err)
+	}
+	n, err := execCount(ctx, tx, `UPDATE projects SET archived_at = NULL, archived_with_client = 0, updated_at = ?
+		WHERE client_id = ? AND archived_with_client = 1`, formatTime(now), c.ID)
+	if err != nil {
+		return Client{}, 0, fmt.Errorf("restore client: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Client{}, 0, fmt.Errorf("restore client: %w", err)
+	}
+	return c, n, nil
+}

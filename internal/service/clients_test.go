@@ -601,3 +601,136 @@ func TestUpdateClientSameCurrencyDoesNotWarn(t *testing.T) {
 		t.Errorf("warnings = %v, want none", warnings)
 	}
 }
+
+func mustArchiveClient(t *testing.T, svc *service.Service, id int64) (service.Client, int) {
+	t.Helper()
+	c, n, err := svc.ArchiveClient(context.Background(), id)
+	if err != nil {
+		t.Fatalf("ArchiveClient(%d): %v", id, err)
+	}
+	return c, n
+}
+
+func mustRestoreClient(t *testing.T, svc *service.Service, id int64) (service.Client, int) {
+	t.Helper()
+	c, n, err := svc.RestoreClient(context.Background(), id)
+	if err != nil {
+		t.Fatalf("RestoreClient(%d): %v", id, err)
+	}
+	return c, n
+}
+
+func TestArchiveAndRestoreClient(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+
+	archived, _ := mustArchiveClient(t, svc, acme.ID)
+	if !archived.Archived() || !mustResolveClient(t, svc, "acme").Archived() {
+		t.Fatal("client is not archived after ArchiveClient")
+	}
+
+	restored, _ := mustRestoreClient(t, svc, acme.ID)
+	if restored.Archived() || mustResolveClient(t, svc, "acme").Archived() {
+		t.Error("client is still archived after RestoreClient")
+	}
+}
+
+func TestArchiveClientArchivesItsActiveProjects(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+	website := mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+	api := mustCreateProject(t, svc, service.NewProject{Name: "API", ClientID: acme.ID})
+	other := mustCreateProject(t, svc, service.NewProject{Name: "Other", ClientID: globex.ID})
+	blog := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
+
+	_, n := mustArchiveClient(t, svc, acme.ID)
+
+	if n != 2 {
+		t.Errorf("archived %d projects with the client, want 2", n)
+	}
+	for _, p := range []service.Project{website, api} {
+		got := mustResolveProject(t, svc, p.Slug, 0)
+		if !got.Archived() || !got.ArchivedWithClient {
+			t.Errorf("%s: archived = %v, with client = %v; want both", p.Name, got.Archived(), got.ArchivedWithClient)
+		}
+	}
+	for _, p := range []service.Project{other, blog} {
+		if mustResolveProject(t, svc, p.Slug, 0).Archived() {
+			t.Errorf("%s was archived, but it is not the archived client's", p.Name)
+		}
+	}
+}
+
+func TestRestoreClientRestoresOnlyProjectsArchivedWithIt(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	website := mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+	oldSite := mustCreateProject(t, svc, service.NewProject{Name: "Old Site", ClientID: acme.ID})
+	mustArchiveProject(t, svc, oldSite.ID)
+
+	_, archivedN := mustArchiveClient(t, svc, acme.ID)
+	_, restoredN := mustRestoreClient(t, svc, acme.ID)
+
+	if archivedN != 1 || restoredN != 1 {
+		t.Errorf("archived %d and restored %d projects with the client, want 1 and 1", archivedN, restoredN)
+	}
+	if got := mustResolveProject(t, svc, website.Slug, 0); got.Archived() || got.ArchivedWithClient {
+		t.Errorf("Website: archived = %v, with client = %v; want neither", got.Archived(), got.ArchivedWithClient)
+	}
+	got := mustResolveProject(t, svc, oldSite.Slug, 0)
+	if !got.Archived() {
+		t.Error("Old Site was restored, but it was archived on its own before its client")
+	}
+	if got.ArchivedWithClient {
+		t.Error("Old Site is marked as archived with its client, but it was archived on its own")
+	}
+}
+
+func TestArchiveClientTwiceIsANoOp(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	website := mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+	first, _ := mustArchiveClient(t, svc, acme.ID)
+
+	second, n := mustArchiveClient(t, svc, acme.ID)
+
+	if n != 0 {
+		t.Errorf("second archive archived %d projects, want 0", n)
+	}
+	if !second.ArchivedAt.Equal(*first.ArchivedAt) {
+		t.Errorf("archived at = %v, want it unchanged at %v", second.ArchivedAt, first.ArchivedAt)
+	}
+	// The Project archived by the cascade is still brought back.
+	mustRestoreClient(t, svc, acme.ID)
+	if mustResolveProject(t, svc, website.Slug, 0).Archived() {
+		t.Error("Website stayed archived after its client was restored")
+	}
+}
+
+func TestListClientsHidesArchivedUnlessAsked(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+	mustArchiveClient(t, svc, acme.ID)
+
+	for _, tt := range []struct {
+		filter service.ClientFilter
+		want   []string
+	}{
+		{service.ClientFilter{}, []string{"Globex"}},
+		{service.ClientFilter{IncludeArchived: true}, []string{"Acme", "Globex"}},
+	} {
+		clients, err := svc.ListClients(context.Background(), tt.filter)
+		if err != nil {
+			t.Fatalf("ListClients(%+v): %v", tt.filter, err)
+		}
+		var names []string
+		for _, c := range clients {
+			names = append(names, c.Name)
+		}
+		if !slices.Equal(names, tt.want) {
+			t.Errorf("ListClients(%+v) = %v, want %v", tt.filter, names, tt.want)
+		}
+	}
+}

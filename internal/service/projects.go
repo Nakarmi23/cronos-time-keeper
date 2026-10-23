@@ -440,3 +440,62 @@ func scanProjects(ctx context.Context, q queryer, rows *sql.Rows) ([]Project, er
 	}
 	return projects, nil
 }
+
+// ArchiveProject archives the Project with the given ID on its own, so
+// restoring its Client later leaves it archived. Archiving an archived
+// Project changes nothing.
+func (s *Service) ArchiveProject(ctx context.Context, id int64) (Project, error) {
+	p, err := projectByID(ctx, s.db, id)
+	if err != nil || p.Archived() {
+		return p, err
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	p.ArchivedAt, p.UpdatedAt = &now, now
+
+	if _, err := s.db.ExecContext(ctx, `UPDATE projects SET archived_at = ?, updated_at = ? WHERE id = ?`,
+		formatTime(now), formatTime(now), p.ID); err != nil {
+		return Project{}, fmt.Errorf("archive project: %w", err)
+	}
+	return p, nil
+}
+
+// RestoreProject restores the archived Project with the given ID. A Project
+// whose Client is archived cannot be restored until the Client is. Restoring
+// an active Project changes nothing.
+func (s *Service) RestoreProject(ctx context.Context, id int64) (Project, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Project{}, fmt.Errorf("restore project: %w", err)
+	}
+	defer tx.Rollback()
+
+	p, err := projectByID(ctx, tx, id)
+	if err != nil || !p.Archived() {
+		return p, err
+	}
+	if p.Client != nil && p.Client.Archived() {
+		return Project{}, fmt.Errorf("%w: project %q belongs to archived client %q; restore the client first",
+			ErrArchived, p.Name, p.Client.Name)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	p.ArchivedAt, p.ArchivedWithClient, p.UpdatedAt = nil, false, now
+
+	if _, err := tx.ExecContext(ctx, `UPDATE projects SET archived_at = NULL, archived_with_client = 0, updated_at = ? WHERE id = ?`,
+		formatTime(now), p.ID); err != nil {
+		return Project{}, fmt.Errorf("restore project: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Project{}, fmt.Errorf("restore project: %w", err)
+	}
+	return p, nil
+}
+
+// execCount runs a statement and returns how many rows it changed.
+func execCount(ctx context.Context, tx *sql.Tx, query string, args ...any) (int, error) {
+	res, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
