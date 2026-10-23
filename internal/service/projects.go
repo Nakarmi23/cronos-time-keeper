@@ -337,8 +337,8 @@ type ProjectFilter struct {
 }
 
 // ListProjects returns the Projects that pass the filter, active ones only
-// unless it includes archived ones, grouped by Client name with Personal Projects last, each group
-// sorted by name, ignoring case.
+// unless it includes archived ones, grouped by Client name with Personal
+// Projects last, each group sorted by name, ignoring case.
 func (s *Service) ListProjects(ctx context.Context, f ProjectFilter) ([]Project, error) {
 	var where []string
 	var args []any
