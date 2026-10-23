@@ -86,19 +86,14 @@ func TestClientAddCurrencyFlagOverridesDefault(t *testing.T) {
 	}
 }
 
-func TestClientAddWithoutCurrencyOrDefaultFailsClearly(t *testing.T) {
-	r := runCLI(t, "client", "add", "Acme Corp")
+func TestClientAddDefaultsToUSD(t *testing.T) {
+	r := runCLI(t, "client", "add", "Acme", "--json")
 
-	if r.code == 0 {
-		t.Error("exit code = 0, want non-zero")
+	if r.code != 0 {
+		t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
 	}
-	for _, want := range []string{"--currency", "config set default_currency"} {
-		if !strings.Contains(r.stderr, want) {
-			t.Errorf("stderr does not suggest %q:\n%s", want, r.stderr)
-		}
-	}
-	if r := runCLIAt(t, r.dbPath, "client", "list", "--json"); strings.TrimSpace(r.stdout) != "[]" {
-		t.Errorf("a client was added anyway: %s", r.stdout)
+	if got := decodeJSON[map[string]any](t, r.stdout)["currency"]; got != "USD" {
+		t.Errorf("currency = %#v, want USD", got)
 	}
 }
 

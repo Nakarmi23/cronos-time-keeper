@@ -36,7 +36,7 @@ Early foundations. `cronos` opens a full-screen welcome view that can be
 quit, and the command line exists alongside it. Clients can be added,
 listed and shown from the CLI, with a Currency and an optional Default Rate.
 A config file holds preferences, and a new Client's Currency defaults to the
-configured `default_currency`.
+configured `default_currency` (USD unless changed).
 The local database is created automatically on first run. No time-keeping
 features exist yet. Editing, archiving and deleting Clients, and Projects,
 are next.
@@ -88,7 +88,7 @@ default for any unset setting that has one; settings you have chosen are kept.
 
 | Key                | What it does                                  | Values                      | Default  |
 | ------------------ | --------------------------------------------- | --------------------------- | -------- |
-| `default_currency` | Currency for new Clients without `--currency` | Any ISO 4217 code, e.g. NPR | (unset)  |
+| `default_currency` | Currency for new Clients without `--currency` | Any ISO 4217 code, e.g. NPR | `USD`    |
 | `date_format`      | How dates are shown (not used yet)            | `iso`, `dmy`, `mdy`         | `iso`    |
 | `week_start`       | First day of the week (not used yet)          | `monday` … `sunday`         | `monday` |
 

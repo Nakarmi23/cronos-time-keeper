@@ -41,7 +41,7 @@ type key struct {
 }
 
 var keys = []key{
-	{"default_currency", func(c *Config) *string { return &c.DefaultCurrency }, service.ParseCurrency, ""},
+	{"default_currency", func(c *Config) *string { return &c.DefaultCurrency }, service.ParseCurrency, "USD"},
 	{"date_format", func(c *Config) *string { return &c.DateFormat }, oneOf("iso", "dmy", "mdy"), "iso"},
 	{"week_start", func(c *Config) *string { return &c.WeekStart },
 		oneOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), "monday"},
