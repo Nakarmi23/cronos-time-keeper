@@ -50,11 +50,13 @@ func mustCreateClient(t *testing.T, svc *service.Service, in service.NewClient) 
 	return c
 }
 
-func mustCreateProject(t *testing.T, svc *service.Service, in service.NewProject) {
+func mustCreateProject(t *testing.T, svc *service.Service, in service.NewProject) service.Project {
 	t.Helper()
-	if _, err := svc.CreateProject(context.Background(), in); err != nil {
+	p, err := svc.CreateProject(context.Background(), in)
+	if err != nil {
 		t.Fatalf("CreateProject(%+v): %v", in, err)
 	}
+	return p
 }
 
 var specialKeys = map[string]tea.Key{

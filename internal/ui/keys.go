@@ -7,6 +7,8 @@ import "charm.land/bubbles/v2/key"
 type keyMap struct {
 	quit, forceQuit key.Binding
 
+	nextTab, prevTab key.Binding
+
 	up, down     key.Binding
 	add, edit    key.Binding
 	archive      key.Binding
@@ -29,6 +31,9 @@ type keyMap struct {
 var keys = keyMap{
 	quit:      key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit")),
 	forceQuit: key.NewBinding(key.WithKeys("ctrl+c")),
+
+	nextTab: key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next tab")),
+	prevTab: key.NewBinding(key.WithKeys("shift+tab")),
 
 	up:           key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
 	down:         key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),

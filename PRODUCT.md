@@ -32,14 +32,17 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 ## Status
 
-Early foundations. `cronos` opens a full-screen TUI with a tab bar and a
-Clients tab, and the command line exists alongside it. The Clients tab lists
+Early foundations. `cronos` opens a full-screen TUI with a tab bar, a
+Clients tab and a Projects tab, and the command line exists alongside it. The Clients tab lists
 active Clients with their Currency and Default Rate, searches them, and can
 show archived ones too. Clients can be added, edited, archived, restored and
 deleted there under the same rules as the CLI: a new Client's Slug follows
 its name until you type one, its Currency starts as `default_currency`,
 problems such as a taken name appear beside the field, and warnings such as
-a Currency change appear after saving. Clients can be added,
+a Currency change appear after saving. The Projects tab lists active
+Projects with their Client (`—` for Personal Projects), Currency, effective
+Rate and Billable, searches them, can show archived ones too, and archives,
+restores and deletes them as the Clients tab does. Clients can be added,
 listed, shown and edited from the CLI, with a Currency and an optional
 Default Rate. Changing a Client's Currency keeps the numbers of its Default
 Rate and its Projects' Rates (rounded if the new Currency has fewer decimal
@@ -81,7 +84,7 @@ features exist yet.
 | Delete Projects                                | Done    |
 | Rates, Default Rates and Currencies            | Started |
 | TUI with a tab bar and a Clients tab           | Done    |
-| Projects tab in the TUI                        | Planned |
+| Projects tab in the TUI                        | Started |
 | CLI for Clients and Projects (table or JSON)   | Started |
 | Config file for defaults (e.g. currency)       | Done    |
 | Time tracking (timers and time entries)        | Later   |
@@ -154,6 +157,7 @@ The help line at the bottom of the TUI shows the keys that apply on screen.
 | Key            | Action |
 | -------------- | ------ |
 | `q` / `ctrl+c` | Quit (`q` types a letter in a form or search, and does nothing in a confirmation dialog) |
+| `tab` / `shift+tab` | Switch to the next or previous tab (in a form, `tab` moves between fields instead) |
 
 ### Clients tab
 
@@ -167,6 +171,17 @@ The help line at the bottom of the TUI shows the keys that apply on screen.
 | `d`             | Delete the selected Client, after confirming in a dialog |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `v`             | Show or hide archived Clients                 |
+
+### Projects tab
+
+| Key             | Action                                        |
+| --------------- | --------------------------------------------- |
+| `↑`/`k`, `↓`/`j` | Move through the list                        |
+| `a`             | Archive the selected Project                  |
+| `r`             | Restore the selected Project (its Client must not be archived) |
+| `d`             | Delete the selected Project, after confirming in a dialog |
+| `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
+| `v`             | Show or hide archived Projects                |
 
 In the add and edit form, `tab`/`↓` and `shift+tab`/`↑` move between fields,
 `enter` saves and `esc` cancels.

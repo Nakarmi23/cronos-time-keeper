@@ -9,6 +9,9 @@ var (
 			Background(lipgloss.Color("#7D56F4")).
 			Padding(0, 1)
 
+	tabStyle = lipgloss.NewStyle().
+			Padding(0, 1).
+			Foreground(lipgloss.Color("#A0A0A0"))
 	activeTabStyle = lipgloss.NewStyle().
 			Bold(true).
 			Underline(true).
