@@ -60,6 +60,18 @@ func TestProjectAddBillableFlags(t *testing.T) {
 	if got := decodeJSON[map[string]any](t, personal.stdout)["billable"]; got != true {
 		t.Errorf("--billable: billable = %#v, want true", got)
 	}
+	for _, tt := range []struct {
+		name, flag string
+		want       bool
+	}{
+		{"Explicit False", "--billable=false", false},
+		{"Double Negative", "--no-billable=false", true},
+	} {
+		r := mustRun(t, db, "project", "add", tt.name, "--client", "acme", tt.flag, "--json")
+		if got := decodeJSON[map[string]any](t, r.stdout)["billable"]; got != tt.want {
+			t.Errorf("%s: billable = %#v, want %v", tt.flag, got, tt.want)
+		}
+	}
 	if r := runCLIAt(t, db, "project", "add", "Both", "--billable", "--no-billable"); r.code == 0 {
 		t.Error("--billable with --no-billable: exit 0, want non-zero")
 	}
