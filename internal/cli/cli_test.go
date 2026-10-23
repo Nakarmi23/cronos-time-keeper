@@ -1,0 +1,115 @@
+package cli_test
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/cli"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+)
+
+// result is what one in-process run of the cronos command produced.
+type result struct {
+	stdout, stderr string
+	code           int
+	tuiRuns        int
+	dbPath         string
+}
+
+// runCLI runs the cronos root command with args against a fresh database in
+// a temp dir, capturing its output and exit code. The TUI is replaced by a
+// stub that only counts how often it was launched.
+func runCLI(t *testing.T, args ...string) result {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	r := result{dbPath: filepath.Join(t.TempDir(), "data", "cronos.db")}
+
+	r.code = cli.Run(args, cli.Env{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		DBPath: r.dbPath,
+		RunTUI: func(*service.Service) error {
+			r.tuiRuns++
+			return nil
+		},
+	})
+
+	r.stdout, r.stderr = stdout.String(), stderr.String()
+	return r
+}
+
+func TestHelpPrintsUsageAndExitsZero(t *testing.T) {
+	r := runCLI(t, "--help")
+
+	if r.code != 0 {
+		t.Errorf("exit code = %d, want 0; stderr: %s", r.code, r.stderr)
+	}
+	if !strings.Contains(r.stdout, "Usage:") || !strings.Contains(r.stdout, "cronos") {
+		t.Errorf("stdout does not show cronos usage:\n%s", r.stdout)
+	}
+	if r.tuiRuns != 0 {
+		t.Errorf("--help launched the TUI %d times, want 0", r.tuiRuns)
+	}
+}
+
+func TestNoArgsOpensDatabaseAndLaunchesTUI(t *testing.T) {
+	r := runCLI(t)
+
+	if r.code != 0 {
+		t.Errorf("exit code = %d, want 0; stderr: %s", r.code, r.stderr)
+	}
+	if r.tuiRuns != 1 {
+		t.Errorf("TUI launched %d times, want 1", r.tuiRuns)
+	}
+	if _, err := os.Stat(r.dbPath); err != nil {
+		t.Errorf("database not created: %v", err)
+	}
+}
+
+func TestUnknownArgumentFailsWithoutLaunchingTUI(t *testing.T) {
+	r := runCLI(t, "bogus")
+
+	if r.code == 0 {
+		t.Error("exit code = 0, want non-zero")
+	}
+	if !strings.Contains(r.stderr, "bogus") {
+		t.Errorf("stderr does not name the bad argument:\n%s", r.stderr)
+	}
+	if r.stdout != "" {
+		t.Errorf("stdout = %q, want empty", r.stdout)
+	}
+	if r.tuiRuns != 0 {
+		t.Errorf("TUI launched %d times, want 0", r.tuiRuns)
+	}
+}
+
+func TestUnopenableDatabaseFailsWithoutLaunchingTUI(t *testing.T) {
+	var stderr bytes.Buffer
+	notADir := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(notADir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	launched := false
+
+	code := cli.Run(nil, cli.Env{
+		Stdin:  strings.NewReader(""),
+		Stdout: &bytes.Buffer{},
+		Stderr: &stderr,
+		DBPath: filepath.Join(notADir, "cronos.db"),
+		RunTUI: func(*service.Service) error { launched = true; return nil },
+	})
+
+	if code == 0 {
+		t.Error("exit code = 0, want non-zero")
+	}
+	if !strings.HasPrefix(stderr.String(), "cronos: ") {
+		t.Errorf("stderr = %q, want a cronos: error message", stderr.String())
+	}
+	if launched {
+		t.Error("TUI launched despite database failure")
+	}
+}

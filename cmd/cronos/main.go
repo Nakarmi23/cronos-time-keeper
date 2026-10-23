@@ -6,13 +6,28 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/cli"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
 )
 
 func main() {
-	p := tea.NewProgram(ui.New())
-	if _, err := p.Run(); err != nil {
+	dbPath, err := service.DefaultPath()
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "cronos: %v\n", err)
 		os.Exit(1)
 	}
+
+	os.Exit(cli.Run(os.Args[1:], cli.Env{
+		Stdin:  os.Stdin,
+		Stdout: os.Stdout,
+		Stderr: os.Stderr,
+		DBPath: dbPath,
+		RunTUI: runTUI,
+	}))
+}
+
+func runTUI(*service.Service) error {
+	_, err := tea.NewProgram(ui.New()).Run()
+	return err
 }
