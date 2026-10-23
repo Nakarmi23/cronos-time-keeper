@@ -328,6 +328,13 @@ func TestDeleteAsksForConfirmation(t *testing.T) {
 	u.assertShows("Nothing was deleted")
 	u.client("acme")
 
+	u.press("d", "q")
+	u.assertShows("Nothing was deleted")
+	if u.quit() {
+		t.Error("q at the delete prompt quit the TUI")
+	}
+	u.client("acme")
+
 	u.press("d", "y")
 	if _, err := svc.ResolveClient(context.Background(), "acme"); !errors.Is(err, service.ErrNotFound) {
 		t.Errorf("client still there after confirming delete: %v", err)

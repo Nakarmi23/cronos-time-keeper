@@ -41,7 +41,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.help.SetWidth(msg.Width)
 	case tea.KeyPressMsg:
-		if key.Matches(msg, keys.forceQuit) || (!m.clients.typing() && key.Matches(msg, keys.quit)) {
+		if key.Matches(msg, keys.forceQuit) || (!m.clients.capturesKeys() && key.Matches(msg, keys.quit)) {
 			return m, tea.Quit
 		}
 	}
@@ -52,7 +52,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m Model) View() tea.View {
 	bindings := m.clients.help()
-	if !m.clients.typing() {
+	if !m.clients.capturesKeys() {
 		bindings = append(bindings, keys.quit)
 	}
 	content := lipgloss.JoinVertical(lipgloss.Left,

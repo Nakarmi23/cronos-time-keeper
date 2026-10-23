@@ -11,7 +11,7 @@ type keyMap struct {
 	add, edit    key.Binding
 	archive      key.Binding
 	restore      key.Binding
-	remove       key.Binding
+	del          key.Binding
 	showArchived key.Binding
 	search       key.Binding
 	clearSearch  key.Binding
@@ -21,7 +21,7 @@ type keyMap struct {
 	nextField, prevField key.Binding
 	save, cancel         key.Binding
 
-	confirm, refuse key.Binding
+	confirm, keep key.Binding
 }
 
 var keys = keyMap{
@@ -31,10 +31,10 @@ var keys = keyMap{
 	up:           key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
 	down:         key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),
 	add:          key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "add")),
-	edit:         key.NewBinding(key.WithKeys("e", "enter"), key.WithHelp("e", "edit")),
+	edit:         key.NewBinding(key.WithKeys("e", "enter"), key.WithHelp("e/enter", "edit")),
 	archive:      key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "archive")),
 	restore:      key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restore")),
-	remove:       key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")),
+	del:          key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")),
 	showArchived: key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "show archived")),
 	search:       key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search")),
 	clearSearch:  key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear search")),
@@ -46,6 +46,7 @@ var keys = keyMap{
 	save:      key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "save")),
 	cancel:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel")),
 
+	// Deleting needs y; any other key keeps the item.
 	confirm: key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "delete")),
-	refuse:  key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n", "keep")),
+	keep:    key.NewBinding(key.WithKeys("n"), key.WithHelp("any other key", "keep")),
 }
