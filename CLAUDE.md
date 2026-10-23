@@ -40,6 +40,22 @@ and [Lip Gloss v2](https://github.com/charmbracelet/lipgloss) (`charm.land/lipgl
   (status, features table, keybindings) in the same commit as the code. It is
   a high-level product overview, not technical documentation.
 - Run `gofmt` and `go vet ./...` before committing.
+- **Branching for tickets:** every ticket gets its own branch. Never commit
+  ticket work directly to `main`. Pick the base from the ticket's
+  dependencies (its "blocked by" issues, see `docs/agents/issue-tracker.md`):
+  - **No unmerged dependencies** (none at all, or all already merged): branch
+    from an up-to-date `main` (`git fetch` and branch from `origin/main`).
+  - **Exactly one unmerged dependency:** branch from that dependency's branch,
+    and open the PR against that branch so its diff shows only this ticket.
+    Once the dependency merges, rebase onto `main` and retarget the PR to
+    `main`.
+  - **Several unmerged dependencies:** branch from an up-to-date `main`, then
+    `git merge` each unmerged dependency branch into it. Open the PR against
+    `main`, and list the dependency PRs in its description, noting that they
+    must merge first.
+  - If a dependency branch changes later, bring those changes in (rebase onto
+    it in the single-dependency case, merge it again otherwise).
+  - If a dependency has no branch yet, stop and ask; don't start the ticket.
 
 ## Agent skills
 
