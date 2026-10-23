@@ -89,7 +89,7 @@ func (a *app) newProjectListCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List active Projects",
+		Short: "List active Projects, or all with --archived",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if client != "" {
@@ -125,7 +125,7 @@ func (a *app) newProjectListCmd() *cobra.Command {
 				fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s",
 					p.ID, p.Name, p.Slug, clientCell(p), p.Currency, formatEffectiveRate(p), yesNo(p.Billable))
 				if filter.IncludeArchived {
-					fmt.Fprintf(tw, "\t%s", status(p.Archived()))
+					fmt.Fprintf(tw, "\t%s", archiveStatus(p.Archived()))
 				}
 				fmt.Fprintln(tw)
 			}
@@ -160,9 +160,9 @@ used under several Clients, --client picks one.`,
 			if asJSON {
 				return writeJSON(out, toProjectJSON(p))
 			}
-			projectStatus := status(p.Archived())
+			status := archiveStatus(p.Archived())
 			if p.ArchivedWithClient {
-				projectStatus += " with its client"
+				status += " with its client"
 			}
 			tw := newTable(out)
 			fmt.Fprintf(tw, "ID:\t%d\n", p.ID)
@@ -173,7 +173,7 @@ used under several Clients, --client picks one.`,
 			fmt.Fprintf(tw, "Rate:\t%s\n", formatRate(p.Rate))
 			fmt.Fprintf(tw, "Effective rate:\t%s\n", formatEffectiveRate(p))
 			fmt.Fprintf(tw, "Billable:\t%s\n", yesNo(p.Billable))
-			fmt.Fprintf(tw, "Status:\t%s\n", projectStatus)
+			fmt.Fprintf(tw, "Status:\t%s\n", status)
 			return tw.Flush()
 		},
 	}

@@ -62,7 +62,7 @@ func (a *app) newClientListCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List active Clients",
+		Short: "List active Clients, or all with --archived",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			clients, err := a.svc.ListClients(cmd.Context(), filter)
@@ -90,7 +90,7 @@ func (a *app) newClientListCmd() *cobra.Command {
 			for _, c := range clients {
 				fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s", c.ID, c.Name, c.Slug, c.Currency, formatRate(c.DefaultRate))
 				if filter.IncludeArchived {
-					fmt.Fprintf(tw, "\t%s", status(c.Archived()))
+					fmt.Fprintf(tw, "\t%s", archiveStatus(c.Archived()))
 				}
 				fmt.Fprintln(tw)
 			}
@@ -129,7 +129,7 @@ func (a *app) newClientShowCmd() *cobra.Command {
 			fmt.Fprintf(tw, "Currency:\t%s\n", c.Currency)
 			fmt.Fprintf(tw, "Default rate:\t%s\n", formatRate(c.DefaultRate))
 			fmt.Fprintf(tw, "Notes:\t%s\n", notes)
-			fmt.Fprintf(tw, "Status:\t%s\n", status(c.Archived()))
+			fmt.Fprintf(tw, "Status:\t%s\n", archiveStatus(c.Archived()))
 			return tw.Flush()
 		},
 	}
