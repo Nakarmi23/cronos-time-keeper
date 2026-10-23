@@ -395,6 +395,16 @@ func nameKey(name string) string {
 	return cases.Fold().String(name)
 }
 
+// SuggestClientSlug is the Slug CreateClient would generate for a Client
+// named name, or "" for a blank name, so a form can pre-fill it. Another
+// Client may already hold it, in which case CreateClient adds a suffix.
+func SuggestClientSlug(name string) string {
+	if strings.TrimSpace(name) == "" {
+		return ""
+	}
+	return generatedSlugBase(name, "client")
+}
+
 // generatedSlugBase is the slug generated from name, or fallback when the
 // name yields no usable slug (no ASCII letters or digits, or only digits).
 func generatedSlugBase(name, fallback string) string {
