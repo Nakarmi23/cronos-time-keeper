@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"context"
 	"database/sql"
 	"os"
 	"path/filepath"
@@ -67,5 +68,28 @@ func TestDefaultPathIsUnderLocalShare(t *testing.T) {
 	want := filepath.Join(home, ".local", "share", "cronos", "cronos.db")
 	if got != want {
 		t.Errorf("DefaultPath = %q, want %q", got, want)
+	}
+}
+
+func TestClientsSurviveReopeningTheDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cronos.db")
+	ctx := context.Background()
+
+	svc, err := service.Open(path)
+	if err != nil {
+		t.Fatalf("first Open: %v", err)
+	}
+	if _, err := svc.CreateClient(ctx, service.NewClient{Name: "Acme Corp", Currency: "USD"}); err != nil {
+		t.Fatalf("CreateClient: %v", err)
+	}
+	svc.Close()
+
+	svc, err = service.Open(path)
+	if err != nil {
+		t.Fatalf("second Open: %v", err)
+	}
+	defer svc.Close()
+	if _, err := svc.ResolveClient(ctx, "acme-corp"); err != nil {
+		t.Errorf("client lost after reopening: %v", err)
 	}
 }
