@@ -48,7 +48,7 @@ func (s *Service) CreateClient(ctx context.Context, in NewClient) (Client, error
 	}
 
 	var err error
-	if c.Currency, err = parseCurrency(in.Currency); err != nil {
+	if c.Currency, err = ParseCurrency(in.Currency); err != nil {
 		return Client{}, err
 	}
 	if strings.TrimSpace(in.DefaultRate) != "" {
