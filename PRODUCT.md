@@ -48,8 +48,13 @@ is set. The same Project name can be used under different Clients.
 Projects can be edited and moved to another Client or to or from Personal.
 A move that changes a Project's Currency clears its own Rate and warns, so
 80 USD never silently becomes 80 EUR.
+Clients and Projects can be archived and restored. Archiving a Client also
+archives its active Projects, and restoring it brings back only those; a
+Project archived on its own stays archived. Archived items are hidden from
+lists unless asked for, keep their names and Slugs, and an archived Client
+takes no new or moved-in Projects.
 The local database is created automatically on first run. No time-keeping
-features exist yet. Archiving and deleting Clients and Projects are next.
+features exist yet. Deleting Clients and Projects is next.
 
 ## Features
 
@@ -59,10 +64,12 @@ features exist yet. Archiving and deleting Clients and Projects are next.
 | CLI alongside the TUI (`cronos --help`)        | Done    |
 | Local SQLite storage, no setup needed          | Done    |
 | Add, list, show and edit Clients (CLI)         | Done    |
-| Archive and delete Clients                     | Planned |
+| Archive and restore Clients                    | Done    |
+| Delete Clients                                 | Planned |
 | Add, list, show and edit Projects (CLI)        | Done    |
 | Move Projects between Clients and Personal     | Done    |
-| Archive and delete Projects                    | Planned |
+| Archive and restore Projects                   | Done    |
+| Delete Projects                                | Planned |
 | Rates, Default Rates and Currencies            | Started |
 | TUI with Clients and Projects tabs             | Planned |
 | CLI for Clients and Projects (table or JSON)   | Started |
@@ -81,13 +88,17 @@ features exist yet. Archiving and deleting Clients and Projects are next.
 | ----------------------------- | ---------------------------------------------- |
 | `cronos`                      | Open the TUI                                   |
 | `cronos client add <name>`    | Add a Client with its Currency and Default Rate |
-| `cronos client list`          | List active Clients                            |
+| `cronos client list`          | List active Clients (`--archived` includes archived ones) |
 | `cronos client show <client>` | Show one Client, by ID, Slug or name           |
 | `cronos client edit <client>` | Change a Client's name, Slug, Currency, Default Rate or notes |
+| `cronos client archive <client>` | Archive a Client and its active Projects    |
+| `cronos client restore <client>` | Restore a Client and the Projects archived with it |
 | `cronos project add <name>`   | Add a Project for a Client (`--client`) or a Personal Project |
-| `cronos project list`         | List active Projects, optionally for one Client (`--client`) |
+| `cronos project list`         | List active Projects, optionally for one Client (`--client`); `--archived` includes archived ones |
 | `cronos project show <project>` | Show one Project, by ID, Slug or name (`--client` picks between same-named Projects) |
 | `cronos project edit <project>` | Change a Project's name, Slug, Rate or Billable, or move it (`--to-client`, `--to-personal`) |
+| `cronos project archive <project>` | Archive a Project                          |
+| `cronos project restore <project>` | Restore a Project (its Client must not be archived) |
 | `cronos config get <key>`     | Print a setting from the config file           |
 | `cronos config set <key> <v>` | Change a setting, creating the file if needed  |
 
