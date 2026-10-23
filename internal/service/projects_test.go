@@ -1039,3 +1039,53 @@ func TestArchiveStateSurvivesReopeningTheDatabase(t *testing.T) {
 		t.Errorf("after reopening: archived = %v, with client = %v; want both", got.Archived(), got.ArchivedWithClient)
 	}
 }
+
+func TestDeleteProjectFreesItsNameAndSlug(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	website := mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID, Slug: "site"})
+
+	deleted, err := svc.DeleteProject(context.Background(), website.ID)
+	if err != nil {
+		t.Fatalf("DeleteProject: %v", err)
+	}
+
+	if deleted.ID != website.ID || deleted.Name != "Website" {
+		t.Errorf("deleted = %+v, want Website", deleted)
+	}
+	if _, err := svc.ResolveProject(context.Background(), "site", 0); !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("resolving the deleted project: err = %v, want ErrNotFound", err)
+	}
+	again := mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID, Slug: "site"})
+	if again.Slug != "site" {
+		t.Errorf("slug = %q, want the freed slug site", again.Slug)
+	}
+}
+
+func TestDeleteProjectWorksForPersonalAndArchivedProjects(t *testing.T) {
+	svc := newService(t)
+	blog := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
+	notes := mustCreateProject(t, svc, service.NewProject{Name: "Notes", Currency: "USD"})
+	mustArchiveProject(t, svc, notes.ID)
+
+	for _, p := range []service.Project{blog, notes} {
+		if _, err := svc.DeleteProject(context.Background(), p.ID); err != nil {
+			t.Errorf("DeleteProject(%s): %v", p.Name, err)
+		}
+	}
+	projects, err := svc.ListProjects(context.Background(), service.ProjectFilter{IncludeArchived: true})
+	if err != nil {
+		t.Fatalf("ListProjects: %v", err)
+	}
+	if len(projects) != 0 {
+		t.Errorf("%d projects left after deleting them all", len(projects))
+	}
+}
+
+func TestDeleteProjectUnknownID(t *testing.T) {
+	svc := newService(t)
+
+	if _, err := svc.DeleteProject(context.Background(), 42); !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}

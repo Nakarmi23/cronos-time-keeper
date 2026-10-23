@@ -499,3 +499,37 @@ func execCount(ctx context.Context, tx *sql.Tx, query string, args ...any) (int,
 	n, err := res.RowsAffected()
 	return int(n), err
 }
+
+// DeleteProject permanently removes the Project with the given ID, active or
+// archived, freeing its name and Slug. A Project that any tracked time
+// refers to cannot be deleted; archive it instead.
+func (s *Service) DeleteProject(ctx context.Context, id int64) (Project, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Project{}, fmt.Errorf("delete project: %w", err)
+	}
+	defer tx.Rollback()
+
+	p, err := projectByID(ctx, tx, id)
+	if err != nil {
+		return Project{}, err
+	}
+	if err := checkNoTrackedTime(ctx, tx, p); err != nil {
+		return Project{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM projects WHERE id = ?`, p.ID); err != nil {
+		return Project{}, fmt.Errorf("delete project: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Project{}, fmt.Errorf("delete project: %w", err)
+	}
+	return p, nil
+}
+
+// checkNoTrackedTime rejects deleting a Project that tracked time refers to,
+// as that time would lose its Project. Time entries don't exist yet, so no
+// Project has any and the check always passes; time tracking fills in the
+// query.
+func checkNoTrackedTime(_ context.Context, _ queryer, _ Project) error {
+	return nil
+}

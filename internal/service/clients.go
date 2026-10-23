@@ -473,3 +473,44 @@ func (s *Service) RestoreClient(ctx context.Context, id int64) (Client, int, err
 	}
 	return c, n, nil
 }
+
+// DeleteClient permanently removes the Client with the given ID, active or
+// archived, freeing its name and Slug. A Client with any Projects, active
+// or archived, cannot be deleted; delete or move them first, or archive the
+// Client instead. Time is only tracked against Projects, so a Client
+// without any has no tracked time either.
+func (s *Service) DeleteClient(ctx context.Context, id int64) (Client, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Client{}, fmt.Errorf("delete client: %w", err)
+	}
+	defer tx.Rollback()
+
+	c, err := clientByID(ctx, tx, id)
+	if err != nil {
+		return Client{}, err
+	}
+	var projects int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM projects WHERE client_id = ?`, c.ID).Scan(&projects); err != nil {
+		return Client{}, fmt.Errorf("delete client: %w", err)
+	}
+	if projects > 0 {
+		return Client{}, fmt.Errorf("%w: client %q has %s, active or archived; delete or move them first, or archive the client",
+			ErrInUse, c.Name, plural(projects, "project"))
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM clients WHERE id = ?`, c.ID); err != nil {
+		return Client{}, fmt.Errorf("delete client: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Client{}, fmt.Errorf("delete client: %w", err)
+	}
+	return c, nil
+}
+
+// plural is n followed by noun, made plural unless n is 1.
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
