@@ -13,7 +13,7 @@ func (a *app) newClientCmd() *cobra.Command {
 		Use:   "client",
 		Short: "Manage Clients, the people and organisations you work for",
 	}
-	cmd.AddCommand(a.newClientAddCmd(), a.newClientListCmd(), a.newClientShowCmd())
+	cmd.AddCommand(a.newClientAddCmd(), a.newClientListCmd(), a.newClientShowCmd(), a.newClientEditCmd())
 	return cmd
 }
 
@@ -125,6 +125,79 @@ func (a *app) newClientShowCmd() *cobra.Command {
 	}
 	addJSONFlag(cmd, &asJSON)
 	return cmd
+}
+
+func (a *app) newClientEditCmd() *cobra.Command {
+	var (
+		name, slug, currency, rate, notes string
+		clearRate, asJSON                 bool
+	)
+	cmd := &cobra.Command{
+		Use:   "edit <client>",
+		Short: "Change a Client's details",
+		Long: `Change a Client's details. <client> is its ID, Slug or name.
+
+Only the given flags change. Renaming keeps the Slug, and a changed Slug
+replaces the old one. Changing the Currency keeps the Default Rate's number,
+rounded if the new Currency has fewer decimal places, and prints a warning on
+stderr.`,
+		Example: `  cronos client edit acme --name "Acme Inc" --slug acme-inc
+  cronos client edit acme --rate 75.50 --notes "Net 15"
+  cronos client edit acme --currency EUR    # warns that the Default Rate is now in EUR
+  cronos client edit acme --clear-rate`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ch := service.ClientChanges{
+				Name:        changedFlag(cmd, "name", name),
+				Slug:        changedFlag(cmd, "slug", slug),
+				Currency:    changedFlag(cmd, "currency", currency),
+				DefaultRate: changedFlag(cmd, "rate", rate),
+				Notes:       changedFlag(cmd, "notes", notes),
+			}
+			if clearRate {
+				ch.DefaultRate = new(string)
+			}
+			if ch == (service.ClientChanges{}) {
+				return fmt.Errorf("nothing to change; give at least one of --name, --slug, --currency, --rate, --clear-rate or --notes")
+			}
+
+			c, err := a.svc.ResolveClient(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			c, warnings, err := a.svc.UpdateClient(cmd.Context(), c.ID, ch)
+			if err != nil {
+				return err
+			}
+			for _, w := range warnings {
+				warn(cmd.ErrOrStderr(), "%s", w.Message)
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), toClientJSON(c))
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Updated client %q with slug %s (id %d).\n", c.Name, c.Slug, c.ID)
+			return err
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&name, "name", "", "new name")
+	f.StringVar(&slug, "slug", "", "new Slug; the old one stops working")
+	f.StringVar(&currency, "currency", "", "new ISO 4217 currency code; the Default Rate keeps its number")
+	f.StringVar(&rate, "rate", "", "new Default Rate per hour, e.g. 60 or 60.50")
+	f.BoolVar(&clearRate, "clear-rate", false, "remove the Default Rate")
+	f.StringVar(&notes, "notes", "", "new free-text notes (\"\" to clear)")
+	cmd.MarkFlagsMutuallyExclusive("rate", "clear-rate")
+	addJSONFlag(cmd, &asJSON)
+	return cmd
+}
+
+// changedFlag returns the flag's value if it was given on the command line,
+// or nil if it was left out.
+func changedFlag(cmd *cobra.Command, flag, value string) *string {
+	if !cmd.Flags().Changed(flag) {
+		return nil
+	}
+	return &value
 }
 
 func formatRate(rate *service.Money) string {

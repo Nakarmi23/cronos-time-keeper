@@ -29,6 +29,30 @@ func (m Money) String() string {
 	return s[:len(s)-scale] + "." + s[len(s)-scale:]
 }
 
+// withCurrency returns the same number in cur: 60.00 USD becomes 60.00 EUR
+// or 60 JPY. When cur has too few decimal places to hold it, the number is
+// rounded half up, but never to zero (rates are always positive), and
+// rounded reports it: 60.50 USD becomes 61 JPY.
+func (m Money) withCurrency(cur string) (_ Money, rounded bool) {
+	from, to := currencyScale(m.Currency), currencyScale(cur)
+	minor := m.Minor
+	for ; from < to; from++ {
+		minor *= 10
+	}
+	if from > to {
+		div := int64(1)
+		for ; from > to; from-- {
+			div *= 10
+		}
+		rem := minor % div
+		minor, rounded = minor/div, rem != 0
+		if rem*2 >= div || minor == 0 {
+			minor++
+		}
+	}
+	return Money{Minor: minor, Currency: cur}, rounded
+}
+
 // ParseCurrency validates an ISO 4217 code, accepting any letter case, and
 // returns it in upper case.
 func ParseCurrency(code string) (string, error) {

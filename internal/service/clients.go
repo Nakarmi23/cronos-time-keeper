@@ -95,19 +95,131 @@ func (s *Service) CreateClient(ctx context.Context, in NewClient) (Client, error
 }
 
 func (s *Service) insertClient(ctx context.Context, c Client) (int64, error) {
-	var rate sql.NullInt64
-	if c.DefaultRate != nil {
-		rate = sql.NullInt64{Int64: c.DefaultRate.Minor, Valid: true}
-	}
 	res, err := s.db.ExecContext(ctx, `
 		INSERT INTO clients (name, name_key, slug, currency, default_rate, notes, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.Name, nameKey(c.Name), c.Slug, c.Currency, rate, c.Notes,
+		c.Name, nameKey(c.Name), c.Slug, c.Currency, nullableRate(c.DefaultRate), c.Notes,
 		formatTime(c.CreatedAt), formatTime(c.UpdatedAt))
 	if err != nil {
 		return 0, err
 	}
 	return res.LastInsertId()
+}
+
+// ClientChanges is the input for UpdateClient. A nil field is left as it is;
+// the others are taken as typed by the user, as in NewClient, except that an
+// empty Slug is rejected rather than generated and an empty DefaultRate
+// clears it.
+type ClientChanges struct {
+	Name        *string
+	Slug        *string
+	Currency    *string
+	DefaultRate *string
+	Notes       *string
+}
+
+// UpdateClient changes the Client with the given ID, under the same name and
+// Slug rules as CreateClient. Renaming keeps the Slug, and a changed Slug
+// replaces the old one, which stops resolving. A Currency change keeps the
+// Default Rate's number, rounding it if the new Currency has fewer decimal
+// places, and warns about it, unless the same change sets or clears the
+// Default Rate.
+func (s *Service) UpdateClient(ctx context.Context, id int64, ch ClientChanges) (Client, []Warning, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Client{}, nil, fmt.Errorf("update client: %w", err)
+	}
+	defer tx.Rollback()
+
+	c, err := clientByID(ctx, tx, id)
+	if err != nil {
+		return Client{}, nil, err
+	}
+
+	if ch.Name != nil {
+		if c.Name = strings.TrimSpace(*ch.Name); c.Name == "" {
+			return Client{}, nil, fmt.Errorf("%w: a client needs a name", ErrInvalidName)
+		}
+	}
+	if ch.Slug != nil {
+		c.Slug = strings.ToLower(strings.TrimSpace(*ch.Slug))
+		if err := validateSlug(c.Slug); err != nil {
+			return Client{}, nil, err
+		}
+	}
+	if ch.Notes != nil {
+		c.Notes = strings.TrimSpace(*ch.Notes)
+	}
+
+	var warnings []Warning
+	if ch.Currency != nil {
+		cur, err := ParseCurrency(*ch.Currency)
+		if err != nil {
+			return Client{}, nil, err
+		}
+		if cur != c.Currency && c.DefaultRate != nil && ch.DefaultRate == nil {
+			rate, rounded := c.DefaultRate.withCurrency(cur)
+			msg := fmt.Sprintf("Currency changed from %s to %s: Default Rate %s %s is now %s %s",
+				c.Currency, cur, c.DefaultRate, c.Currency, rate, cur)
+			if rounded {
+				msg += fmt.Sprintf(" (rounded, as %s has fewer decimal places)", cur)
+			}
+			warnings = append(warnings, Warning{Message: msg + "; check it is still right"})
+			c.DefaultRate = &rate
+		}
+		c.Currency = cur
+	}
+	if ch.DefaultRate != nil {
+		c.DefaultRate = nil
+		if strings.TrimSpace(*ch.DefaultRate) != "" {
+			rate, err := parseRate(*ch.DefaultRate, c.Currency)
+			if err != nil {
+				return Client{}, nil, err
+			}
+			c.DefaultRate = &rate
+		}
+	}
+	c.UpdatedAt = time.Now().UTC().Truncate(time.Second)
+
+	_, err = tx.ExecContext(ctx, `
+		UPDATE clients SET name = ?, name_key = ?, slug = ?, currency = ?, default_rate = ?, notes = ?, updated_at = ?
+		WHERE id = ?`,
+		c.Name, nameKey(c.Name), c.Slug, c.Currency, nullableRate(c.DefaultRate), c.Notes, formatTime(c.UpdatedAt), c.ID)
+	switch {
+	case isUniqueViolation(err, "clients.name_key"):
+		return Client{}, nil, fmt.Errorf("%w by another client: %q", ErrDuplicateName, c.Name)
+	case isUniqueViolation(err, "clients.slug"):
+		return Client{}, nil, fmt.Errorf("%w by another client: %q", ErrDuplicateSlug, c.Slug)
+	case err != nil:
+		return Client{}, nil, fmt.Errorf("update client: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Client{}, nil, fmt.Errorf("update client: %w", err)
+	}
+	return c, warnings, nil
+}
+
+// nullableRate is how an optional rate is stored: NULL when there is none.
+func nullableRate(rate *Money) sql.NullInt64 {
+	if rate == nil {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: rate.Minor, Valid: true}
+}
+
+func clientByID(ctx context.Context, tx *sql.Tx, id int64) (Client, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT `+clientColumns+` FROM clients WHERE id = ?`, id)
+	if err != nil {
+		return Client{}, fmt.Errorf("find client: %w", err)
+	}
+	matches, err := scanClients(rows)
+	if err != nil {
+		return Client{}, fmt.Errorf("find client: %w", err)
+	}
+	if len(matches) == 0 {
+		return Client{}, fmt.Errorf("%w: no client has id %d", ErrNotFound, id)
+	}
+	return matches[0], nil
 }
 
 // ResolveClient finds the one Client a reference names: an ID if the

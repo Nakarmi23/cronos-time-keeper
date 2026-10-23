@@ -62,7 +62,7 @@ func loadConfig(env Env) (config.Config, error) {
 	}
 	if cfg.FillDefaults() {
 		if err := config.Save(env.ConfigPath, cfg); err != nil {
-			fmt.Fprintf(env.Stderr, "cronos: warning: could not save config defaults, using them for this run only: %v\n", err)
+			warn(env.Stderr, "could not save config defaults, using them for this run only: %v", err)
 		}
 	}
 	return cfg, nil

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
@@ -319,5 +320,284 @@ func TestListClientsEmpty(t *testing.T) {
 	}
 	if len(clients) != 0 {
 		t.Errorf("clients = %v, want none", clients)
+	}
+}
+
+func ptr(s string) *string { return &s }
+
+func mustUpdateClient(t *testing.T, svc *service.Service, id int64, ch service.ClientChanges) (service.Client, []service.Warning) {
+	t.Helper()
+	c, warnings, err := svc.UpdateClient(context.Background(), id, ch)
+	if err != nil {
+		t.Fatalf("UpdateClient(%d): %v", id, err)
+	}
+	return c, warnings
+}
+
+func mustResolveClient(t *testing.T, svc *service.Service, ref string) service.Client {
+	t.Helper()
+	c, err := svc.ResolveClient(context.Background(), ref)
+	if err != nil {
+		t.Fatalf("ResolveClient(%q): %v", ref, err)
+	}
+	return c
+}
+
+func TestUpdateClientPersistsChanges(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD", DefaultRate: "60", Notes: "Net 30"})
+
+	updated, warnings := mustUpdateClient(t, svc, acme.ID, service.ClientChanges{
+		Name:        ptr("Acme Inc"),
+		Slug:        ptr("acme"),
+		DefaultRate: ptr("75.50"),
+		Notes:       ptr("Net 15"),
+	})
+
+	if len(warnings) != 0 {
+		t.Errorf("warnings = %v, want none", warnings)
+	}
+	got := mustResolveClient(t, svc, "acme")
+	for _, c := range []service.Client{updated, got} {
+		if c.Name != "Acme Inc" || c.Slug != "acme" || c.Notes != "Net 15" || c.Currency != "USD" {
+			t.Errorf("client = %+v, want Acme Inc / acme / Net 15 / USD", c)
+		}
+		if c.DefaultRate == nil || c.DefaultRate.String() != "75.50" {
+			t.Errorf("default rate = %v, want 75.50", c.DefaultRate)
+		}
+	}
+}
+
+func TestUpdateClientLeavesUnsetFieldsAlone(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Slug: "ac", Currency: "EUR", DefaultRate: "60", Notes: "Net 30"})
+
+	mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Notes: ptr("Net 15")})
+
+	got := mustResolveClient(t, svc, "ac")
+	if got.Name != "Acme Corp" || got.Currency != "EUR" || got.DefaultRate == nil || got.DefaultRate.String() != "60.00" {
+		t.Errorf("client = %+v, want name, currency and rate unchanged", got)
+	}
+}
+
+func TestUpdateClientRenameKeepsSlug(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD"})
+
+	updated, _ := mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Name: ptr("Globex")})
+
+	if updated.Slug != "acme-corp" {
+		t.Errorf("slug = %q, want acme-corp unchanged", updated.Slug)
+	}
+}
+
+func TestUpdateClientCanChangeCaseOfOwnName(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD"})
+
+	updated, _ := mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Name: ptr("ACME Corp")})
+
+	if updated.Name != "ACME Corp" {
+		t.Errorf("name = %q, want ACME Corp", updated.Name)
+	}
+}
+
+func TestUpdateClientOldSlugStopsResolving(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD"})
+
+	mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Slug: ptr("acme")})
+
+	if _, err := svc.ResolveClient(context.Background(), "acme-corp"); !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("old slug: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestUpdateClientClearsDefaultRate(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
+
+	mustUpdateClient(t, svc, acme.ID, service.ClientChanges{DefaultRate: ptr("")})
+
+	if got := mustResolveClient(t, svc, "acme"); got.DefaultRate != nil {
+		t.Errorf("default rate = %v, want none", got.DefaultRate)
+	}
+}
+
+func TestUpdateClientRejectsTakenName(t *testing.T) {
+	for _, name := range []string{"Globex", "globex", " GLOBEX "} {
+		t.Run(name, func(t *testing.T) {
+			svc := newService(t)
+			acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+			mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+
+			_, _, err := svc.UpdateClient(context.Background(), acme.ID, service.ClientChanges{Name: ptr(name)})
+			if !errors.Is(err, service.ErrDuplicateName) {
+				t.Errorf("err = %v, want ErrDuplicateName", err)
+			}
+		})
+	}
+}
+
+func TestUpdateClientRejectsBadName(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+
+	_, _, err := svc.UpdateClient(context.Background(), acme.ID, service.ClientChanges{Name: ptr("  ")})
+	if !errors.Is(err, service.ErrInvalidName) {
+		t.Errorf("err = %v, want ErrInvalidName", err)
+	}
+}
+
+func TestUpdateClientRejectsBadOrTakenSlug(t *testing.T) {
+	tests := []struct {
+		slug string
+		want error
+	}{
+		{"globex", service.ErrDuplicateSlug},
+		{"2024", service.ErrInvalidSlug},
+		{"Not A Slug", service.ErrInvalidSlug},
+		{"", service.ErrInvalidSlug},
+	}
+	for _, tt := range tests {
+		t.Run(tt.slug, func(t *testing.T) {
+			svc := newService(t)
+			acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+			mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+
+			_, _, err := svc.UpdateClient(context.Background(), acme.ID, service.ClientChanges{Slug: ptr(tt.slug)})
+			if !errors.Is(err, tt.want) {
+				t.Errorf("err = %v, want %v", err, tt.want)
+			}
+			if got := mustResolveClient(t, svc, "acme"); got.Slug != "acme" {
+				t.Errorf("slug = %q after a rejected change, want acme", got.Slug)
+			}
+		})
+	}
+}
+
+func TestUpdateClientRejectsBadRateAndCurrency(t *testing.T) {
+	tests := []struct {
+		name string
+		ch   service.ClientChanges
+		want error
+	}{
+		{"bad rate", service.ClientChanges{DefaultRate: ptr("-5")}, service.ErrInvalidRate},
+		{"too many decimals", service.ClientChanges{DefaultRate: ptr("60.555")}, service.ErrInvalidRate},
+		{"bad currency", service.ClientChanges{Currency: ptr("XXXX")}, service.ErrInvalidCurrency},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := newService(t)
+			acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+
+			_, _, err := svc.UpdateClient(context.Background(), acme.ID, tt.ch)
+			if !errors.Is(err, tt.want) {
+				t.Errorf("err = %v, want %v", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestUpdateClientUnknownID(t *testing.T) {
+	svc := newService(t)
+
+	_, _, err := svc.UpdateClient(context.Background(), 42, service.ClientChanges{Notes: ptr("x")})
+	if !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestUpdateClientCurrencyChangeKeepsRateAndWarns(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
+
+	updated, warnings := mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Currency: ptr("eur")})
+
+	if updated.Currency != "EUR" || updated.DefaultRate == nil || updated.DefaultRate.String() != "60.00" || updated.DefaultRate.Currency != "EUR" {
+		t.Errorf("client = %+v rate %v, want EUR with Default Rate 60.00 EUR", updated, updated.DefaultRate)
+	}
+	if len(warnings) != 1 {
+		t.Fatalf("warnings = %v, want one", warnings)
+	}
+	for _, want := range []string{"Default Rate", "60.00", "USD", "EUR"} {
+		if !strings.Contains(warnings[0].Message, want) {
+			t.Errorf("warning %q does not mention %q", warnings[0].Message, want)
+		}
+	}
+}
+
+func TestUpdateClientCurrencyChangeKeepsAmountAcrossDecimalPlaces(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
+
+	mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Currency: ptr("JPY")})
+
+	got := mustResolveClient(t, svc, "acme")
+	if got.DefaultRate == nil || got.DefaultRate.String() != "60" {
+		t.Errorf("default rate = %v, want 60 JPY", got.DefaultRate)
+	}
+}
+
+func TestUpdateClientCurrencyChangeRoundsRateTheNewCurrencyCannotHold(t *testing.T) {
+	tests := []struct{ rate, want string }{
+		{"60.50", "61"},
+		{"60.49", "60"},
+		{"0.40", "1"}, // never rounds down to no rate at all
+	}
+	for _, tt := range tests {
+		t.Run(tt.rate, func(t *testing.T) {
+			svc := newService(t)
+			acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: tt.rate})
+
+			_, warnings := mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Currency: ptr("JPY")})
+
+			if got := mustResolveClient(t, svc, "acme"); got.DefaultRate == nil || got.DefaultRate.String() != tt.want {
+				t.Errorf("default rate = %v, want %s JPY", got.DefaultRate, tt.want)
+			}
+			if len(warnings) != 1 || !strings.Contains(warnings[0].Message, "rounded") {
+				t.Errorf("warnings = %v, want one that says the rate was rounded", warnings)
+			}
+		})
+	}
+}
+
+func TestUpdateClientCurrencyChangeWithNewRateDoesNotWarn(t *testing.T) {
+	for _, rate := range []string{"9000", ""} {
+		t.Run(rate, func(t *testing.T) {
+			svc := newService(t)
+			acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60.50"})
+
+			updated, warnings := mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Currency: ptr("JPY"), DefaultRate: ptr(rate)})
+
+			if len(warnings) != 0 {
+				t.Errorf("warnings = %v, want none", warnings)
+			}
+			if rate != "" && (updated.DefaultRate == nil || updated.DefaultRate.String() != "9000") {
+				t.Errorf("default rate = %v, want 9000 JPY", updated.DefaultRate)
+			}
+		})
+	}
+}
+
+func TestUpdateClientCurrencyChangeWithoutRateDoesNotWarn(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+
+	for _, cur := range []string{"EUR", "eur"} {
+		_, warnings := mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Currency: ptr(cur)})
+		if len(warnings) != 0 {
+			t.Errorf("currency %s: warnings = %v, want none", cur, warnings)
+		}
+	}
+}
+
+func TestUpdateClientSameCurrencyDoesNotWarn(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
+
+	_, warnings := mustUpdateClient(t, svc, acme.ID, service.ClientChanges{Currency: ptr("usd")})
+	if len(warnings) != 0 {
+		t.Errorf("warnings = %v, want none", warnings)
 	}
 }

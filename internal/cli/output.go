@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"text/tabwriter"
 
@@ -25,4 +26,10 @@ func writeJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
+}
+
+// warn reports a side effect of a successful run on stderr, so it never
+// mixes into --json output on stdout.
+func warn(w io.Writer, format string, args ...any) {
+	fmt.Fprintf(w, "cronos: warning: "+format+"\n", args...)
 }
