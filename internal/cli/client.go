@@ -6,7 +6,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
@@ -63,14 +62,10 @@ func (a *app) newClientAddCmd() *cobra.Command {
 // defaultCurrency is the configured Currency for new items, used when none is
 // given on the command line.
 func (a *app) defaultCurrency() (string, error) {
-	cfg, err := config.Load(a.env.ConfigPath)
-	if err != nil {
-		return "", err
-	}
-	if cfg.DefaultCurrency == "" {
+	if a.cfg.DefaultCurrency == "" {
 		return "", errors.New("no currency given: pass --currency <code>, or set a default with: cronos config set default_currency <code>")
 	}
-	return cfg.DefaultCurrency, nil
+	return a.cfg.DefaultCurrency, nil
 }
 
 func (a *app) newClientListCmd() *cobra.Command {

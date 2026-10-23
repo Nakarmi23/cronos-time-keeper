@@ -30,19 +30,21 @@ type Config struct {
 	WeekStart string `toml:"week_start,omitempty"`
 }
 
-// key is one setting: where it lives in Config and how a typed value is
-// checked and normalised.
+// key is one setting: where it lives in Config, how a typed value is checked
+// and normalised, and the value written on startup when it is unset ("" for
+// none).
 type key struct {
 	name  string
 	field func(*Config) *string
 	parse func(string) (string, error)
+	def   string
 }
 
 var keys = []key{
-	{"default_currency", func(c *Config) *string { return &c.DefaultCurrency }, service.ParseCurrency},
-	{"date_format", func(c *Config) *string { return &c.DateFormat }, oneOf("iso", "dmy", "mdy")},
+	{"default_currency", func(c *Config) *string { return &c.DefaultCurrency }, service.ParseCurrency, ""},
+	{"date_format", func(c *Config) *string { return &c.DateFormat }, oneOf("iso", "dmy", "mdy"), "iso"},
 	{"week_start", func(c *Config) *string { return &c.WeekStart },
-		oneOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")},
+		oneOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), "monday"},
 }
 
 // Keys lists the setting names, in file order.
@@ -104,6 +106,29 @@ func DefaultPath() (string, error) {
 		return "", fmt.Errorf("find home directory: %w", err)
 	}
 	return filepath.Join(home, ".config", "cronos", "config.toml"), nil
+}
+
+// Init loads the config file at path and writes the defaults of any unset
+// settings that have one, creating the file if needed. Settings already in
+// the file are kept.
+func Init(path string) (Config, error) {
+	c, err := Load(path)
+	if err != nil {
+		return Config{}, err
+	}
+	changed := false
+	for _, k := range keys {
+		if f := k.field(&c); *f == "" && k.def != "" {
+			*f = k.def
+			changed = true
+		}
+	}
+	if changed {
+		if err := Save(path, c); err != nil {
+			return Config{}, err
+		}
+	}
+	return c, nil
 }
 
 // Load reads the config file at path. A missing file is an empty Config.
