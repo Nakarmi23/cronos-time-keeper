@@ -1,41 +1,69 @@
 package ui
 
 import (
+	"strings"
+
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 )
 
-// confirmDialog asks a yes-or-no question in a box over the screen. A tab
-// opens one by setting its asking field; the root model then shows it and
-// sends it every key until it is answered. y answers yes and any other key
-// no, and the answer goes back to the tab as its yes or no message.
+// confirmDialog asks a yes-or-no question in a box over the screen, with a
+// Cancel button and a button for the action. A tab opens one by setting its
+// asking field; the root model then shows it and sends it every key until it
+// is answered. The answer goes back to the tab as its yes or no message.
+//
+// Cancel has focus when the dialog opens, so pressing enter straight away
+// is safe. y and n are shortcuts for the two buttons.
 type confirmDialog struct {
-	question string
-	action   string // what y does, e.g. "delete", for the help line
-	yes, no  tea.Msg
+	question    string
+	action      string // the action button's label, e.g. "Delete"
+	yes, no     tea.Msg
+	focusAction bool // whether the action button, not Cancel, has focus
 }
 
-// answer is the message a key press answers the dialog with.
-func (d confirmDialog) answer(press tea.KeyPressMsg) tea.Msg {
-	if key.Matches(press, keys.confirm) {
-		return d.yes
+// Update handles a key press. Once the user answers, it returns the answer
+// and done.
+func (d confirmDialog) Update(press tea.KeyPressMsg) (_ confirmDialog, answer tea.Msg, done bool) {
+	switch {
+	case key.Matches(press, keys.confirm):
+		return d, d.yes, true
+	case key.Matches(press, keys.cancelConfirm):
+		return d, d.no, true
+	case key.Matches(press, keys.switchButton):
+		d.focusAction = !d.focusAction
+	case key.Matches(press, keys.pressButton):
+		if d.focusAction {
+			return d, d.yes, true
+		}
+		return d, d.no, true
 	}
-	return d.no
+	return d, nil, false
 }
 
 // help is the keys that answer the dialog.
 func (d confirmDialog) help() []key.Binding {
 	yes := keys.confirm
-	yes.SetHelp("y", d.action)
-	return []key.Binding{yes, keys.cancelConfirm}
+	yes.SetHelp("y", strings.ToLower(d.action))
+	return []key.Binding{keys.switchButton, keys.pressButton, yes, keys.cancelConfirm}
 }
 
 func (d confirmDialog) View() string {
+	cancel, action := buttonStyle, buttonStyle
+	if d.focusAction {
+		action = dangerButtonStyle
+	} else {
+		cancel = focusedButtonStyle
+	}
+	buttons := lipgloss.JoinHorizontal(lipgloss.Top,
+		cancel.Render("Cancel"), "  ", action.Render(d.action))
+
+	question := warningStyle.Render(d.question)
+	width := max(lipgloss.Width(question), lipgloss.Width(buttons))
 	return dialogStyle.Render(lipgloss.JoinVertical(lipgloss.Left,
-		warningStyle.Render(d.question),
+		question,
 		"",
-		dimStyle.Render("y "+d.action+" • any other key cancel"),
+		lipgloss.PlaceHorizontal(width, lipgloss.Right, buttons),
 	))
 }
 

@@ -46,7 +46,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		if m.dialog != nil {
-			answer := m.dialog.answer(msg)
+			dialog, answer, done := m.dialog.Update(msg)
+			if !done {
+				m.dialog = &dialog
+				return m, nil
+			}
 			m.dialog = nil
 			return m.updateClients(answer)
 		}
