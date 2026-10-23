@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
@@ -26,10 +28,18 @@ func (a *app) newClientAddCmd() *cobra.Command {
 		Use:   "add <name>",
 		Short: "Add a Client",
 		Example: `  cronos client add "Acme Corp" --currency USD --rate 60
-  cronos client add "Globex" --currency EUR --slug gx --notes "Net 30"`,
+  cronos client add "Globex" --currency EUR --slug gx --notes "Net 30"
+  cronos client add "Initech"    # Currency from default_currency in the config`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			in.Name = args[0]
+			if in.Currency == "" {
+				cur, err := a.defaultCurrency()
+				if err != nil {
+					return err
+				}
+				in.Currency = cur
+			}
 			c, err := a.svc.CreateClient(cmd.Context(), in)
 			if err != nil {
 				return err
@@ -42,13 +52,25 @@ func (a *app) newClientAddCmd() *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&in.Currency, "currency", "", "ISO 4217 currency code its rates are in, e.g. USD (required)")
+	f.StringVar(&in.Currency, "currency", "", "ISO 4217 currency code its rates are in, e.g. USD (default: default_currency from the config)")
 	f.StringVar(&in.DefaultRate, "rate", "", "Default Rate per hour, e.g. 60 or 60.50")
 	f.StringVar(&in.Slug, "slug", "", "short handle for commands (default: generated from the name)")
 	f.StringVar(&in.Notes, "notes", "", "free-text notes")
-	cmd.MarkFlagRequired("currency")
 	addJSONFlag(cmd, &asJSON)
 	return cmd
+}
+
+// defaultCurrency is the configured Currency for new items, used when none is
+// given on the command line.
+func (a *app) defaultCurrency() (string, error) {
+	cfg, err := config.Load(a.env.ConfigPath)
+	if err != nil {
+		return "", err
+	}
+	if cfg.DefaultCurrency == "" {
+		return "", errors.New("no currency given: pass --currency <code>, or set a default with: cronos config set default_currency <code>")
+	}
+	return cfg.DefaultCurrency, nil
 }
 
 func (a *app) newClientListCmd() *cobra.Command {
