@@ -24,8 +24,6 @@ var ErrUnknownKey = errors.New("unknown config key")
 type Config struct {
 	// DefaultCurrency pre-fills the Currency of new Clients.
 	DefaultCurrency string `toml:"default_currency,omitempty"`
-	// Theme is the colour theme: auto, light or dark.
-	Theme string `toml:"theme,omitempty"`
 	// DateFormat is how dates are shown: iso, dmy or mdy.
 	DateFormat string `toml:"date_format,omitempty"`
 	// WeekStart is the first day of the week, e.g. monday.
@@ -42,7 +40,6 @@ type key struct {
 
 var keys = []key{
 	{"default_currency", func(c *Config) *string { return &c.DefaultCurrency }, service.ParseCurrency},
-	{"theme", func(c *Config) *string { return &c.Theme }, oneOf("auto", "light", "dark")},
 	{"date_format", func(c *Config) *string { return &c.DateFormat }, oneOf("iso", "dmy", "mdy")},
 	{"week_start", func(c *Config) *string { return &c.WeekStart },
 		oneOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")},

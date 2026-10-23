@@ -86,7 +86,6 @@ location is fixed and not configurable.
 | Key                | What it does                                  | Values                       |
 | ------------------ | --------------------------------------------- | ---------------------------- |
 | `default_currency` | Currency for new Clients without `--currency` | Any ISO 4217 code, e.g. NPR  |
-| `theme`            | Colour theme (not used yet)                   | `auto`, `light`, `dark`      |
 | `date_format`      | How dates are shown (not used yet)            | `iso`, `dmy`, `mdy`          |
 | `week_start`       | First day of the week (not used yet)          | `monday` … `sunday`          |
 

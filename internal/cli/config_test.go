@@ -50,7 +50,7 @@ func TestConfigSetRejectsInvalidValueWithoutWriting(t *testing.T) {
 }
 
 func TestConfigGetUnsetKeyPrintsEmpty(t *testing.T) {
-	r := runCLI(t, "config", "get", "theme")
+	r := runCLI(t, "config", "get", "default_currency")
 
 	if r.code != 0 {
 		t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
@@ -61,7 +61,7 @@ func TestConfigGetUnsetKeyPrintsEmpty(t *testing.T) {
 }
 
 func TestConfigDoesNotOpenDatabase(t *testing.T) {
-	r := runCLI(t, "config", "set", "theme", "dark")
+	r := runCLI(t, "config", "set", "week_start", "sunday")
 
 	if r.code != 0 {
 		t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
