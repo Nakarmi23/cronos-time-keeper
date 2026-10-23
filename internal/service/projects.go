@@ -528,8 +528,13 @@ func (s *Service) DeleteProject(ctx context.Context, id int64) (Project, error) 
 
 // checkNoTrackedTime rejects deleting a Project that tracked time refers to,
 // as that time would lose its Project. Time entries don't exist yet, so no
-// Project has any and the check always passes; time tracking fills in the
-// query.
+// Project has any and the check always passes.
+//
+// TODO(time tracking): fill in the query, returning ErrInUse when any time
+// refers to p, and add a service test that DeleteProject rejects such a
+// Project, which also pins that DeleteProject calls this check.
+// DeleteClient has no check of its own, as it relies on time only ever
+// being tracked against Projects; keep it that way or add one there too.
 func checkNoTrackedTime(_ context.Context, _ queryer, _ Project) error {
 	return nil
 }
