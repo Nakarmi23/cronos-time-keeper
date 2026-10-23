@@ -21,6 +21,7 @@ type keyMap struct {
 	nextField, prevField key.Binding
 	save, cancel         key.Binding
 
+	leftButton, rightButton   key.Binding
 	switchButton, pressButton key.Binding
 	confirm, cancelConfirm    key.Binding
 }
@@ -47,7 +48,9 @@ var keys = keyMap{
 	save:      key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "save")),
 	cancel:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel")),
 
-	switchButton:  key.NewBinding(key.WithKeys("tab", "shift+tab", "left", "right", "h", "l"), key.WithHelp("←/→/h/l", "switch")),
+	leftButton:    key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/h", "left")),
+	rightButton:   key.NewBinding(key.WithKeys("right", "l"), key.WithHelp("→/l", "right")),
+	switchButton:  key.NewBinding(key.WithKeys("tab", "shift+tab")),
 	pressButton:   key.NewBinding(key.WithKeys("enter", "space"), key.WithHelp("enter", "press")),
 	confirm:       key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yes")),
 	cancelConfirm: key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", "cancel")),
