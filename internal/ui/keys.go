@@ -10,7 +10,12 @@ type keyMap struct {
 	nextTab, prevTab key.Binding
 
 	up, down     key.Binding
-	add, edit    key.Binding
+	add          key.Binding
+	editProject  key.Binding
+	editClient   key.Binding
+	openProjects key.Binding
+	filterClient key.Binding
+	clearFilter  key.Binding
 	archive      key.Binding
 	restore      key.Binding
 	del          key.Binding
@@ -40,7 +45,11 @@ var keys = keyMap{
 	up:           key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
 	down:         key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),
 	add:          key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "add")),
-	edit:         key.NewBinding(key.WithKeys("e", "enter"), key.WithHelp("e/enter", "edit")),
+	editProject:  key.NewBinding(key.WithKeys("e", "enter"), key.WithHelp("e/enter", "edit")),
+	editClient:   key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edit")),
+	openProjects: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "projects")),
+	filterClient: key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "client filter")),
+	clearFilter:  key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "clear filter")),
 	archive:      key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "archive")),
 	restore:      key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restore")),
 	del:          key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")),

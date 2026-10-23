@@ -284,3 +284,116 @@ func TestMoveProjectFromPersonalToAClient(t *testing.T) {
 		t.Errorf("project = %+v, want Acme's with its rate kept", p)
 	}
 }
+
+// twoClientsAndPersonal makes Acme with Site, Globex with Portal and a
+// Personal Blog.
+func twoClientsAndPersonal(t *testing.T) *service.Service {
+	t.Helper()
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "EUR"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Portal", ClientID: globex.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR"})
+	return svc
+}
+
+func TestEnterOnAClientOpensItsProjects(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("j", "enter")
+
+	u.assertShows("Client: Globex", "Portal", "x clear filter")
+	u.assertHides("Site", "Blog", "Edit client")
+
+	u.press("x")
+	u.assertShows("Site", "Portal", "Blog")
+	u.assertHides("Client: Globex")
+}
+
+func TestEnterOnAClientWithoutProjectsSaysSo(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	u := start(t, svc)
+
+	u.press("enter")
+
+	u.assertShows("Client: Acme", `No active projects for "Acme"`)
+}
+
+func TestClientFilterCyclesThroughClientsAndPersonal(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t)).press("tab")
+
+	u.press("c")
+	u.assertShows("Client: Acme", "Site")
+	u.assertHides("Portal", "Blog")
+
+	u.press("c")
+	u.assertShows("Client: Globex", "Portal")
+	u.assertHides("Site", "Blog")
+
+	u.press("c")
+	u.assertShows("Client: — (Personal)", "Blog")
+	u.assertHides("Site", "Portal")
+
+	u.press("c")
+	u.assertShows("Site", "Portal", "Blog")
+	u.assertHides("Client:")
+}
+
+func TestClientFilterSkipsArchivedClientsUnlessShown(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	if _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
+		t.Fatal(err)
+	}
+	u := start(t, svc).press("tab")
+
+	u.press("c")
+	u.assertShows("Client: Globex")
+
+	u.press("x", "v", "c")
+	u.assertShows("Client: Acme", "Site", "archived")
+}
+
+func TestAddProjectStartsWithTheFilteredClient(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("j", "enter", "n").typeText("Shop").press("enter")
+
+	if p := u.project("shop"); p.Personal() || p.Client.Name != "Globex" {
+		t.Errorf("project = %+v, want Globex's", p)
+	}
+	u.assertShows("Client: Globex", "Shop")
+}
+
+func TestClientsTabEditsOnE(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	u := start(t, svc)
+
+	u.assertShows("e edit", "enter projects")
+	u.press("e")
+	u.assertShows(`Edit client "Acme"`)
+}
+
+func mustClient(t *testing.T, svc *service.Service, ref string) service.Client {
+	t.Helper()
+	c, err := svc.ResolveClient(context.Background(), ref)
+	if err != nil {
+		t.Fatalf("ResolveClient(%q): %v", ref, err)
+	}
+	return c
+}
+
+func TestEnterOnAnArchivedClientShowsItsArchivedProjects(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	if _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
+		t.Fatal(err)
+	}
+	u := start(t, svc).press("v", "k", "enter")
+
+	u.assertShows("Client: Acme", "Site", "archived")
+
+	u.press("v", "c")
+	u.assertShows("Client: Globex")
+}

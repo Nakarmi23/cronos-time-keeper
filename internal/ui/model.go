@@ -119,6 +119,11 @@ func (m Model) updateActive(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.clients.asking != nil {
 		m.dialog, m.clients.asking = m.clients.asking, nil
 	}
+	if c := m.clients.openProjects; c != nil {
+		m.clients.openProjects = nil
+		m.active = projectsTabID
+		m.projects.showClient(*c)
+	}
 	return m, cmd
 }
 

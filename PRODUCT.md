@@ -42,10 +42,13 @@ problems such as a taken name appear beside the field, and warnings such as
 a Currency change appear after saving. The Projects tab lists active
 Projects with their Client (`—` for Personal Projects), Currency, effective
 Rate and Billable, searches them, can show archived ones too, and archives,
-restores and deletes them as the Clients tab does. Projects can be added and
+restores and deletes them as the Clients tab does. A Client filter narrows
+it to one Client's Projects or to Personal ones, and `enter` on a Client in
+the Clients tab opens the Projects tab filtered to that Client. Projects can be added and
 edited there, with a Client picker that offers "No client (Personal)": a
 Currency field appears only for a Personal Project, starting as
 `default_currency`, and Billable follows the chosen Client until you set it.
+A new Project starts with the filtered Client, if any.
 Choosing another Client moves the Project, and warnings such as a cleared
 Rate after a Currency change appear after saving. Clients can be added,
 listed, shown and edited from the CLI, with a Currency and an optional
@@ -89,7 +92,7 @@ features exist yet.
 | Delete Projects                                | Done    |
 | Rates, Default Rates and Currencies            | Started |
 | TUI with a tab bar and a Clients tab           | Done    |
-| Projects tab in the TUI                        | Started |
+| Projects tab in the TUI                        | Done    |
 | CLI for Clients and Projects (table or JSON)   | Started |
 | Config file for defaults (e.g. currency)       | Done    |
 | Time tracking (timers and time entries)        | Later   |
@@ -171,7 +174,8 @@ wrapping onto more lines when they don't fit.
 | --------------- | --------------------------------------------- |
 | `↑`/`k`, `↓`/`j` | Move through the list                        |
 | `n`             | Add a Client                                  |
-| `e` / `enter`   | Edit the selected Client                      |
+| `e`             | Edit the selected Client                      |
+| `enter`         | Show the selected Client's Projects in the Projects tab (archived ones too, for an archived Client) |
 | `a`             | Archive the selected Client and its active Projects |
 | `r`             | Restore the selected Client                   |
 | `d`             | Delete the selected Client, after confirming in a dialog |
@@ -190,6 +194,8 @@ wrapping onto more lines when they don't fit.
 | `d`             | Delete the selected Project, after confirming in a dialog |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `v`             | Show or hide archived Projects                |
+| `c`             | Filter by Client: each Client in turn, then Personal Projects, then all (archived Clients only while archived Projects are shown) |
+| `x`             | Clear the Client filter                       |
 
 In the add and edit forms, `tab`/`↓` and `shift+tab`/`↑` move between fields,
 `enter` saves and `esc` cancels. On a choice, such as a Project's Client or
