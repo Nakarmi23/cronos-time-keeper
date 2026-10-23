@@ -734,3 +734,63 @@ func TestListClientsHidesArchivedUnlessAsked(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteClientWithoutProjects(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+
+	deleted, err := svc.DeleteClient(context.Background(), acme.ID)
+	if err != nil {
+		t.Fatalf("DeleteClient: %v", err)
+	}
+
+	if deleted.ID != acme.ID || deleted.Name != "Acme" {
+		t.Errorf("deleted = %+v, want Acme", deleted)
+	}
+	if _, err := svc.ResolveClient(context.Background(), "acme"); !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("resolving the deleted client: err = %v, want ErrNotFound", err)
+	}
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", Slug: "acme"})
+}
+
+func TestDeleteClientWithProjectsIsRejected(t *testing.T) {
+	tests := []struct {
+		name    string
+		archive func(t *testing.T, svc *service.Service, client, project int64)
+	}{
+		{"active project", func(*testing.T, *service.Service, int64, int64) {}},
+		{"archived project", func(t *testing.T, svc *service.Service, _, project int64) {
+			mustArchiveProject(t, svc, project)
+		}},
+		{"archived client", func(t *testing.T, svc *service.Service, client, _ int64) {
+			mustArchiveClient(t, svc, client)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := newService(t)
+			acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+			website := mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+			tt.archive(t, svc, acme.ID, website.ID)
+
+			_, err := svc.DeleteClient(context.Background(), acme.ID)
+
+			if !errors.Is(err, service.ErrInUse) {
+				t.Fatalf("err = %v, want ErrInUse", err)
+			}
+			if !strings.Contains(err.Error(), "Acme") || !strings.Contains(err.Error(), "1 project") {
+				t.Errorf("err = %q, want it to name Acme and its 1 project", err)
+			}
+			mustResolveClient(t, svc, "acme")
+			mustResolveProject(t, svc, website.Slug, 0)
+		})
+	}
+}
+
+func TestDeleteClientUnknownID(t *testing.T) {
+	svc := newService(t)
+
+	if _, err := svc.DeleteClient(context.Background(), 42); !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
