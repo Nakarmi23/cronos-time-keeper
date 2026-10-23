@@ -5,10 +5,10 @@ import (
 	"fmt"
 )
 
-// migrations is the ordered schema history. Migration N (1-based) brings the
+// schemaMigrations is the ordered schema history. Migration N (1-based) brings the
 // schema from version N-1 to N. Never edit or reorder an applied migration;
 // append a new one instead.
-var migrations = []string{}
+var schemaMigrations = []string{}
 
 // migrate applies every migration newer than the database's schema version,
 // recorded in SQLite's user_version. Each migration runs in its own

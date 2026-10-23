@@ -43,7 +43,7 @@ func Open(path string) (*Service, error) {
 		db.Close()
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	if err := migrate(db, migrations); err != nil {
+	if err := migrate(db, schemaMigrations); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate database: %w", err)
 	}
