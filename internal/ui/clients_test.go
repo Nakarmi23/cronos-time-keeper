@@ -323,7 +323,7 @@ func TestDeleteAsksForConfirmation(t *testing.T) {
 	u := start(t, svc)
 
 	u.press("d")
-	u.assertShows(`Delete client "Acme" permanently?`)
+	u.assertShows(`Delete client "Acme" permanently?`, "╭", "y delete")
 	u.press("n")
 	u.assertShows("Nothing was deleted")
 	u.client("acme")
@@ -331,7 +331,7 @@ func TestDeleteAsksForConfirmation(t *testing.T) {
 	u.press("d", "q")
 	u.assertShows("Nothing was deleted")
 	if u.quit() {
-		t.Error("q at the delete prompt quit the TUI")
+		t.Error("q in the delete dialog quit the TUI")
 	}
 	u.client("acme")
 

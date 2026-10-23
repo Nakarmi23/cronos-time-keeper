@@ -21,6 +21,7 @@ type Model struct {
 	height  int
 	help    help.Model
 	clients clientsTab
+	dialog  *confirmDialog // open over the screen, taking every key
 }
 
 // New returns the root model over svc. cfg fills in defaults for new items.
@@ -41,25 +42,53 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.help.SetWidth(msg.Width)
 	case tea.KeyPressMsg:
-		if key.Matches(msg, keys.forceQuit) || (!m.clients.capturesKeys() && key.Matches(msg, keys.quit)) {
+		if key.Matches(msg, keys.forceQuit) {
+			return m, tea.Quit
+		}
+		if m.dialog != nil {
+			answer := m.dialog.answer(msg)
+			m.dialog = nil
+			return m.updateClients(answer)
+		}
+		if !m.clients.capturesKeys() && key.Matches(msg, keys.quit) {
 			return m, tea.Quit
 		}
 	}
+	return m.updateClients(msg)
+}
+
+// updateClients passes msg to the Clients tab and opens any dialog it asks
+// for.
+func (m Model) updateClients(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.clients, cmd = m.clients.Update(msg)
+	if m.clients.asking != nil {
+		m.dialog, m.clients.asking = m.clients.asking, nil
+	}
 	return m, cmd
 }
 
 func (m Model) View() tea.View {
-	bindings := m.clients.help()
-	if !m.clients.capturesKeys() {
-		bindings = append(bindings, keys.quit)
+	var bindings []key.Binding
+	switch {
+	case m.dialog != nil:
+		bindings = m.dialog.help()
+	case m.clients.capturesKeys():
+		bindings = m.clients.help()
+	default:
+		bindings = append(m.clients.help(), keys.quit)
 	}
-	content := lipgloss.JoinVertical(lipgloss.Left,
-		m.tabBar(),
-		bodyStyle.Render(m.clients.View()),
-		helpStyle.Render(m.help.ShortHelpView(bindings)),
-	)
+	tabBar := m.tabBar()
+	helpLine := helpStyle.Render(m.help.ShortHelpView(bindings))
+	// The body fills the screen between them, keeping the help line at the
+	// bottom.
+	body := bodyStyle.
+		Height(max(m.height-lipgloss.Height(tabBar)-lipgloss.Height(helpLine), 0)).
+		Render(m.clients.View())
+	content := lipgloss.JoinVertical(lipgloss.Left, tabBar, body, helpLine)
+	if m.dialog != nil {
+		content = overlay(content, m.dialog.View(), m.width, m.height)
+	}
 
 	v := tea.NewView(content)
 	v.AltScreen = true

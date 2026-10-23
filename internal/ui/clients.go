@@ -20,7 +20,6 @@ const (
 	browsing clientsMode = iota
 	searching
 	editing
-	confirmingDelete
 )
 
 // noticeKind is how a notice reads: as news, a warning or an error.
@@ -52,6 +51,15 @@ type clientsTab struct {
 	cursor       int // index into visible()
 	form         clientForm
 	notices      []notice
+	// asking is a question for the root model to put to the user. It is
+	// answered with a message to Update.
+	asking *confirmDialog
+}
+
+// deleteClientMsg answers the question whether to delete client.
+type deleteClientMsg struct {
+	client    service.Client
+	confirmed bool
 }
 
 func newClientsTab(svc *service.Service, defaultCurrency string) clientsTab {
@@ -63,10 +71,10 @@ func newClientsTab(svc *service.Service, defaultCurrency string) clientsTab {
 	return t
 }
 
-// capturesKeys is whether the tab takes every key, as text in a field or as
-// an answer to the delete prompt, so letters like q are not commands.
+// capturesKeys is whether keys go into a text field, so letters like q are
+// text rather than commands.
 func (t clientsTab) capturesKeys() bool {
-	return t.mode != browsing
+	return t.mode == searching || t.mode == editing
 }
 
 // reload fetches the Clients again and keeps the one with id selected, if
@@ -112,13 +120,15 @@ func (t clientsTab) selected() (service.Client, bool) {
 }
 
 func (t clientsTab) Update(msg tea.Msg) (clientsTab, tea.Cmd) {
+	if msg, ok := msg.(deleteClientMsg); ok {
+		t.delete(msg)
+		return t, nil
+	}
 	switch t.mode {
 	case searching:
 		return t.updateSearch(msg)
 	case editing:
 		return t.updateForm(msg)
-	case confirmingDelete:
-		return t.updateConfirmDelete(msg)
 	}
 	return t.updateBrowse(msg)
 }
@@ -155,7 +165,13 @@ func (t clientsTab) updateBrowse(msg tea.Msg) (clientsTab, tea.Cmd) {
 	case key.Matches(press, keys.restore) && hasSelection:
 		t.restore(c)
 	case key.Matches(press, keys.del) && hasSelection:
-		t.mode, t.notices = confirmingDelete, nil
+		t.notices = nil
+		t.asking = &confirmDialog{
+			question: fmt.Sprintf("Delete client %q permanently?", c.Name),
+			action:   "delete",
+			yes:      deleteClientMsg{client: c, confirmed: true},
+			no:       deleteClientMsg{client: c},
+		}
 	}
 	return t, nil
 }
@@ -265,24 +281,18 @@ func (t *clientsTab) restore(c service.Client) {
 	t.reload(c.ID)
 }
 
-func (t clientsTab) updateConfirmDelete(msg tea.Msg) (clientsTab, tea.Cmd) {
-	press, ok := msg.(tea.KeyPressMsg)
-	if !ok {
-		return t, nil
-	}
-	t.mode = browsing
-	if !key.Matches(press, keys.confirm) {
+func (t *clientsTab) delete(msg deleteClientMsg) {
+	if !msg.confirmed {
 		t.notices = []notice{{"Nothing was deleted.", noticeInfo}}
-		return t, nil
+		return
 	}
-	c, _ := t.selected()
-	if c, err := t.svc.DeleteClient(context.Background(), c.ID); err != nil {
+	c, err := t.svc.DeleteClient(context.Background(), msg.client.ID)
+	if err != nil {
 		t.notices = []notice{{"Can't delete: " + err.Error(), noticeError}}
-	} else {
-		t.notices = []notice{{fmt.Sprintf("Deleted client %q.", c.Name), noticeInfo}}
+		return
 	}
+	t.notices = []notice{{fmt.Sprintf("Deleted client %q.", c.Name), noticeInfo}}
 	t.reload(0)
-	return t, nil
 }
 
 // withProjects describes the n Projects archived or restored along with a
@@ -301,8 +311,6 @@ func (t clientsTab) help() []key.Binding {
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
 	case editing:
 		return []key.Binding{keys.save, keys.nextField, keys.prevField, keys.cancel}
-	case confirmingDelete:
-		return []key.Binding{keys.confirm, keys.keep}
 	}
 	bindings := []key.Binding{keys.up, keys.down, keys.add, keys.edit, keys.archive, keys.restore,
 		keys.del, keys.search, keys.showArchived}
@@ -322,10 +330,6 @@ func (t clientsTab) View() string {
 		sections = append(sections, t.search.View())
 	}
 	sections = append(sections, t.table())
-	if t.mode == confirmingDelete {
-		c, _ := t.selected()
-		sections = append(sections, warningStyle.Render(fmt.Sprintf("Delete client %q permanently? [y/N]", c.Name)))
-	}
 	if len(t.notices) > 0 {
 		lines := make([]string, len(t.notices))
 		for i, n := range t.notices {
