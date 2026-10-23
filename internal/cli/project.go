@@ -252,7 +252,7 @@ a warning is printed on stderr, unless --rate sets a new one.`,
 	f.BoolVar(&notBillable, "no-billable", false, "make it not Billable")
 	f.StringVar(&toClient, "to-client", "", "move it to this Client, by ID, Slug or name")
 	f.BoolVar(&toPersonal, "to-personal", false, "make it a Personal Project")
-	f.StringVar(&currency, "currency", "", "new ISO 4217 currency code of a Personal Project; clears its Rate")
+	f.StringVar(&currency, "currency", "", "new ISO 4217 currency code of a Personal Project; a change clears its Rate unless --rate is given")
 	cmd.MarkFlagsMutuallyExclusive("rate", "clear-rate")
 	cmd.MarkFlagsMutuallyExclusive("billable", "no-billable")
 	cmd.MarkFlagsMutuallyExclusive("to-client", "to-personal")
