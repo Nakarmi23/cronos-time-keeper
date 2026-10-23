@@ -34,12 +34,13 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 Early foundations. `cronos` opens a full-screen welcome view that can be
 quit, and the command line exists alongside it. Clients can be added,
-listed and shown from the CLI, with a Currency and an optional Default Rate.
+listed, shown and edited from the CLI, with a Currency and an optional
+Default Rate. Changing a Client's Currency keeps its Default Rate's number
+(rounded if the new Currency has fewer decimal places) and warns about it.
 A config file holds preferences, and a new Client's Currency defaults to the
 configured `default_currency` (USD unless changed).
 The local database is created automatically on first run. No time-keeping
-features exist yet. Editing, archiving and deleting Clients, and Projects,
-are next.
+features exist yet. Archiving and deleting Clients, and Projects, are next.
 
 ## Features
 
@@ -48,8 +49,8 @@ are next.
 | Welcome screen                                 | Done    |
 | CLI alongside the TUI (`cronos --help`)        | Done    |
 | Local SQLite storage, no setup needed          | Done    |
-| Add, list and show Clients (CLI)               | Done    |
-| Edit, archive and delete Clients               | Planned |
+| Add, list, show and edit Clients (CLI)         | Done    |
+| Archive and delete Clients                     | Planned |
 | Manage Projects, including Personal Projects   | Planned |
 | Rates, Default Rates and Currencies            | Started |
 | TUI with Clients and Projects tabs             | Planned |
@@ -71,10 +72,15 @@ are next.
 | `cronos client add <name>`    | Add a Client with its Currency and Default Rate |
 | `cronos client list`          | List active Clients                            |
 | `cronos client show <client>` | Show one Client, by ID, Slug or name           |
+| `cronos client edit <client>` | Change a Client's name, Slug, Currency, Default Rate or notes |
 | `cronos config get <key>`     | Print a setting from the config file           |
 | `cronos config set <key> <v>` | Change a setting, creating the file if needed  |
 
-Commands print a table by default; add `--json` for JSON.
+Commands print a table by default; add `--json` for JSON. Warnings, such as
+after a Currency change, go to stderr so they never mix into JSON output.
+
+Renaming a Client keeps its Slug. A new Slug replaces the old one, which stops
+working.
 
 ## Configuration
 

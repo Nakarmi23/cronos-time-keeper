@@ -245,3 +245,91 @@ func TestClientShowAmbiguousReferenceListsCandidates(t *testing.T) {
 		}
 	}
 }
+
+func TestClientEditChangesFields(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme Corp", "--currency", "USD", "--rate", "60")
+
+	r := mustRun(t, db, "client", "edit", "acme-corp", "--name", "Acme Inc", "--slug", "acme", "--rate", "75", "--notes", "Net 15")
+
+	if !strings.Contains(r.stdout, "Acme Inc") || !strings.Contains(r.stdout, "acme") {
+		t.Errorf("stdout does not name the edited client and its slug:\n%s", r.stdout)
+	}
+	got := decodeJSON[map[string]any](t, mustRun(t, db, "client", "show", "acme", "--json").stdout)
+	if got["name"] != "Acme Inc" || got["default_rate"] != "75.00" || got["notes"] != "Net 15" {
+		t.Errorf("client = %v, want Acme Inc / 75.00 / Net 15", got)
+	}
+	if r := runCLIAt(t, db, "client", "show", "acme-corp"); r.code == 0 {
+		t.Error("old slug still resolves")
+	}
+}
+
+func TestClientEditClearRate(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme", "--currency", "USD", "--rate", "60")
+
+	r := mustRun(t, db, "client", "edit", "acme", "--clear-rate", "--json")
+
+	if got := decodeJSON[map[string]any](t, r.stdout); got["default_rate"] != nil {
+		t.Errorf("default_rate = %#v, want null", got["default_rate"])
+	}
+}
+
+func TestClientEditRejectsRateWithClearRate(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme", "--currency", "USD", "--rate", "60")
+
+	if r := runCLIAt(t, db, "client", "edit", "acme", "--rate", "70", "--clear-rate"); r.code == 0 {
+		t.Error("exit code = 0, want non-zero")
+	}
+}
+
+func TestClientEditWithoutChangesFails(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme", "--currency", "USD")
+
+	r := runCLIAt(t, db, "client", "edit", "acme")
+
+	if r.code == 0 {
+		t.Error("exit code = 0, want non-zero")
+	}
+	if !strings.Contains(r.stderr, "--name") {
+		t.Errorf("stderr does not say what can be changed:\n%s", r.stderr)
+	}
+}
+
+func TestClientEditRejectionExitsNonZeroWithMessage(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme", "--currency", "USD")
+	mustRun(t, db, "client", "add", "Globex", "--currency", "USD")
+
+	r := runCLIAt(t, db, "client", "edit", "acme", "--slug", "globex", "--json")
+
+	if r.code == 0 {
+		t.Error("exit code = 0, want non-zero")
+	}
+	if r.stdout != "" {
+		t.Errorf("stdout = %q, want empty", r.stdout)
+	}
+	if !strings.Contains(r.stderr, "already in use") {
+		t.Errorf("stderr does not explain the rejection:\n%s", r.stderr)
+	}
+}
+
+func TestClientEditCurrencyChangeWarnsOnStderr(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme", "--currency", "USD", "--rate", "60")
+
+	r := mustRun(t, db, "client", "edit", "acme", "--currency", "EUR", "--json")
+
+	got := decodeJSON[map[string]any](t, r.stdout)
+	if got["currency"] != "EUR" || got["default_rate"] != "60.00" {
+		t.Errorf("client = %v, want EUR with default_rate 60.00", got)
+	}
+	if !strings.Contains(r.stderr, "warning") || !strings.Contains(r.stderr, "Default Rate") {
+		t.Errorf("stderr has no Default Rate warning:\n%s", r.stderr)
+	}
+	if strings.Contains(r.stdout, "warning") {
+		t.Errorf("warning leaked into stdout:\n%s", r.stdout)
+	}
+}
