@@ -8,34 +8,18 @@ import (
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
-// clientsMode is what the Clients tab is doing.
-type clientsMode int
+// listMode is what a tab with a list is doing.
+type listMode int
 
 const (
-	browsing clientsMode = iota
+	browsing listMode = iota
 	searching
 	editing
 )
-
-// noticeKind is how a notice reads: as news, a warning or an error.
-type noticeKind int
-
-const (
-	noticeInfo noticeKind = iota
-	noticeWarning
-	noticeError
-)
-
-// notice is a line telling the user what their last action did.
-type notice struct {
-	text string
-	kind noticeKind
-}
 
 // clientsTab lists Clients and adds, edits, archives, restores and deletes
 // them through the service. Calls to the service are quick reads and writes
@@ -44,7 +28,7 @@ type clientsTab struct {
 	svc             *service.Service
 	defaultCurrency string
 
-	mode         clientsMode
+	mode         listMode
 	clients      []service.Client // as loaded, before the search
 	showArchived bool
 	search       textinput.Model
@@ -331,18 +315,7 @@ func (t clientsTab) View() string {
 	}
 	sections = append(sections, t.table())
 	if len(t.notices) > 0 {
-		lines := make([]string, len(t.notices))
-		for i, n := range t.notices {
-			switch n.kind {
-			case noticeWarning:
-				lines[i] = warningStyle.Render("Warning: " + n.text)
-			case noticeError:
-				lines[i] = errorStyle.Render(n.text)
-			default:
-				lines[i] = successStyle.Render(n.text)
-			}
-		}
-		sections = append(sections, strings.Join(lines, "\n"))
+		sections = append(sections, renderNotices(t.notices))
 	}
 	return strings.Join(sections, "\n\n")
 }
@@ -364,7 +337,7 @@ func (t clientsTab) table() string {
 	if t.showArchived {
 		header = append(header, "STATUS")
 	}
-	rows := [][]string{header}
+	var rows [][]string
 	for _, c := range visible {
 		rate := "—"
 		if c.DefaultRate != nil {
@@ -380,30 +353,9 @@ func (t clientsTab) table() string {
 		}
 		rows = append(rows, row)
 	}
-
-	widths := make([]int, len(header))
-	for _, row := range rows {
-		for i, cell := range row {
-			widths[i] = max(widths[i], lipgloss.Width(cell))
-		}
+	cursor := t.cursor
+	if t.mode == searching {
+		cursor = -1
 	}
-	lines := make([]string, len(rows))
-	for r, row := range rows {
-		cells := make([]string, len(row))
-		for i, cell := range row {
-			cells[i] = cell + strings.Repeat(" ", widths[i]-lipgloss.Width(cell))
-		}
-		line := strings.Join(cells, "  ")
-		switch {
-		case r == 0:
-			lines[r] = "  " + headerStyle.Render(line)
-		case r-1 == t.cursor && t.mode != searching:
-			lines[r] = selectedStyle.Render("> " + line)
-		case visible[r-1].Archived():
-			lines[r] = "  " + dimStyle.Render(line)
-		default:
-			lines[r] = "  " + line
-		}
-	}
-	return strings.Join(lines, "\n")
+	return renderTable(header, rows, cursor, func(r int) bool { return visible[r].Archived() })
 }
