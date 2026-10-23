@@ -153,7 +153,7 @@ The help line at the bottom of the TUI shows the keys that apply on screen.
 
 | Key            | Action |
 | -------------- | ------ |
-| `q` / `ctrl+c` | Quit (`q` types a letter in a form or search, and keeps the item at a delete prompt) |
+| `q` / `ctrl+c` | Quit (`q` types a letter in a form or search, and cancels a confirmation dialog) |
 
 ### Clients tab
 
@@ -164,7 +164,7 @@ The help line at the bottom of the TUI shows the keys that apply on screen.
 | `e` / `enter`   | Edit the selected Client                      |
 | `a`             | Archive the selected Client and its active Projects |
 | `r`             | Restore the selected Client                   |
-| `d`             | Delete the selected Client, after `y` to confirm (any other key keeps it) |
+| `d`             | Delete the selected Client, after `y` in a confirmation dialog (any other key cancels) |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `v`             | Show or hide archived Clients                 |
 

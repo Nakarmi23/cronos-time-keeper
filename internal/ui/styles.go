@@ -26,6 +26,11 @@ var (
 	dimStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("#626262"))
 	labelStyle    = lipgloss.NewStyle().Width(14)
 
+	dialogStyle = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(lipgloss.Color("#E5A50A")).
+			Padding(1, 3)
+
 	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#04B575"))
 	warningStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#E5A50A"))
 	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF5F87"))

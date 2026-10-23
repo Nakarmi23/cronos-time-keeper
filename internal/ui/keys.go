@@ -21,7 +21,7 @@ type keyMap struct {
 	nextField, prevField key.Binding
 	save, cancel         key.Binding
 
-	confirm, keep key.Binding
+	confirm, cancelConfirm key.Binding
 }
 
 var keys = keyMap{
@@ -46,7 +46,7 @@ var keys = keyMap{
 	save:      key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "save")),
 	cancel:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel")),
 
-	// Deleting needs y; any other key keeps the item.
-	confirm: key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "delete")),
-	keep:    key.NewBinding(key.WithKeys("n"), key.WithHelp("any other key", "keep")),
+	// A confirm dialog needs y; any other key cancels.
+	confirm:       key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yes")),
+	cancelConfirm: key.NewBinding(key.WithKeys("n"), key.WithHelp("any other key", "cancel")),
 }
