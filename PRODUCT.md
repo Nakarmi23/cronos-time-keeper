@@ -87,6 +87,8 @@ location is fixed and not configurable.
 
 On every start, `cronos` creates the file if it is missing and writes the
 default for any unset setting that has one; settings you have chosen are kept.
+If the file can't be written, `cronos` warns and uses the defaults for that
+run only.
 
 | Key                | What it does                                  | Values                      | Default  |
 | ------------------ | --------------------------------------------- | --------------------------- | -------- |
