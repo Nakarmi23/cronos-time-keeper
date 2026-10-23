@@ -127,6 +127,16 @@ func (s *Service) CreateProject(ctx context.Context, in NewProject) (Project, er
 	}
 }
 
+// SuggestProjectSlug is the Slug CreateProject would generate for a Project
+// named name, or "" for a blank name, so a form can pre-fill it. Another
+// Project may already hold it, in which case CreateProject adds a suffix.
+func SuggestProjectSlug(name string) string {
+	if strings.TrimSpace(name) == "" {
+		return ""
+	}
+	return generatedSlugBase(name, "project")
+}
+
 func (s *Service) insertProject(ctx context.Context, p Project) (int64, error) {
 	clientID, currency := p.ownerColumns()
 	res, err := s.db.ExecContext(ctx, `

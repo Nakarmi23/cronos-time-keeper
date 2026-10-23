@@ -31,6 +31,25 @@ func mustResolveProject(t *testing.T, svc *service.Service, ref string, clientID
 	return p
 }
 
+func TestSuggestProjectSlugIsTheSlugCreateProjectGenerates(t *testing.T) {
+	for _, name := range []string{"Website Redesign", "  Big   & Small, Ltd. ", "Café Ölwerk", "2024", "日本"} {
+		t.Run(name, func(t *testing.T) {
+			svc := newService(t)
+
+			p := mustCreateProject(t, svc, service.NewProject{Name: name, Currency: "USD"})
+			if got := service.SuggestProjectSlug(name); got != p.Slug {
+				t.Errorf("SuggestProjectSlug(%q) = %q, want %q", name, got, p.Slug)
+			}
+		})
+	}
+}
+
+func TestSuggestProjectSlugOfBlankNameIsEmpty(t *testing.T) {
+	if got := service.SuggestProjectSlug("  "); got != "" {
+		t.Errorf("SuggestProjectSlug(blank) = %q, want empty", got)
+	}
+}
+
 func TestCreateClientProjectUsesClientsCurrency(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "EUR"})
