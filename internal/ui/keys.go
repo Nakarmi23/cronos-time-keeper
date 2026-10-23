@@ -47,7 +47,7 @@ var keys = keyMap{
 	save:      key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "save")),
 	cancel:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel")),
 
-	switchButton:  key.NewBinding(key.WithKeys("tab", "shift+tab", "left", "right", "h", "l"), key.WithHelp("←/→", "switch")),
+	switchButton:  key.NewBinding(key.WithKeys("tab", "shift+tab", "left", "right", "h", "l"), key.WithHelp("←/→/h/l", "switch")),
 	pressButton:   key.NewBinding(key.WithKeys("enter", "space"), key.WithHelp("enter", "press")),
 	confirm:       key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yes")),
 	cancelConfirm: key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", "cancel")),

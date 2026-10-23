@@ -333,7 +333,7 @@ func TestDeleteAsksInADialogWithCancelAndDeleteButtons(t *testing.T) {
 	u := start(t, svc)
 
 	u.press("d")
-	u.assertShows(`Delete client "Acme" permanently?`, "Cancel", "Delete", "enter press")
+	u.assertShows(`Delete client "Acme" permanently?`, "Cancel (n)", "Delete (y)", "←/→/h/l switch", "enter press")
 
 	u.press("enter")
 	u.assertShows("Nothing was deleted")

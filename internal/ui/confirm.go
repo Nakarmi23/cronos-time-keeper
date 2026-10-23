@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -56,7 +57,8 @@ func (d confirmDialog) View() string {
 		cancel = focusedButtonStyle
 	}
 	buttons := lipgloss.JoinHorizontal(lipgloss.Top,
-		cancel.Render("Cancel"), "  ", action.Render(d.action))
+		cancel.Render(buttonLabel("Cancel", keys.cancelConfirm)), "  ",
+		action.Render(buttonLabel(d.action, keys.confirm)))
 
 	question := warningStyle.Render(d.question)
 	width := max(lipgloss.Width(question), lipgloss.Width(buttons))
@@ -65,6 +67,12 @@ func (d confirmDialog) View() string {
 		"",
 		lipgloss.PlaceHorizontal(width, lipgloss.Right, buttons),
 	))
+}
+
+// buttonLabel is a button's label with the shortcut that presses it, e.g.
+// "Delete (y)".
+func buttonLabel(label string, shortcut key.Binding) string {
+	return fmt.Sprintf("%s (%s)", label, shortcut.Keys()[0])
 }
 
 // overlay draws box centred over base, which fills a screen of the given
