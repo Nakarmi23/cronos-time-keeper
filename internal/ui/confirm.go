@@ -31,6 +31,10 @@ func (d confirmDialog) Update(press tea.KeyPressMsg) (_ confirmDialog, answer te
 		return d, d.yes, true
 	case key.Matches(press, keys.cancelConfirm):
 		return d, d.no, true
+	case key.Matches(press, keys.leftButton):
+		d.focusAction = false
+	case key.Matches(press, keys.rightButton):
+		d.focusAction = true
 	case key.Matches(press, keys.switchButton):
 		d.focusAction = !d.focusAction
 	case key.Matches(press, keys.pressButton):
@@ -46,7 +50,7 @@ func (d confirmDialog) Update(press tea.KeyPressMsg) (_ confirmDialog, answer te
 func (d confirmDialog) help() []key.Binding {
 	yes := keys.confirm
 	yes.SetHelp("y", strings.ToLower(d.action))
-	return []key.Binding{keys.switchButton, keys.pressButton, yes, keys.cancelConfirm}
+	return []key.Binding{keys.leftButton, keys.rightButton, keys.pressButton, yes, keys.cancelConfirm}
 }
 
 func (d confirmDialog) View() string {
