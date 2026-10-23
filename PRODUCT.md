@@ -33,10 +33,11 @@ See `CONTEXT.md` for the exact meaning of these terms.
 ## Status
 
 Early foundations. `cronos` opens a full-screen welcome view that can be
-quit, and the command line exists alongside it: `cronos --help` shows the
-available commands, which Client and Project commands will join. The local
-database is created automatically on first run. No time-keeping features
-exist yet. Managing Clients and Projects is next.
+quit, and the command line exists alongside it. Clients can be added,
+listed and shown from the CLI, with a Currency and an optional Default Rate.
+The local database is created automatically on first run. No time-keeping
+features exist yet. Editing, archiving and deleting Clients, and Projects,
+are next.
 
 ## Features
 
@@ -45,11 +46,12 @@ exist yet. Managing Clients and Projects is next.
 | Welcome screen                                 | Done    |
 | CLI alongside the TUI (`cronos --help`)        | Done    |
 | Local SQLite storage, no setup needed          | Done    |
-| Manage Clients (add, edit, archive, delete)    | Planned |
+| Add, list and show Clients (CLI)               | Done    |
+| Edit, archive and delete Clients               | Planned |
 | Manage Projects, including Personal Projects   | Planned |
-| Rates, Default Rates and Currencies            | Planned |
+| Rates, Default Rates and Currencies            | Started |
 | TUI with Clients and Projects tabs             | Planned |
-| CLI for Clients and Projects (table or JSON)   | Planned |
+| CLI for Clients and Projects (table or JSON)   | Started |
 | Config file for defaults (e.g. currency)       | Planned |
 | Time tracking (timers and time entries)        | Later   |
 | Reports and totals                             | Later   |
@@ -58,6 +60,17 @@ exist yet. Managing Clients and Projects is next.
 | Export (CSV / JSON)                            | Later   |
 
 **Not planned:** multiple users, sync, or remote storage.
+
+## Commands
+
+| Command                       | What it does                                   |
+| ----------------------------- | ---------------------------------------------- |
+| `cronos`                      | Open the TUI                                   |
+| `cronos client add <name>`    | Add a Client with its Currency and Default Rate |
+| `cronos client list`          | List active Clients                            |
+| `cronos client show <client>` | Show one Client, by ID, Slug or name           |
+
+Commands print a table by default; add `--json` for JSON.
 
 ## Keybindings
 
