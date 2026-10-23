@@ -22,6 +22,20 @@ func addJSONFlag(cmd *cobra.Command, asJSON *bool) {
 	cmd.Flags().BoolVar(asJSON, "json", false, "print JSON instead of a table")
 }
 
+// addArchivedFlag registers --archived on a list command, which includes
+// archived items alongside active ones.
+func addArchivedFlag(cmd *cobra.Command, include *bool) {
+	cmd.Flags().BoolVar(include, "archived", false, "include archived items, with a STATUS column")
+}
+
+// status is how an item's archived state reads in human output.
+func status(archived bool) string {
+	if archived {
+		return "archived"
+	}
+	return "active"
+}
+
 func writeJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")

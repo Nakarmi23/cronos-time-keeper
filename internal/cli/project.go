@@ -18,7 +18,8 @@ func (a *app) newProjectCmd() *cobra.Command {
 		Use:   "project",
 		Short: "Manage Projects, the bodies of work you track time against",
 	}
-	cmd.AddCommand(a.newProjectAddCmd(), a.newProjectListCmd(), a.newProjectShowCmd(), a.newProjectEditCmd())
+	cmd.AddCommand(a.newProjectAddCmd(), a.newProjectListCmd(), a.newProjectShowCmd(), a.newProjectEditCmd(),
+		a.newProjectArchiveCmd(), a.newProjectRestoreCmd())
 	return cmd
 }
 
@@ -83,6 +84,7 @@ A Project without --rate uses its Client's Default Rate.`,
 func (a *app) newProjectListCmd() *cobra.Command {
 	var (
 		client string
+		filter service.ProjectFilter
 		asJSON bool
 	)
 	cmd := &cobra.Command{
@@ -90,7 +92,6 @@ func (a *app) newProjectListCmd() *cobra.Command {
 		Short: "List active Projects",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			var filter service.ProjectFilter
 			if client != "" {
 				c, err := a.svc.ResolveClient(cmd.Context(), client)
 				if err != nil {
@@ -115,15 +116,24 @@ func (a *app) newProjectListCmd() *cobra.Command {
 				return err
 			}
 			tw := newTable(out)
-			fmt.Fprintln(tw, "ID\tNAME\tSLUG\tCLIENT\tCURRENCY\tEFFECTIVE RATE\tBILLABLE")
+			fmt.Fprint(tw, "ID\tNAME\tSLUG\tCLIENT\tCURRENCY\tEFFECTIVE RATE\tBILLABLE")
+			if filter.IncludeArchived {
+				fmt.Fprint(tw, "\tSTATUS")
+			}
+			fmt.Fprintln(tw)
 			for _, p := range projects {
-				fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s",
 					p.ID, p.Name, p.Slug, clientCell(p), p.Currency, formatEffectiveRate(p), yesNo(p.Billable))
+				if filter.IncludeArchived {
+					fmt.Fprintf(tw, "\t%s", status(p.Archived()))
+				}
+				fmt.Fprintln(tw)
 			}
 			return tw.Flush()
 		},
 	}
 	cmd.Flags().StringVar(&client, "client", "", "only this Client's Projects, by ID, Slug or name")
+	addArchivedFlag(cmd, &filter.IncludeArchived)
 	addJSONFlag(cmd, &asJSON)
 	return cmd
 }
@@ -150,9 +160,9 @@ used under several Clients, --client picks one.`,
 			if asJSON {
 				return writeJSON(out, toProjectJSON(p))
 			}
-			status := "active"
-			if p.Archived() {
-				status = "archived"
+			projectStatus := status(p.Archived())
+			if p.ArchivedWithClient {
+				projectStatus += " with its client"
 			}
 			tw := newTable(out)
 			fmt.Fprintf(tw, "ID:\t%d\n", p.ID)
@@ -163,7 +173,7 @@ used under several Clients, --client picks one.`,
 			fmt.Fprintf(tw, "Rate:\t%s\n", formatRate(p.Rate))
 			fmt.Fprintf(tw, "Effective rate:\t%s\n", formatEffectiveRate(p))
 			fmt.Fprintf(tw, "Billable:\t%s\n", yesNo(p.Billable))
-			fmt.Fprintf(tw, "Status:\t%s\n", status)
+			fmt.Fprintf(tw, "Status:\t%s\n", projectStatus)
 			return tw.Flush()
 		},
 	}
@@ -257,6 +267,89 @@ a warning is printed on stderr, unless --rate sets a new one.`,
 	cmd.MarkFlagsMutuallyExclusive("billable", "no-billable")
 	cmd.MarkFlagsMutuallyExclusive("to-client", "to-personal")
 	cmd.MarkFlagsMutuallyExclusive("to-client", "currency")
+	addJSONFlag(cmd, &asJSON)
+	return cmd
+}
+
+func (a *app) newProjectArchiveCmd() *cobra.Command {
+	var (
+		client string
+		asJSON bool
+	)
+	cmd := &cobra.Command{
+		Use:   "archive <project>",
+		Short: "Archive a Project",
+		Long: `Archive a Project, hiding it from lists while keeping its history. <project>
+is its ID, Slug or name. When a name is used under several Clients, --client
+picks one.
+
+A Project archived on its own stays archived when its Client is archived and
+restored later. It keeps its name and Slug.`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			p, err := a.resolveProject(cmd.Context(), args[0], client)
+			if err != nil {
+				return err
+			}
+			wasArchived := p.Archived()
+			p, err = a.svc.ArchiveProject(cmd.Context(), p.ID)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			switch {
+			case asJSON:
+				return writeJSON(out, toProjectJSON(p))
+			case wasArchived:
+				_, err = fmt.Fprintf(out, "Project %q is already archived.\n", p.Name)
+			default:
+				_, err = fmt.Fprintf(out, "Archived project %q %s.\n", p.Name, owner(p))
+			}
+			return err
+		},
+	}
+	cmd.Flags().StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
+	addJSONFlag(cmd, &asJSON)
+	return cmd
+}
+
+func (a *app) newProjectRestoreCmd() *cobra.Command {
+	var (
+		client string
+		asJSON bool
+	)
+	cmd := &cobra.Command{
+		Use:   "restore <project>",
+		Short: "Restore an archived Project",
+		Long: `Restore an archived Project. <project> is its ID, Slug or name. When a name is
+used under several Clients, --client picks one.
+
+A Project whose Client is archived can't be restored; restore the Client
+first, which also brings back the Projects archived with it.`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			p, err := a.resolveProject(cmd.Context(), args[0], client)
+			if err != nil {
+				return err
+			}
+			wasArchived := p.Archived()
+			p, err = a.svc.RestoreProject(cmd.Context(), p.ID)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			switch {
+			case asJSON:
+				return writeJSON(out, toProjectJSON(p))
+			case !wasArchived:
+				_, err = fmt.Fprintf(out, "Project %q is not archived.\n", p.Name)
+			default:
+				_, err = fmt.Fprintf(out, "Restored project %q %s.\n", p.Name, owner(p))
+			}
+			return err
+		},
+	}
+	cmd.Flags().StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
 	addJSONFlag(cmd, &asJSON)
 	return cmd
 }
