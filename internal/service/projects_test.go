@@ -1,0 +1,451 @@
+package service_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"testing"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+)
+
+func mustCreateProject(t *testing.T, svc *service.Service, in service.NewProject) service.Project {
+	t.Helper()
+	p, err := svc.CreateProject(context.Background(), in)
+	if err != nil {
+		t.Fatalf("CreateProject(%+v): %v", in, err)
+	}
+	return p
+}
+
+func mustResolveProject(t *testing.T, svc *service.Service, ref string, clientID int64) service.Project {
+	t.Helper()
+	p, err := svc.ResolveProject(context.Background(), ref, clientID)
+	if err != nil {
+		t.Fatalf("ResolveProject(%q, %d): %v", ref, clientID, err)
+	}
+	return p
+}
+
+func TestCreateClientProjectUsesClientsCurrency(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "EUR"})
+
+	created := mustCreateProject(t, svc, service.NewProject{Name: "Website Redesign", ClientID: acme.ID, Rate: "80"})
+
+	got := mustResolveProject(t, svc, "website-redesign", 0)
+	if got.ID != created.ID || got.Name != "Website Redesign" || got.Slug != "website-redesign" {
+		t.Errorf("project = %+v, want Website Redesign / website-redesign (id %d)", got, created.ID)
+	}
+	if got.Client == nil || got.Client.ID != acme.ID {
+		t.Fatalf("client = %+v, want Acme (id %d)", got.Client, acme.ID)
+	}
+	if got.Personal() {
+		t.Error("a project with a client is Personal")
+	}
+	if got.Currency != "EUR" {
+		t.Errorf("currency = %q, want the client's EUR", got.Currency)
+	}
+	if got.Rate == nil || got.Rate.String() != "80.00" || got.Rate.Currency != "EUR" {
+		t.Errorf("rate = %v, want 80.00 EUR", got.Rate)
+	}
+}
+
+func TestCreatePersonalProjectStoresItsOwnCurrency(t *testing.T) {
+	svc := newService(t)
+
+	created := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "npr", Rate: "1500"})
+
+	got := mustResolveProject(t, svc, "blog", 0)
+	if got.ID != created.ID {
+		t.Fatalf("resolved id %d, want %d", got.ID, created.ID)
+	}
+	if !got.Personal() || got.Client != nil {
+		t.Errorf("client = %+v, want a Personal Project", got.Client)
+	}
+	if got.Currency != "NPR" {
+		t.Errorf("currency = %q, want NPR", got.Currency)
+	}
+	if got.Rate == nil || got.Rate.String() != "1500.00" || got.Rate.Currency != "NPR" {
+		t.Errorf("rate = %v, want 1500.00 NPR", got.Rate)
+	}
+}
+
+func TestCreateProjectBillableDefaults(t *testing.T) {
+	yes, no := true, false
+	tests := []struct {
+		name     string
+		client   bool
+		billable *bool
+		want     bool
+	}{
+		{"client project defaults to billable", true, nil, true},
+		{"personal project defaults to not billable", false, nil, false},
+		{"client project overridden to not billable", true, &no, false},
+		{"personal project overridden to billable", false, &yes, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := newService(t)
+			in := service.NewProject{Name: "Work", Currency: "USD", Billable: tt.billable}
+			if tt.client {
+				in.ClientID = mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"}).ID
+				in.Currency = ""
+			}
+
+			mustCreateProject(t, svc, in)
+
+			if got := mustResolveProject(t, svc, "work", 0).Billable; got != tt.want {
+				t.Errorf("billable = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCreateClientProjectRejectsCurrency(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+
+	_, err := svc.CreateProject(context.Background(), service.NewProject{Name: "Website", ClientID: acme.ID, Currency: "EUR"})
+	if !errors.Is(err, service.ErrInvalidCurrency) {
+		t.Errorf("err = %v, want ErrInvalidCurrency (a Client Project uses its Client's Currency)", err)
+	}
+}
+
+func TestCreatePersonalProjectRejectsBadCurrency(t *testing.T) {
+	svc := newService(t)
+
+	for _, cur := range []string{"", "dollars"} {
+		_, err := svc.CreateProject(context.Background(), service.NewProject{Name: "Blog", Currency: cur})
+		if !errors.Is(err, service.ErrInvalidCurrency) {
+			t.Errorf("currency %q: err = %v, want ErrInvalidCurrency", cur, err)
+		}
+	}
+}
+
+func TestCreateProjectUnknownClient(t *testing.T) {
+	svc := newService(t)
+
+	_, err := svc.CreateProject(context.Background(), service.NewProject{Name: "Website", ClientID: 42})
+	if !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestProjectNamesAreUniqueWithinTheirClient(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: globex.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", Currency: "USD"})
+
+	_, err := svc.CreateProject(context.Background(), service.NewProject{Name: " website ", ClientID: acme.ID})
+	if !errors.Is(err, service.ErrDuplicateName) {
+		t.Errorf("second Acme website: err = %v, want ErrDuplicateName", err)
+	}
+}
+
+func TestPersonalProjectNamesAreUnique(t *testing.T) {
+	svc := newService(t)
+	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
+
+	_, err := svc.CreateProject(context.Background(), service.NewProject{Name: "BLOG", Currency: "EUR"})
+	if !errors.Is(err, service.ErrDuplicateName) {
+		t.Errorf("err = %v, want ErrDuplicateName", err)
+	}
+}
+
+func TestCreateProjectRequiresName(t *testing.T) {
+	svc := newService(t)
+
+	_, err := svc.CreateProject(context.Background(), service.NewProject{Name: "  ", Currency: "USD"})
+	if !errors.Is(err, service.ErrInvalidName) {
+		t.Errorf("err = %v, want ErrInvalidName", err)
+	}
+}
+
+func TestProjectSlugsAreGloballyUnique(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+
+	var slugs []string
+	for _, in := range []service.NewProject{
+		{Name: "Website", ClientID: acme.ID},
+		{Name: "Website", ClientID: globex.ID},
+		{Name: "Website", Currency: "USD"},
+	} {
+		slugs = append(slugs, mustCreateProject(t, svc, in).Slug)
+	}
+	if want := []string{"website", "website-2", "website-3"}; !slices.Equal(slugs, want) {
+		t.Errorf("slugs = %v, want %v", slugs, want)
+	}
+
+	_, err := svc.CreateProject(context.Background(), service.NewProject{Name: "Other", Slug: "website-2", Currency: "USD"})
+	if !errors.Is(err, service.ErrDuplicateSlug) {
+		t.Errorf("chosen taken slug: err = %v, want ErrDuplicateSlug", err)
+	}
+}
+
+func TestProjectSlugsMayMatchClientSlugs(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+
+	p := mustCreateProject(t, svc, service.NewProject{Name: "Acme", ClientID: acme.ID})
+	if p.Slug != "acme" {
+		t.Errorf("slug = %q, want acme (Projects and Clients have separate Slugs)", p.Slug)
+	}
+}
+
+func TestCreateProjectSlugs(t *testing.T) {
+	tests := []struct{ name, slug, want string }{
+		{"Website Redesign", "", "website-redesign"},
+		{"2024", "", "project-2024"},
+		{"日本", "", "project"},
+		{"Website", " Web ", "web"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := newService(t)
+
+			p := mustCreateProject(t, svc, service.NewProject{Name: tt.name, Slug: tt.slug, Currency: "USD"})
+			if p.Slug != tt.want {
+				t.Errorf("slug = %q, want %q", p.Slug, tt.want)
+			}
+		})
+	}
+}
+
+func TestCreateProjectRejectsBadChosenSlug(t *testing.T) {
+	svc := newService(t)
+
+	for _, slug := range []string{"2024", "web site", "-web"} {
+		_, err := svc.CreateProject(context.Background(), service.NewProject{Name: "Website", Slug: slug, Currency: "USD"})
+		if !errors.Is(err, service.ErrInvalidSlug) {
+			t.Errorf("slug %q: err = %v, want ErrInvalidSlug", slug, err)
+		}
+	}
+}
+
+func TestEffectiveRate(t *testing.T) {
+	tests := []struct {
+		name                    string
+		clientRate, projectRate string
+		personal                bool
+		want                    string // "" for none: not billable yet
+	}{
+		{"project rate overrides default rate", "60", "80", false, "80.00"},
+		{"falls back to client default rate", "60", "", false, "60.00"},
+		{"none when neither is set", "", "", false, ""},
+		{"personal project uses its own rate", "", "25", true, "25.00"},
+		{"personal project without rate has none", "", "", true, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := newService(t)
+			in := service.NewProject{Name: "Work", Rate: tt.projectRate, Currency: "USD"}
+			if !tt.personal {
+				in.ClientID = mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: tt.clientRate}).ID
+				in.Currency = ""
+			}
+			mustCreateProject(t, svc, in)
+
+			rate := mustResolveProject(t, svc, "work", 0).EffectiveRate()
+
+			switch {
+			case tt.want == "" && rate != nil:
+				t.Errorf("effective rate = %v, want none", rate)
+			case tt.want != "" && (rate == nil || rate.String() != tt.want):
+				t.Errorf("effective rate = %v, want %s", rate, tt.want)
+			}
+		})
+	}
+}
+
+func TestResolveProjectByIDSlugOrName(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	site := mustCreateProject(t, svc, service.NewProject{Name: "Website", Slug: "acme-web", ClientID: acme.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Mobile App", ClientID: acme.ID})
+
+	for _, ref := range []string{strconv.FormatInt(site.ID, 10), "acme-web", "ACME-WEB", "Website", " website "} {
+		t.Run(ref, func(t *testing.T) {
+			if got := mustResolveProject(t, svc, ref, 0); got.ID != site.ID {
+				t.Errorf("resolved %q (id %d), want Website (id %d)", got.Name, got.ID, site.ID)
+			}
+		})
+	}
+}
+
+func TestResolveProjectUnknownReference(t *testing.T) {
+	svc := newService(t)
+	mustCreateProject(t, svc, service.NewProject{Name: "2024", Currency: "USD"})
+
+	for _, ref := range []string{"nope", "", "999", "2024"} {
+		_, err := svc.ResolveProject(context.Background(), ref, 0)
+		if !errors.Is(err, service.ErrNotFound) {
+			t.Errorf("%q: err = %v, want ErrNotFound", ref, err)
+		}
+	}
+}
+
+func TestResolveProjectSharedNameIsAmbiguous(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+	acmeSite := mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+	globexSite := mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: globex.ID})
+
+	_, err := svc.ResolveProject(context.Background(), "Website", 0)
+
+	var ambiguous *service.AmbiguousProjectError
+	if !errors.As(err, &ambiguous) {
+		t.Fatalf("err = %v, want *AmbiguousProjectError", err)
+	}
+	if !errors.Is(err, service.ErrAmbiguous) {
+		t.Error("err does not match ErrAmbiguous")
+	}
+	var got []string
+	for _, p := range ambiguous.Candidates {
+		got = append(got, fmt.Sprintf("%d %s %s", p.ID, p.Slug, p.Client.Name))
+	}
+	want := []string{
+		fmt.Sprintf("%d website Acme", acmeSite.ID),
+		fmt.Sprintf("%d website-2 Globex", globexSite.ID),
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("candidates = %v, want %v", got, want)
+	}
+}
+
+func TestResolveProjectQualifiedByClient(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+	globexSite := mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: globex.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", Currency: "USD"})
+
+	if got := mustResolveProject(t, svc, "website", globex.ID); got.ID != globexSite.ID {
+		t.Errorf("resolved id %d, want Globex's Website (id %d)", got.ID, globexSite.ID)
+	}
+
+	// The qualifier applies to every kind of reference.
+	_, err := svc.ResolveProject(context.Background(), "website", acme.ID+globex.ID+1)
+	if !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("unknown client: err = %v, want ErrNotFound", err)
+	}
+	_, err = svc.ResolveProject(context.Background(), strconv.FormatInt(globexSite.ID, 10), acme.ID)
+	if !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("other client's project id: err = %v, want ErrNotFound", err)
+	}
+}
+
+func projectLabels(projects []service.Project) []string {
+	var labels []string
+	for _, p := range projects {
+		client := "personal"
+		if p.Client != nil {
+			client = p.Client.Name
+		}
+		labels = append(labels, client+"/"+p.Name)
+	}
+	return labels
+}
+
+func TestListProjectsGroupsByClientWithPersonalLast(t *testing.T) {
+	svc := newService(t)
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "globex", Currency: "USD"})
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "website", ClientID: globex.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "API", ClientID: acme.ID})
+
+	projects, err := svc.ListProjects(context.Background(), service.ProjectFilter{})
+	if err != nil {
+		t.Fatalf("ListProjects: %v", err)
+	}
+
+	want := []string{"Acme/API", "Acme/Website", "globex/website", "personal/Blog"}
+	if got := projectLabels(projects); !slices.Equal(got, want) {
+		t.Errorf("projects = %v, want %v", got, want)
+	}
+}
+
+func TestListProjectsFilteredByClient(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: globex.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
+
+	projects, err := svc.ListProjects(context.Background(), service.ProjectFilter{ClientID: globex.ID})
+	if err != nil {
+		t.Fatalf("ListProjects: %v", err)
+	}
+
+	if got, want := projectLabels(projects), []string{"Globex/Website"}; !slices.Equal(got, want) {
+		t.Errorf("projects = %v, want %v", got, want)
+	}
+}
+
+func TestListProjectsEmpty(t *testing.T) {
+	svc := newService(t)
+
+	projects, err := svc.ListProjects(context.Background(), service.ProjectFilter{})
+	if err != nil {
+		t.Fatalf("ListProjects: %v", err)
+	}
+	if len(projects) != 0 {
+		t.Errorf("projects = %v, want none", projects)
+	}
+}
+
+func TestProjectsSurviveReopeningTheDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cronos.db")
+	svc, err := service.Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "EUR", DefaultRate: "60"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "JPY", Rate: "3000"})
+	svc.Close()
+
+	svc, err = service.Open(path)
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer svc.Close()
+
+	site, blog := mustResolveProject(t, svc, "website", 0), mustResolveProject(t, svc, "blog", 0)
+	if site.Client == nil || site.Client.Name != "Acme" || site.EffectiveRate().String() != "60.00" || !site.Billable {
+		t.Errorf("website = %+v, want Acme's billable project at 60.00", site)
+	}
+	if blog.Currency != "JPY" || blog.Rate.String() != "3000" || blog.Billable {
+		t.Errorf("blog = %+v, want a non-billable JPY project at 3000", blog)
+	}
+}
+
+func TestCreateProjectParsesRateInItsCurrency(t *testing.T) {
+	svc := newService(t)
+	tokyo := mustCreateClient(t, svc, service.NewClient{Name: "Tokyo Co", Currency: "JPY"})
+
+	for _, in := range []service.NewProject{
+		{Name: "Site", ClientID: tokyo.ID, Rate: "80.50"},
+		{Name: "Blog", Currency: "JPY", Rate: "80.50"},
+		{Name: "Free", Currency: "USD", Rate: "0"},
+	} {
+		_, err := svc.CreateProject(context.Background(), in)
+		if !errors.Is(err, service.ErrInvalidRate) {
+			t.Errorf("%s: err = %v, want ErrInvalidRate", in.Name, err)
+		}
+	}
+}

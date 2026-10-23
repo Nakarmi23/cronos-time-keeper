@@ -31,3 +31,16 @@ func (e *AmbiguousError) Error() string {
 }
 
 func (e *AmbiguousError) Is(target error) bool { return target == ErrAmbiguous }
+
+// AmbiguousProjectError is AmbiguousError for a reference that matches more
+// than one Project, such as a name used under two Clients.
+type AmbiguousProjectError struct {
+	Ref        string
+	Candidates []Project
+}
+
+func (e *AmbiguousProjectError) Error() string {
+	return fmt.Sprintf("%v: %q matches %d projects", ErrAmbiguous, e.Ref, len(e.Candidates))
+}
+
+func (e *AmbiguousProjectError) Is(target error) bool { return target == ErrAmbiguous }

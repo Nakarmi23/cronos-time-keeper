@@ -207,8 +207,14 @@ func nullableRate(rate *Money) sql.NullInt64 {
 	return sql.NullInt64{Int64: rate.Minor, Valid: true}
 }
 
-func clientByID(ctx context.Context, tx *sql.Tx, id int64) (Client, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT `+clientColumns+` FROM clients WHERE id = ?`, id)
+// queryer is what read helpers need, so they work inside or outside a
+// transaction.
+type queryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+func clientByID(ctx context.Context, q queryer, id int64) (Client, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+clientColumns+` FROM clients WHERE id = ?`, id)
 	if err != nil {
 		return Client{}, fmt.Errorf("find client: %w", err)
 	}
