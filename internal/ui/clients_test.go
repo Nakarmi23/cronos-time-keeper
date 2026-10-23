@@ -67,6 +67,9 @@ var specialKeys = map[string]tea.Key{
 	"backspace": {Code: tea.KeyBackspace},
 	"ctrl+c":    {Code: 'c', Mod: tea.ModCtrl},
 	"ctrl+u":    {Code: 'u', Mod: tea.ModCtrl},
+	"left":      {Code: tea.KeyLeft},
+	"right":     {Code: tea.KeyRight},
+	" ":         {Code: tea.KeySpace, Text: " "},
 }
 
 // press sends each key, named as in specialKeys or as a single character.
@@ -317,29 +320,69 @@ func TestArchivedToggleArchiveAndRestore(t *testing.T) {
 	u.assertShows("Acme")
 }
 
-func TestDeleteAsksForConfirmation(t *testing.T) {
+func (u *tui) assertDeleted(ref string) {
+	u.t.Helper()
+	if _, err := u.svc.ResolveClient(context.Background(), ref); !errors.Is(err, service.ErrNotFound) {
+		u.t.Errorf("client %q still there after confirming delete: %v", ref, err)
+	}
+}
+
+func TestDeleteAsksInADialogWithCancelAndDeleteButtons(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	u := start(t, svc)
 
 	u.press("d")
-	u.assertShows(`Delete client "Acme" permanently?`, "╭", "y delete")
-	u.press("n")
+	u.assertShows(`Delete client "Acme" permanently?`, "Cancel", "Delete", "enter press")
+
+	u.press("enter")
 	u.assertShows("Nothing was deleted")
 	u.client("acme")
 
-	u.press("d", "q")
-	u.assertShows("Nothing was deleted")
+	u.press("d", "tab", "enter")
+	u.assertDeleted("acme")
+	u.assertShows(`Deleted client "Acme"`)
+}
+
+func TestDeleteDialogMovesBetweenButtons(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	u := start(t, svc)
+
+	u.press("d", "right", "left", "enter")
+	u.client("acme")
+
+	u.press("d", "l", "h", "l", " ")
+	u.assertDeleted("acme")
+}
+
+func TestDeleteDialogShortcuts(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	u := start(t, svc)
+
+	for _, cancel := range []string{"n", "esc"} {
+		u.press("d", "tab", cancel)
+		u.assertShows("Nothing was deleted")
+		u.client("acme")
+	}
+
+	u.press("d", "y")
+	u.assertDeleted("acme")
+}
+
+func TestDeleteDialogIgnoresOtherKeys(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	u := start(t, svc)
+
+	u.press("d", "q", "e", "j")
 	if u.quit() {
 		t.Error("q in the delete dialog quit the TUI")
 	}
+	u.assertShows(`Delete client "Acme" permanently?`)
+	u.assertHides("Edit client")
 	u.client("acme")
-
-	u.press("d", "y")
-	if _, err := svc.ResolveClient(context.Background(), "acme"); !errors.Is(err, service.ErrNotFound) {
-		t.Errorf("client still there after confirming delete: %v", err)
-	}
-	u.assertShows(`Deleted client "Acme"`)
 }
 
 func TestDeleteBlockedShowsWhy(t *testing.T) {

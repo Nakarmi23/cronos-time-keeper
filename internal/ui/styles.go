@@ -31,6 +31,17 @@ var (
 			BorderForeground(lipgloss.Color("#E5A50A")).
 			Padding(1, 3)
 
+	buttonStyle = lipgloss.NewStyle().
+			Padding(0, 2).
+			Foreground(lipgloss.Color("#A0A0A0")).
+			Background(lipgloss.Color("#3A3A3A"))
+	focusedButtonStyle = buttonStyle.
+				Bold(true).
+				Foreground(lipgloss.Color("#FAFAFA")).
+				Background(lipgloss.Color("#7D56F4"))
+	dangerButtonStyle = focusedButtonStyle.
+				Background(lipgloss.Color("#D7263D"))
+
 	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#04B575"))
 	warningStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#E5A50A"))
 	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF5F87"))

@@ -168,7 +168,7 @@ func (t clientsTab) updateBrowse(msg tea.Msg) (clientsTab, tea.Cmd) {
 		t.notices = nil
 		t.asking = &confirmDialog{
 			question: fmt.Sprintf("Delete client %q permanently?", c.Name),
-			action:   "delete",
+			action:   "Delete",
 			yes:      deleteClientMsg{client: c, confirmed: true},
 			no:       deleteClientMsg{client: c},
 		}
