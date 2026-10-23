@@ -29,9 +29,9 @@ func (m Money) String() string {
 	return s[:len(s)-scale] + "." + s[len(s)-scale:]
 }
 
-// parseCurrency validates an ISO 4217 code, accepting any letter case, and
+// ParseCurrency validates an ISO 4217 code, accepting any letter case, and
 // returns it in upper case.
-func parseCurrency(code string) (string, error) {
+func ParseCurrency(code string) (string, error) {
 	unit, err := currency.ParseISO(strings.TrimSpace(code))
 	if err != nil {
 		return "", fmt.Errorf("%w: %q is not an ISO 4217 currency code", ErrInvalidCurrency, code)
