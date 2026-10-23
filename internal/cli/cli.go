@@ -4,6 +4,8 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 
@@ -35,8 +37,8 @@ func Run(args []string, env Env) int {
 	root.SetOut(env.Stdout)
 	root.SetErr(env.Stderr)
 
-	if err := root.Execute(); err != nil {
-		fmt.Fprintf(env.Stderr, "cronos: %v\n", err)
+	if err := root.ExecuteContext(context.Background()); err != nil {
+		printError(env.Stderr, err)
 		return 1
 	}
 	return 0
@@ -66,7 +68,7 @@ func (a *app) close() {
 }
 
 func (a *app) newRootCmd() *cobra.Command {
-	return &cobra.Command{
+	root := &cobra.Command{
 		Use:               "cronos",
 		Short:             "Track the time you spend on work and turn it into billable records",
 		Long:              "Track the time you spend on work and turn it into billable records.\n\nRun cronos with no arguments to open the interactive terminal UI.",
@@ -77,5 +79,23 @@ func (a *app) newRootCmd() *cobra.Command {
 		RunE: func(*cobra.Command, []string) error {
 			return a.env.RunTUI(a.svc)
 		},
+	}
+	root.AddCommand(a.newClientCmd())
+	return root
+}
+
+// printError reports a failed run on stderr. An ambiguous reference also
+// lists its candidates so the user can retry with a Slug or ID.
+func printError(w io.Writer, err error) {
+	fmt.Fprintf(w, "cronos: %v\n", err)
+
+	var ambiguous *service.AmbiguousError
+	if errors.As(err, &ambiguous) {
+		fmt.Fprintln(w, "Did you mean one of these? Use the slug or ID:")
+		tw := newTable(w)
+		for _, c := range ambiguous.Candidates {
+			fmt.Fprintf(tw, "  %s\t%s\t(id %d)\n", c.Slug, c.Name, c.ID)
+		}
+		tw.Flush()
 	}
 }

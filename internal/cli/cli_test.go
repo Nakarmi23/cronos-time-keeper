@@ -57,6 +57,9 @@ func TestHelpPrintsUsageAndExitsZero(t *testing.T) {
 	if !strings.Contains(r.stdout, "Usage:") || !strings.Contains(r.stdout, "cronos") {
 		t.Errorf("stdout does not show cronos usage:\n%s", r.stdout)
 	}
+	if !strings.Contains(r.stdout, "client") {
+		t.Errorf("help does not list the client command:\n%s", r.stdout)
+	}
 	if r.stderr != "" {
 		t.Errorf("stderr = %q, want empty", r.stderr)
 	}
