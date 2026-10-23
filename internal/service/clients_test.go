@@ -108,6 +108,25 @@ func TestCreateClientGeneratesSlugFromName(t *testing.T) {
 	}
 }
 
+func TestSuggestClientSlugIsTheSlugCreateClientGenerates(t *testing.T) {
+	for _, name := range []string{"Acme Corp", "  Big   & Small, Ltd. ", "Café Ölwerk", "2024", "日本"} {
+		t.Run(name, func(t *testing.T) {
+			svc := newService(t)
+
+			c := mustCreateClient(t, svc, service.NewClient{Name: name, Currency: "USD"})
+			if got := service.SuggestClientSlug(name); got != c.Slug {
+				t.Errorf("SuggestClientSlug(%q) = %q, want %q", name, got, c.Slug)
+			}
+		})
+	}
+}
+
+func TestSuggestClientSlugOfBlankNameIsEmpty(t *testing.T) {
+	if got := service.SuggestClientSlug("  "); got != "" {
+		t.Errorf("SuggestClientSlug(blank) = %q, want empty", got)
+	}
+}
+
 func TestCreateClientSuffixesCollidingGeneratedSlug(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD"})
