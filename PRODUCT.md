@@ -83,11 +83,14 @@ Preferences live in `~/.config/cronos/config.toml`, edited by hand or with
 things look; changing a setting never changes existing data. The database
 location is fixed and not configurable.
 
-| Key                | What it does                                  | Values                       |
-| ------------------ | --------------------------------------------- | ---------------------------- |
-| `default_currency` | Currency for new Clients without `--currency` | Any ISO 4217 code, e.g. NPR  |
-| `date_format`      | How dates are shown (not used yet)            | `iso`, `dmy`, `mdy`          |
-| `week_start`       | First day of the week (not used yet)          | `monday` … `sunday`          |
+On every start, `cronos` creates the file if it is missing and writes the
+default for any unset setting that has one; settings you have chosen are kept.
+
+| Key                | What it does                                  | Values                      | Default  |
+| ------------------ | --------------------------------------------- | --------------------------- | -------- |
+| `default_currency` | Currency for new Clients without `--currency` | Any ISO 4217 code, e.g. NPR | (unset)  |
+| `date_format`      | How dates are shown (not used yet)            | `iso`, `dmy`, `mdy`         | `iso`    |
+| `week_start`       | First day of the week (not used yet)          | `monday` … `sunday`         | `monday` |
 
 ## Keybindings
 

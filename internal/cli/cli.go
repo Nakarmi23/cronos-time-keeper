@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
@@ -30,7 +31,12 @@ type Env struct {
 // Run executes the command tree with args (without the program name) and
 // returns the process exit code.
 func Run(args []string, env Env) int {
-	a := &app{env: env}
+	cfg, err := config.Init(env.ConfigPath)
+	if err != nil {
+		printError(env.Stderr, err)
+		return 1
+	}
+	a := &app{env: env, cfg: cfg}
 	defer a.close()
 
 	root := a.newRootCmd()
@@ -46,11 +52,13 @@ func Run(args []string, env Env) int {
 	return 0
 }
 
-// app is the state shared by the commands of one run. The service is opened
+// app is the state shared by the commands of one run. The config is loaded,
+// with its defaults written, before anything else. The service is opened
 // before any command runs (help and other built-ins skip it) and closed when
 // the run ends.
 type app struct {
 	env Env
+	cfg config.Config
 	svc *service.Service
 }
 

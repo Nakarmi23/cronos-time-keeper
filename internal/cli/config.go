@@ -30,11 +30,7 @@ func (a *app) newConfigGetCmd() *cobra.Command {
 		Example: "  cronos config get default_currency",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cfg, err := config.Load(a.env.ConfigPath)
-			if err != nil {
-				return err
-			}
-			v, err := cfg.Get(args[0])
+			v, err := a.cfg.Get(args[0])
 			if err != nil {
 				return err
 			}
@@ -51,14 +47,10 @@ func (a *app) newConfigSetCmd() *cobra.Command {
 		Example: "  cronos config set default_currency NPR",
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cfg, err := config.Load(a.env.ConfigPath)
-			if err != nil {
+			if err := a.cfg.Set(args[0], args[1]); err != nil {
 				return err
 			}
-			if err := cfg.Set(args[0], args[1]); err != nil {
-				return err
-			}
-			return config.Save(a.env.ConfigPath, cfg)
+			return config.Save(a.env.ConfigPath, a.cfg)
 		},
 	}
 }
