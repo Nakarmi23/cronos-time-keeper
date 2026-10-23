@@ -32,15 +32,28 @@ func runCLI(t *testing.T, args ...string) result {
 // beside it, so runs that share a database also share a config.
 func runCLIAt(t *testing.T, dbPath string, args ...string) result {
 	t.Helper()
+	return runCLIWithStdin(t, dbPath, "", false, args...)
+}
+
+// runCLIAtTerminal is runCLIAt with stdin a terminal into which the user
+// types input, so commands may ask questions.
+func runCLIAtTerminal(t *testing.T, dbPath, input string, args ...string) result {
+	t.Helper()
+	return runCLIWithStdin(t, dbPath, input, true, args...)
+}
+
+func runCLIWithStdin(t *testing.T, dbPath, input string, terminal bool, args ...string) result {
+	t.Helper()
 	var stdout, stderr bytes.Buffer
 	r := result{dbPath: dbPath, configPath: filepath.Join(filepath.Dir(dbPath), "config", "config.toml")}
 
 	r.code = cli.Run(args, cli.Env{
-		Stdin:      strings.NewReader(""),
-		Stdout:     &stdout,
-		Stderr:     &stderr,
-		DBPath:     r.dbPath,
-		ConfigPath: r.configPath,
+		Stdin:           strings.NewReader(input),
+		StdinIsTerminal: terminal,
+		Stdout:          &stdout,
+		Stderr:          &stderr,
+		DBPath:          r.dbPath,
+		ConfigPath:      r.configPath,
 		RunTUI: func(*service.Service) error {
 			r.tuiRuns++
 			return nil

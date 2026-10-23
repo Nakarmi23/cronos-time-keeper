@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
@@ -26,6 +29,28 @@ func addJSONFlag(cmd *cobra.Command, asJSON *bool) {
 // archived items alongside active ones.
 func addArchivedFlag(cmd *cobra.Command, include *bool) {
 	cmd.Flags().BoolVar(include, "archived", false, "include archived items, with a STATUS column")
+}
+
+// addYesFlag registers --yes on a command that asks for confirmation, which
+// skips the question. Without a terminal to ask on, it is required.
+func addYesFlag(cmd *cobra.Command, yes *bool) {
+	cmd.Flags().BoolVarP(yes, "yes", "y", false, "don't ask for confirmation (required when stdin is not a terminal)")
+}
+
+// confirmDelete asks on stderr whether to permanently delete what, and
+// fails unless the answer is yes. Without a terminal to ask on, it fails
+// straight away, so a script never deletes anything without --yes.
+func (a *app) confirmDelete(cmd *cobra.Command, what string) error {
+	if !a.env.StdinIsTerminal {
+		return fmt.Errorf("not deleting %s: stdin is not a terminal to confirm on; pass --yes", what)
+	}
+	fmt.Fprintf(cmd.ErrOrStderr(), "Delete %s permanently? [y/N] ", what)
+	answer, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
+	switch strings.ToLower(strings.TrimSpace(answer)) {
+	case "y", "yes":
+		return nil
+	}
+	return errors.New("not confirmed; nothing was deleted")
 }
 
 // archiveStatus is how an item's archived state reads in human output.

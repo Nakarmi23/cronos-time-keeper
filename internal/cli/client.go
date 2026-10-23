@@ -14,7 +14,7 @@ func (a *app) newClientCmd() *cobra.Command {
 		Short: "Manage Clients, the people and organisations you work for",
 	}
 	cmd.AddCommand(a.newClientAddCmd(), a.newClientListCmd(), a.newClientShowCmd(), a.newClientEditCmd(),
-		a.newClientArchiveCmd(), a.newClientRestoreCmd())
+		a.newClientArchiveCmd(), a.newClientRestoreCmd(), a.newClientDeleteCmd())
 	return cmd
 }
 
@@ -272,6 +272,47 @@ cronos project restore.`,
 			return err
 		},
 	}
+	addJSONFlag(cmd, &asJSON)
+	return cmd
+}
+
+func (a *app) newClientDeleteCmd() *cobra.Command {
+	var yes, asJSON bool
+	cmd := &cobra.Command{
+		Use:   "delete <client>",
+		Short: "Permanently delete a Client that has no Projects",
+		Long: `Permanently delete a Client, freeing its name and Slug. <client> is its ID,
+Slug or name.
+
+A Client with any Projects, active or archived, can't be deleted; delete or
+move them first, or archive the Client to keep its history. Asks for
+confirmation unless --yes is given, which is required when stdin is not a
+terminal.`,
+		Example: `  cronos client delete acme
+  cronos client delete acme --yes    # in scripts`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, err := a.svc.ResolveClient(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			if !yes {
+				if err := a.confirmDelete(cmd, fmt.Sprintf("client %q", c.Name)); err != nil {
+					return err
+				}
+			}
+			c, err = a.svc.DeleteClient(cmd.Context(), c.ID)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), toClientJSON(c))
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Deleted client %q.\n", c.Name)
+			return err
+		},
+	}
+	addYesFlag(cmd, &yes)
 	addJSONFlag(cmd, &asJSON)
 	return cmd
 }

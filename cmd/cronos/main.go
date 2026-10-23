@@ -25,13 +25,20 @@ func main() {
 	}
 
 	os.Exit(cli.Run(os.Args[1:], cli.Env{
-		Stdin:      os.Stdin,
-		Stdout:     os.Stdout,
-		Stderr:     os.Stderr,
-		DBPath:     dbPath,
-		ConfigPath: configPath,
-		RunTUI:     runTUI,
+		Stdin:           os.Stdin,
+		StdinIsTerminal: isTerminal(os.Stdin),
+		Stdout:          os.Stdout,
+		Stderr:          os.Stderr,
+		DBPath:          dbPath,
+		ConfigPath:      configPath,
+		RunTUI:          runTUI,
 	}))
+}
+
+// isTerminal reports whether f is a terminal rather than a pipe or file.
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 func runTUI(*service.Service) error {

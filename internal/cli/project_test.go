@@ -533,3 +533,87 @@ func TestProjectArchiveQualifiedByClient(t *testing.T) {
 		t.Errorf("project = %v, want Globex's Website (website-2) archived", got)
 	}
 }
+
+func TestProjectDeleteFreesItsNameAndSlug(t *testing.T) {
+	db := archiveFixture(t)
+
+	r := mustRun(t, db, "project", "delete", "website", "--yes")
+
+	if !strings.Contains(r.stdout, `Deleted project "Website" for client "Acme".`) {
+		t.Errorf("stdout = %q, want it to say Website was deleted", r.stdout)
+	}
+	if r := runCLIAt(t, db, "project", "show", "website"); r.code == 0 {
+		t.Error("the deleted project can still be shown")
+	}
+	mustRun(t, db, "project", "add", "Website", "--client", "acme", "--slug", "website")
+}
+
+func TestProjectDeleteArchivedAndPersonalJSON(t *testing.T) {
+	db := archiveFixture(t)
+
+	for _, ref := range []string{"old-site", "blog"} {
+		r := mustRun(t, db, "project", "delete", ref, "--yes", "--json")
+		if got := decodeJSON[map[string]any](t, r.stdout)["slug"]; got != ref {
+			t.Errorf("slug = %#v, want the deleted project %s", got, ref)
+		}
+	}
+}
+
+func TestDeleteWithoutYesFailsWhenStdinIsNotATerminal(t *testing.T) {
+	db := archiveFixture(t)
+	mustRun(t, db, "client", "add", "Globex")
+
+	for _, args := range [][]string{
+		{"client", "delete", "globex"},
+		{"project", "delete", "blog"},
+	} {
+		r := runCLIAt(t, db, args...)
+		if r.code == 0 {
+			t.Errorf("%s: exit 0, want non-zero", strings.Join(args, " "))
+		}
+		if !strings.Contains(r.stderr, "--yes") {
+			t.Errorf("%s: stderr = %q, want it to mention --yes", strings.Join(args, " "), r.stderr)
+		}
+	}
+	mustRun(t, db, "client", "show", "globex")
+	mustRun(t, db, "project", "show", "blog")
+}
+
+func TestDeleteAsksForConfirmationOnATerminal(t *testing.T) {
+	for _, tt := range []struct {
+		input   string
+		deleted bool
+	}{
+		{"y\n", true},
+		{"YES\n", true},
+		{"n\n", false},
+		{"\n", false},
+		{"", false},
+	} {
+		t.Run(strings.TrimSpace(tt.input), func(t *testing.T) {
+			db := archiveFixture(t)
+
+			r := runCLIAtTerminal(t, db, tt.input, "project", "delete", "blog")
+
+			if !strings.Contains(r.stderr, `Delete project "Blog"`) {
+				t.Errorf("stderr = %q, want a question naming Blog", r.stderr)
+			}
+			if (r.code == 0) != tt.deleted {
+				t.Errorf("exit %d, want success = %v; stderr: %s", r.code, tt.deleted, r.stderr)
+			}
+			if gone := runCLIAt(t, db, "project", "show", "blog").code != 0; gone != tt.deleted {
+				t.Errorf("Blog deleted = %v, want %v", gone, tt.deleted)
+			}
+		})
+	}
+}
+
+func TestDeleteWithYesDoesNotAskOnATerminal(t *testing.T) {
+	db := archiveFixture(t)
+
+	r := runCLIAtTerminal(t, db, "", "project", "delete", "blog", "--yes")
+
+	if r.code != 0 || r.stderr != "" {
+		t.Errorf("exit %d, stderr = %q; want success without a question", r.code, r.stderr)
+	}
+}
