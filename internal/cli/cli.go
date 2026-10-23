@@ -106,7 +106,7 @@ func (a *app) newRootCmd() *cobra.Command {
 			return a.env.RunTUI(a.svc)
 		},
 	}
-	root.AddCommand(a.newClientCmd(), a.newConfigCmd())
+	root.AddCommand(a.newClientCmd(), a.newProjectCmd(), a.newConfigCmd())
 	return root
 }
 
@@ -115,12 +115,21 @@ func (a *app) newRootCmd() *cobra.Command {
 func printError(w io.Writer, err error) {
 	fmt.Fprintf(w, "cronos: %v\n", err)
 
-	var ambiguous *service.AmbiguousError
-	if errors.As(err, &ambiguous) {
+	var ambiguousClient *service.AmbiguousError
+	var ambiguousProject *service.AmbiguousProjectError
+	switch {
+	case errors.As(err, &ambiguousClient):
 		fmt.Fprintln(w, "Did you mean one of these? Use the slug or ID:")
 		tw := newTable(w)
-		for _, c := range ambiguous.Candidates {
+		for _, c := range ambiguousClient.Candidates {
 			fmt.Fprintf(tw, "  %s\t%s\t(id %d)\n", c.Slug, c.Name, c.ID)
+		}
+		tw.Flush()
+	case errors.As(err, &ambiguousProject):
+		fmt.Fprintln(w, "Did you mean one of these? Use the slug or ID, or --client:")
+		tw := newTable(w)
+		for _, p := range ambiguousProject.Candidates {
+			fmt.Fprintf(tw, "  %s\t%s\t%s\t(id %d)\n", p.Slug, p.Name, clientCell(p), p.ID)
 		}
 		tw.Flush()
 	}

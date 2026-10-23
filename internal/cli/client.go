@@ -220,13 +220,8 @@ type clientJSON struct {
 }
 
 func toClientJSON(c service.Client) clientJSON {
-	j := clientJSON{
+	return clientJSON{
 		ID: c.ID, Name: c.Name, Slug: c.Slug, Currency: c.Currency,
-		Notes: c.Notes, Archived: c.Archived(),
+		DefaultRate: moneyJSON(c.DefaultRate), Notes: c.Notes, Archived: c.Archived(),
 	}
-	if c.DefaultRate != nil {
-		rate := c.DefaultRate.String()
-		j.DefaultRate = &rate
-	}
-	return j
 }

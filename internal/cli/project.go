@@ -1,0 +1,267 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+)
+
+// notBillableYet stands in for the effective Rate of a Project that has
+// neither a Rate nor a Client Default Rate.
+const notBillableYet = "not billable yet"
+
+func (a *app) newProjectCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "project",
+		Short: "Manage Projects, the bodies of work you track time against",
+	}
+	cmd.AddCommand(a.newProjectAddCmd(), a.newProjectListCmd(), a.newProjectShowCmd())
+	return cmd
+}
+
+func (a *app) newProjectAddCmd() *cobra.Command {
+	var (
+		in                    service.NewProject
+		client                string
+		billable, notBillable bool
+		asJSON                bool
+	)
+	cmd := &cobra.Command{
+		Use:   "add <name>",
+		Short: "Add a Project for a Client, or a Personal Project",
+		Long: `Add a Project. With --client it belongs to that Client and uses its
+Currency, and is Billable by default. Without --client it is a Personal
+Project with its own Currency, and is not Billable by default.
+
+A Project without --rate uses its Client's Default Rate.`,
+		Example: `  cronos project add "Website" --client acme --rate 80
+  cronos project add "Pro bono site" --client acme --no-billable
+  cronos project add "Blog" --currency NPR    # a Personal Project
+  cronos project add "Side gig" --billable    # Currency from default_currency in the config`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			in.Name = args[0]
+			if client != "" {
+				c, err := a.svc.ResolveClient(cmd.Context(), client)
+				if err != nil {
+					return err
+				}
+				in.ClientID = c.ID
+			} else if in.Currency == "" {
+				in.Currency = a.cfg.DefaultCurrency
+			}
+			switch {
+			case billable:
+				in.Billable = &billable
+			case notBillable:
+				in.Billable = new(bool)
+			}
+
+			p, err := a.svc.CreateProject(cmd.Context(), in)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return writeJSON(cmd.OutOrStdout(), toProjectJSON(p))
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Added project %q %s with slug %s (id %d).\n",
+				p.Name, owner(p), p.Slug, p.ID)
+			return err
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&client, "client", "", "Client it is for, by ID, Slug or name (default: a Personal Project)")
+	f.StringVar(&in.Currency, "currency", "", "ISO 4217 currency code of a Personal Project (default: default_currency from the config)")
+	f.StringVar(&in.Rate, "rate", "", "Rate per hour, e.g. 80 or 80.50 (default: the Client's Default Rate)")
+	f.StringVar(&in.Slug, "slug", "", "short handle for commands (default: generated from the name)")
+	f.BoolVar(&billable, "billable", false, "make it Billable (default for a Client's Project)")
+	f.BoolVar(&notBillable, "no-billable", false, "make it not Billable (default for a Personal Project)")
+	cmd.MarkFlagsMutuallyExclusive("billable", "no-billable")
+	cmd.MarkFlagsMutuallyExclusive("client", "currency")
+	addJSONFlag(cmd, &asJSON)
+	return cmd
+}
+
+func (a *app) newProjectListCmd() *cobra.Command {
+	var (
+		client string
+		asJSON bool
+	)
+	cmd := &cobra.Command{
+		Use:   "list",
+		Short: "List active Projects",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			var filter service.ProjectFilter
+			if client != "" {
+				c, err := a.svc.ResolveClient(cmd.Context(), client)
+				if err != nil {
+					return err
+				}
+				filter.ClientID = c.ID
+			}
+			projects, err := a.svc.ListProjects(cmd.Context(), filter)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if asJSON {
+				rows := make([]projectJSON, 0, len(projects))
+				for _, p := range projects {
+					rows = append(rows, toProjectJSON(p))
+				}
+				return writeJSON(out, rows)
+			}
+			if len(projects) == 0 {
+				_, err := fmt.Fprintln(out, "No projects. Add one with: cronos project add <name>")
+				return err
+			}
+			tw := newTable(out)
+			fmt.Fprintln(tw, "ID\tNAME\tSLUG\tCLIENT\tCURRENCY\tRATE\tBILLABLE")
+			for _, p := range projects {
+				fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n",
+					p.ID, p.Name, p.Slug, clientCell(p), p.Currency, formatEffectiveRate(p), yesNo(p.Billable))
+			}
+			return tw.Flush()
+		},
+	}
+	cmd.Flags().StringVar(&client, "client", "", "only this Client's Projects, by ID, Slug or name")
+	addJSONFlag(cmd, &asJSON)
+	return cmd
+}
+
+func (a *app) newProjectShowCmd() *cobra.Command {
+	var (
+		client string
+		asJSON bool
+	)
+	cmd := &cobra.Command{
+		Use:   "show <project>",
+		Short: "Show a Project's details",
+		Long: `Show a Project's details. <project> is its ID, Slug or name. When a name is
+used under several Clients, --client picks one.`,
+		Example: `  cronos project show website-2
+  cronos project show Website --client acme`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			p, err := a.resolveProject(cmd.Context(), args[0], client)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if asJSON {
+				return writeJSON(out, toProjectJSON(p))
+			}
+			status := "active"
+			if p.Archived() {
+				status = "archived"
+			}
+			tw := newTable(out)
+			fmt.Fprintf(tw, "ID:\t%d\n", p.ID)
+			fmt.Fprintf(tw, "Name:\t%s\n", p.Name)
+			fmt.Fprintf(tw, "Slug:\t%s\n", p.Slug)
+			fmt.Fprintf(tw, "Client:\t%s\n", clientCell(p))
+			fmt.Fprintf(tw, "Currency:\t%s\n", p.Currency)
+			fmt.Fprintf(tw, "Rate:\t%s\n", formatRate(p.Rate))
+			fmt.Fprintf(tw, "Effective rate:\t%s\n", formatEffectiveRate(p))
+			fmt.Fprintf(tw, "Billable:\t%s\n", yesNo(p.Billable))
+			fmt.Fprintf(tw, "Status:\t%s\n", status)
+			return tw.Flush()
+		},
+	}
+	cmd.Flags().StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
+	addJSONFlag(cmd, &asJSON)
+	return cmd
+}
+
+// resolveProject finds the Project ref names, qualified by the Client the
+// client reference names unless it is empty.
+func (a *app) resolveProject(ctx context.Context, ref, client string) (service.Project, error) {
+	var clientID int64
+	if client != "" {
+		c, err := a.svc.ResolveClient(ctx, client)
+		if err != nil {
+			return service.Project{}, err
+		}
+		clientID = c.ID
+	}
+	return a.svc.ResolveProject(ctx, ref, clientID)
+}
+
+// owner describes whose a Project is, for messages.
+func owner(p service.Project) string {
+	if p.Personal() {
+		return "as a Personal Project"
+	}
+	return fmt.Sprintf("for client %q", p.Client.Name)
+}
+
+func clientCell(p service.Project) string {
+	if p.Personal() {
+		return emptyCell
+	}
+	return p.Client.Name
+}
+
+func formatEffectiveRate(p service.Project) string {
+	rate := p.EffectiveRate()
+	if rate == nil {
+		return notBillableYet
+	}
+	return rate.String()
+}
+
+func yesNo(b bool) string {
+	if b {
+		return "yes"
+	}
+	return "no"
+}
+
+// projectJSON is the stable JSON shape of a Project. Amounts are decimal
+// strings, never floats. client is null for a Personal Project, rate is null
+// when the Project has no Rate of its own, and effective_rate is null when it
+// is not billable yet.
+type projectJSON struct {
+	ID            int64              `json:"id"`
+	Name          string             `json:"name"`
+	Slug          string             `json:"slug"`
+	Client        *projectClientJSON `json:"client"`
+	Currency      string             `json:"currency"`
+	Rate          *string            `json:"rate"`
+	EffectiveRate *string            `json:"effective_rate"`
+	Billable      bool               `json:"billable"`
+	Archived      bool               `json:"archived"`
+}
+
+// projectClientJSON identifies a Project's Client.
+type projectClientJSON struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+func toProjectJSON(p service.Project) projectJSON {
+	j := projectJSON{
+		ID: p.ID, Name: p.Name, Slug: p.Slug, Currency: p.Currency,
+		Rate: moneyJSON(p.Rate), EffectiveRate: moneyJSON(p.EffectiveRate()),
+		Billable: p.Billable, Archived: p.Archived(),
+	}
+	if c := p.Client; c != nil {
+		j.Client = &projectClientJSON{ID: c.ID, Name: c.Name, Slug: c.Slug}
+	}
+	return j
+}
+
+// moneyJSON is how an optional amount appears in JSON: a decimal string, or
+// null when there is none.
+func moneyJSON(m *service.Money) *string {
+	if m == nil {
+		return nil
+	}
+	s := m.String()
+	return &s
+}
