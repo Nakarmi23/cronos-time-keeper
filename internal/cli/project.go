@@ -121,7 +121,7 @@ func (a *app) newProjectListCmd() *cobra.Command {
 				return err
 			}
 			tw := newTable(out)
-			fmt.Fprintln(tw, "ID\tNAME\tSLUG\tCLIENT\tCURRENCY\tRATE\tBILLABLE")
+			fmt.Fprintln(tw, "ID\tNAME\tSLUG\tCLIENT\tCURRENCY\tEFFECTIVE RATE\tBILLABLE")
 			for _, p := range projects {
 				fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n",
 					p.ID, p.Name, p.Slug, clientCell(p), p.Currency, formatEffectiveRate(p), yesNo(p.Billable))
