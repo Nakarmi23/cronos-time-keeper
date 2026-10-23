@@ -1,0 +1,51 @@
+package ui
+
+import "charm.land/bubbles/v2/key"
+
+// keyMap is every key the TUI answers to. Which ones apply, and appear in
+// the help line, depends on what is on screen.
+type keyMap struct {
+	quit, forceQuit key.Binding
+
+	up, down     key.Binding
+	add, edit    key.Binding
+	archive      key.Binding
+	restore      key.Binding
+	remove       key.Binding
+	showArchived key.Binding
+	search       key.Binding
+	clearSearch  key.Binding
+
+	acceptSearch key.Binding
+
+	nextField, prevField key.Binding
+	save, cancel         key.Binding
+
+	confirm, refuse key.Binding
+}
+
+var keys = keyMap{
+	quit:      key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit")),
+	forceQuit: key.NewBinding(key.WithKeys("ctrl+c")),
+
+	up:           key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
+	down:         key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),
+	add:          key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "add")),
+	edit:         key.NewBinding(key.WithKeys("e", "enter"), key.WithHelp("e", "edit")),
+	archive:      key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "archive")),
+	restore:      key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restore")),
+	remove:       key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")),
+	showArchived: key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "show archived")),
+	search:       key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search")),
+	clearSearch:  key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear search")),
+
+	acceptSearch: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "done")),
+
+	nextField: key.NewBinding(key.WithKeys("tab", "down"), key.WithHelp("tab", "next field")),
+	prevField: key.NewBinding(key.WithKeys("shift+tab", "up"), key.WithHelp("shift+tab", "previous")),
+	save:      key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "save")),
+	cancel:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel")),
+
+	confirm: key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "delete")),
+	refuse:  key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n", "keep")),
+}
