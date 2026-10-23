@@ -63,10 +63,10 @@ func newClientsTab(svc *service.Service, defaultCurrency string) clientsTab {
 	return t
 }
 
-// typing is whether keys go into a text field, so letters like q are text
-// rather than commands.
-func (t clientsTab) typing() bool {
-	return t.mode == searching || t.mode == editing
+// capturesKeys is whether the tab takes every key, as text in a field or as
+// an answer to the delete prompt, so letters like q are not commands.
+func (t clientsTab) capturesKeys() bool {
+	return t.mode != browsing
 }
 
 // reload fetches the Clients again and keeps the one with id selected, if
@@ -154,7 +154,7 @@ func (t clientsTab) updateBrowse(msg tea.Msg) (clientsTab, tea.Cmd) {
 		t.archive(c)
 	case key.Matches(press, keys.restore) && hasSelection:
 		t.restore(c)
-	case key.Matches(press, keys.remove) && hasSelection:
+	case key.Matches(press, keys.del) && hasSelection:
 		t.mode, t.notices = confirmingDelete, nil
 	}
 	return t, nil
@@ -270,20 +270,18 @@ func (t clientsTab) updateConfirmDelete(msg tea.Msg) (clientsTab, tea.Cmd) {
 	if !ok {
 		return t, nil
 	}
-	switch {
-	case key.Matches(press, keys.confirm):
-		t.mode = browsing
-		c, _ := t.selected()
-		if c, err := t.svc.DeleteClient(context.Background(), c.ID); err != nil {
-			t.notices = []notice{{"Can't delete: " + err.Error(), noticeError}}
-		} else {
-			t.notices = []notice{{fmt.Sprintf("Deleted client %q.", c.Name), noticeInfo}}
-		}
-		t.reload(0)
-	case key.Matches(press, keys.refuse):
-		t.mode = browsing
+	t.mode = browsing
+	if !key.Matches(press, keys.confirm) {
 		t.notices = []notice{{"Nothing was deleted.", noticeInfo}}
+		return t, nil
 	}
+	c, _ := t.selected()
+	if c, err := t.svc.DeleteClient(context.Background(), c.ID); err != nil {
+		t.notices = []notice{{"Can't delete: " + err.Error(), noticeError}}
+	} else {
+		t.notices = []notice{{fmt.Sprintf("Deleted client %q.", c.Name), noticeInfo}}
+	}
+	t.reload(0)
 	return t, nil
 }
 
@@ -304,10 +302,10 @@ func (t clientsTab) help() []key.Binding {
 	case editing:
 		return []key.Binding{keys.save, keys.nextField, keys.prevField, keys.cancel}
 	case confirmingDelete:
-		return []key.Binding{keys.confirm, keys.refuse}
+		return []key.Binding{keys.confirm, keys.keep}
 	}
 	bindings := []key.Binding{keys.up, keys.down, keys.add, keys.edit, keys.archive, keys.restore,
-		keys.remove, keys.search, keys.showArchived}
+		keys.del, keys.search, keys.showArchived}
 	if t.search.Value() != "" {
 		bindings = append(bindings, keys.clearSearch)
 	}
