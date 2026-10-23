@@ -24,8 +24,14 @@ type result struct {
 // stub that only counts how often it was launched.
 func runCLI(t *testing.T, args ...string) result {
 	t.Helper()
+	return runCLIAt(t, filepath.Join(t.TempDir(), "data", "cronos.db"), args...)
+}
+
+// runCLIAt is runCLI against the database at dbPath.
+func runCLIAt(t *testing.T, dbPath string, args ...string) result {
+	t.Helper()
 	var stdout, stderr bytes.Buffer
-	r := result{dbPath: filepath.Join(t.TempDir(), "data", "cronos.db")}
+	r := result{dbPath: dbPath}
 
 	r.code = cli.Run(args, cli.Env{
 		Stdin:  strings.NewReader(""),
@@ -50,6 +56,9 @@ func TestHelpPrintsUsageAndExitsZero(t *testing.T) {
 	}
 	if !strings.Contains(r.stdout, "Usage:") || !strings.Contains(r.stdout, "cronos") {
 		t.Errorf("stdout does not show cronos usage:\n%s", r.stdout)
+	}
+	if r.stderr != "" {
+		t.Errorf("stderr = %q, want empty", r.stderr)
 	}
 	if r.tuiRuns != 0 {
 		t.Errorf("--help launched the TUI %d times, want 0", r.tuiRuns)
@@ -88,28 +97,20 @@ func TestUnknownArgumentFailsWithoutLaunchingTUI(t *testing.T) {
 }
 
 func TestUnopenableDatabaseFailsWithoutLaunchingTUI(t *testing.T) {
-	var stderr bytes.Buffer
 	notADir := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(notADir, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	launched := false
 
-	code := cli.Run(nil, cli.Env{
-		Stdin:  strings.NewReader(""),
-		Stdout: &bytes.Buffer{},
-		Stderr: &stderr,
-		DBPath: filepath.Join(notADir, "cronos.db"),
-		RunTUI: func(*service.Service) error { launched = true; return nil },
-	})
+	r := runCLIAt(t, filepath.Join(notADir, "cronos.db"))
 
-	if code == 0 {
+	if r.code == 0 {
 		t.Error("exit code = 0, want non-zero")
 	}
-	if !strings.HasPrefix(stderr.String(), "cronos: ") {
-		t.Errorf("stderr = %q, want a cronos: error message", stderr.String())
+	if !strings.HasPrefix(r.stderr, "cronos: ") {
+		t.Errorf("stderr = %q, want a cronos: error message", r.stderr)
 	}
-	if launched {
-		t.Error("TUI launched despite database failure")
+	if r.tuiRuns != 0 {
+		t.Errorf("TUI launched %d times despite database failure, want 0", r.tuiRuns)
 	}
 }
