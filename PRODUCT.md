@@ -42,7 +42,12 @@ problems such as a taken name appear beside the field, and warnings such as
 a Currency change appear after saving. The Projects tab lists active
 Projects with their Client (`—` for Personal Projects), Currency, effective
 Rate and Billable, searches them, can show archived ones too, and archives,
-restores and deletes them as the Clients tab does. Clients can be added,
+restores and deletes them as the Clients tab does. Projects can be added and
+edited there, with a Client picker that offers "No client (Personal)": a
+Currency field appears only for a Personal Project, starting as
+`default_currency`, and Billable follows the chosen Client until you set it.
+Choosing another Client moves the Project, and warnings such as a cleared
+Rate after a Currency change appear after saving. Clients can be added,
 listed, shown and edited from the CLI, with a Currency and an optional
 Default Rate. Changing a Client's Currency keeps the numbers of its Default
 Rate and its Projects' Rates (rounded if the new Currency has fewer decimal
@@ -177,14 +182,17 @@ The help line at the bottom of the TUI shows the keys that apply on screen.
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
 | `↑`/`k`, `↓`/`j` | Move through the list                        |
+| `n`             | Add a Project                                 |
+| `e` / `enter`   | Edit or move the selected Project             |
 | `a`             | Archive the selected Project                  |
 | `r`             | Restore the selected Project (its Client must not be archived) |
 | `d`             | Delete the selected Project, after confirming in a dialog |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `v`             | Show or hide archived Projects                |
 
-In the add and edit form, `tab`/`↓` and `shift+tab`/`↑` move between fields,
-`enter` saves and `esc` cancels.
+In the add and edit forms, `tab`/`↓` and `shift+tab`/`↑` move between fields,
+`enter` saves and `esc` cancels. On a choice, such as a Project's Client or
+Billable, `←`/`h` and `→`/`l` change it, and space flips Billable.
 
 A confirmation dialog has a Cancel button, focused when it opens, and a
 button for the action, such as Delete. Each button shows its shortcut. `←`/`h` and `→`/`l` move

@@ -12,17 +12,19 @@ import (
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
-// projectsTab lists Projects, of every Client and Personal ones, and
-// archives, restores and deletes them through the service, as clientsTab
-// does for Clients.
+// projectsTab lists Projects, of every Client and Personal ones, and adds,
+// edits, archives, restores and deletes them through the service, as
+// clientsTab does for Clients.
 type projectsTab struct {
-	svc *service.Service
+	svc             *service.Service
+	defaultCurrency string
 
 	mode         listMode
 	projects     []service.Project // as loaded, before the search
 	showArchived bool
 	search       textinput.Model
 	cursor       int // index into visible()
+	form         projectForm
 	notices      []notice
 	// asking is a question for the root model to put to the user, as on
 	// clientsTab.
@@ -35,11 +37,11 @@ type deleteProjectMsg struct {
 	confirmed bool
 }
 
-func newProjectsTab(svc *service.Service) projectsTab {
+func newProjectsTab(svc *service.Service, defaultCurrency string) projectsTab {
 	search := textinput.New()
 	search.Prompt = "/"
 	search.Placeholder = "name or slug"
-	t := projectsTab{svc: svc, search: search}
+	t := projectsTab{svc: svc, defaultCurrency: defaultCurrency, search: search}
 	t.reload(0)
 	return t
 }
@@ -96,8 +98,11 @@ func (t projectsTab) Update(msg tea.Msg) (projectsTab, tea.Cmd) {
 		t.delete(msg)
 		return t, nil
 	}
-	if t.mode == searching {
+	switch t.mode {
+	case searching:
 		return t.updateSearch(msg)
+	case editing:
+		return t.updateForm(msg)
 	}
 	return t.updateBrowse(msg)
 }
@@ -123,6 +128,10 @@ func (t projectsTab) updateBrowse(msg tea.Msg) (projectsTab, tea.Cmd) {
 		t.showArchived = !t.showArchived
 		t.notices = nil
 		t.reload(p.ID)
+	case key.Matches(press, keys.add):
+		t.openForm(nil)
+	case key.Matches(press, keys.edit) && hasSelection:
+		t.openForm(&p)
 	case key.Matches(press, keys.archive) && hasSelection:
 		t.archive(p)
 	case key.Matches(press, keys.restore) && hasSelection:
@@ -161,6 +170,69 @@ func (t projectsTab) updateSearch(msg tea.Msg) (projectsTab, tea.Cmd) {
 		t.cursor = 0
 	}
 	return t, cmd
+}
+
+// openForm opens the form to edit p, or to add a Project when p is nil.
+func (t *projectsTab) openForm(p *service.Project) {
+	clients, err := t.svc.ListClients(context.Background(), service.ClientFilter{})
+	if err != nil {
+		t.notices = []notice{{err.Error(), noticeError}}
+		return
+	}
+	t.mode, t.notices = editing, nil
+	t.form = newProjectForm(p, clients, t.defaultCurrency)
+}
+
+func (t projectsTab) updateForm(msg tea.Msg) (projectsTab, tea.Cmd) {
+	if press, ok := msg.(tea.KeyPressMsg); ok {
+		switch {
+		case key.Matches(press, keys.cancel):
+			t.mode = browsing
+			return t, nil
+		case key.Matches(press, keys.save):
+			return t.save()
+		}
+	}
+	var cmd tea.Cmd
+	t.form, cmd = t.form.Update(msg)
+	return t, cmd
+}
+
+// save sends the form to the service, as clientsTab.save does.
+func (t projectsTab) save() (projectsTab, tea.Cmd) {
+	ctx := context.Background()
+	var (
+		p        service.Project
+		warnings []service.Warning
+		err      error
+		done     string
+	)
+	if t.form.editing == nil {
+		p, err = t.svc.CreateProject(ctx, t.form.newProject())
+		done = "Added"
+	} else {
+		ch := t.form.changes()
+		if ch == (service.ProjectChanges{}) {
+			t.mode = browsing
+			t.notices = []notice{{"No changes.", noticeInfo}}
+			return t, nil
+		}
+		p, warnings, err = t.svc.UpdateProject(ctx, t.form.editing.ID, ch)
+		done = "Updated"
+	}
+	if err != nil {
+		var cmd tea.Cmd
+		t.form, cmd = t.form.showError(err)
+		return t, cmd
+	}
+
+	t.mode = browsing
+	t.notices = []notice{{fmt.Sprintf("%s project %q with slug %s.", done, p.Name, p.Slug), noticeInfo}}
+	for _, w := range warnings {
+		t.notices = append(t.notices, notice{w.Message, noticeWarning})
+	}
+	t.reload(p.ID)
+	return t, nil
 }
 
 func (t *projectsTab) archive(p service.Project) {
@@ -207,10 +279,13 @@ func (t *projectsTab) delete(msg deleteProjectMsg) {
 
 // help is the keys that apply to what is on screen.
 func (t projectsTab) help() []key.Binding {
-	if t.mode == searching {
+	switch t.mode {
+	case searching:
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
+	case editing:
+		return t.form.help()
 	}
-	bindings := []key.Binding{keys.up, keys.down, keys.archive, keys.restore, keys.del, keys.search,
+	bindings := []key.Binding{keys.up, keys.down, keys.add, keys.edit, keys.archive, keys.restore, keys.del, keys.search,
 		keys.showArchived}
 	if t.search.Value() != "" {
 		bindings = append(bindings, keys.clearSearch)
@@ -219,6 +294,10 @@ func (t projectsTab) help() []key.Binding {
 }
 
 func (t projectsTab) View() string {
+	if t.mode == editing {
+		return t.form.View()
+	}
+
 	var sections []string
 	if t.mode == searching || t.search.Value() != "" {
 		sections = append(sections, t.search.View())
@@ -236,9 +315,9 @@ func (t projectsTab) table() string {
 	visible := t.visible()
 	switch {
 	case len(t.projects) == 0 && t.showArchived:
-		return dimStyle.Render("No projects yet.")
+		return dimStyle.Render("No projects yet. Press n to add one.")
 	case len(t.projects) == 0:
-		return dimStyle.Render("No active projects. Press v to show archived ones.")
+		return dimStyle.Render("No active projects. Press n to add one, or v to show archived ones.")
 	case len(visible) == 0:
 		return dimStyle.Render(fmt.Sprintf("No projects match %q.", strings.TrimSpace(t.search.Value())))
 	}

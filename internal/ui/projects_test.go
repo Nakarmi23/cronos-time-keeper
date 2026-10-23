@@ -145,3 +145,142 @@ func TestDeleteProjectAsksInADialog(t *testing.T) {
 	}
 	u.assertShows(`Deleted project "Site"`)
 }
+
+func TestAddProjectIsPersonalByDefaultWithTheDefaultCurrency(t *testing.T) {
+	u := start(t, newService(t)).press("tab")
+
+	u.press("n").typeText("My Blog")
+	u.assertShows("Add project", "my-blog", "No client (Personal)", "EUR")
+	u.assertRow("Billable", "no")
+
+	u.press("tab", "tab", "tab", "tab").typeText("15").press("enter")
+
+	p := u.project("my-blog")
+	if !p.Personal() || p.Currency != "EUR" || p.Rate.String() != "15.00" || p.Billable {
+		t.Errorf("project = %+v, want Personal, EUR, rate 15.00, not billable", p)
+	}
+	u.assertShows(`Added project "My Blog"`)
+	u.assertHides("Add project")
+}
+
+func TestAddProjectForAClientUsesItsCurrencyAndIsBillable(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
+	u := start(t, svc).press("tab")
+
+	u.press("n").typeText("Site").press("tab", "tab", "right")
+	u.assertShows("Acme", "60.00")
+	u.assertRow("Billable", "yes")
+	u.assertHides("Currency", "EUR")
+
+	u.press("enter")
+
+	p := u.project("site")
+	if p.Personal() || p.Client.Name != "Acme" || p.Currency != "USD" || p.Rate != nil || !p.Billable {
+		t.Errorf("project = %+v, want Acme's, USD, no own rate, billable", p)
+	}
+}
+
+func TestAddProjectBillableCanBeChosen(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	u := start(t, svc).press("tab")
+
+	u.press("n").typeText("Internal").press("tab", "tab", "right", "tab", "tab", " ")
+	u.assertRow("Billable", "no")
+	u.press("shift+tab", "shift+tab", "left", "right")
+	u.assertRow("Billable", "no")
+	u.press("enter")
+
+	if p := u.project("internal"); p.Billable || p.Personal() {
+		t.Errorf("project = %+v, want Acme's and not billable", p)
+	}
+}
+
+func TestAddProjectShowsServiceErrorsInline(t *testing.T) {
+	svc := newService(t)
+	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
+	u := start(t, svc).press("tab")
+
+	u.press("n").typeText("blog").press("enter")
+	u.assertShows("Add project", "name already in use")
+
+	u.typeText(" Two").press("tab", "tab", "tab", "tab").typeText("abc").press("enter")
+	u.assertShows("Add project", "invalid rate")
+	u.assertHides("name already in use")
+
+	u.press("esc")
+	u.assertHides("Add project")
+	if _, err := svc.ResolveProject(context.Background(), "blog two", 0); !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("cancelled form saved a project: %v", err)
+	}
+}
+
+func TestEditProjectChangesOnlyWhatChanged(t *testing.T) {
+	svc := newService(t)
+	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: c.ID, Rate: "80"})
+	u := start(t, svc).press("tab")
+
+	u.press("e")
+	u.assertShows(`Edit project "Site"`, "site", "Acme", "80.00")
+	u.typeText(" v2").press("enter")
+
+	p := u.project("site")
+	if p.Name != "Site v2" || p.Rate.String() != "80.00" || p.Client.Name != "Acme" || !p.Billable {
+		t.Errorf("project = %+v, want Site v2, rate 80.00, Acme's, billable", p)
+	}
+	u.assertShows(`Updated project "Site v2"`)
+
+	u.press("enter", "enter")
+	u.assertShows("No changes.")
+}
+
+func TestMoveProjectToAnotherCurrencyWarnsAfterSaving(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "EUR"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID, Rate: "80"})
+	u := start(t, svc).press("tab")
+
+	u.press("e", "tab", "tab", "right").press("enter")
+
+	if p := u.project("site"); p.Client.Name != "Globex" || p.Rate != nil {
+		t.Errorf("project = %+v, want moved to Globex with its rate cleared", p)
+	}
+	u.assertShows("Rate 80.00 USD was cleared")
+	u.assertHides("Edit project")
+}
+
+func TestMoveProjectToPersonalKeepsItsCurrencyUnlessChanged(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Docs", ClientID: acme.ID})
+	u := start(t, svc).press("tab")
+
+	u.press("e", "tab", "tab", "left")
+	u.assertShows("No client (Personal)", "USD")
+	u.press("enter")
+	if p := u.project("docs"); !p.Personal() || p.Currency != "USD" {
+		t.Errorf("project = %+v, want Personal in USD", p)
+	}
+
+	u.press("k", "e", "tab", "tab", "left", "tab").clearField().typeText("NPR").press("enter")
+	if p := u.project("site"); !p.Personal() || p.Currency != "NPR" {
+		t.Errorf("project = %+v, want Personal in NPR", p)
+	}
+}
+
+func TestMoveProjectFromPersonalToAClient(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD", Rate: "20"})
+	u := start(t, svc).press("tab")
+
+	u.press("e", "tab", "tab", "right", "enter")
+
+	if p := u.project("blog"); p.Personal() || p.Rate.String() != "20.00" {
+		t.Errorf("project = %+v, want Acme's with its rate kept", p)
+	}
+}

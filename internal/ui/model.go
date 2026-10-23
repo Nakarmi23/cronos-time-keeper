@@ -42,7 +42,7 @@ func New(svc *service.Service, cfg config.Config) Model {
 	return Model{
 		help:     help.New(),
 		clients:  newClientsTab(svc, cfg.DefaultCurrency),
-		projects: newProjectsTab(svc),
+		projects: newProjectsTab(svc, cfg.DefaultCurrency),
 	}
 }
 

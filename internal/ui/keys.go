@@ -23,6 +23,8 @@ type keyMap struct {
 	nextField, prevField key.Binding
 	save, cancel         key.Binding
 
+	prevChoice, nextChoice, toggleChoice key.Binding
+
 	leftButton, rightButton   key.Binding
 	switchButton, pressButton key.Binding
 	confirm, cancelConfirm    key.Binding
@@ -52,6 +54,10 @@ var keys = keyMap{
 	prevField: key.NewBinding(key.WithKeys("shift+tab", "up"), key.WithHelp("shift+tab", "previous")),
 	save:      key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "save")),
 	cancel:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel")),
+
+	prevChoice:   key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/h", "previous option")),
+	nextChoice:   key.NewBinding(key.WithKeys("right", "l"), key.WithHelp("→/l", "next option")),
+	toggleChoice: key.NewBinding(key.WithKeys("space")),
 
 	leftButton:    key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/h", "left")),
 	rightButton:   key.NewBinding(key.WithKeys("right", "l"), key.WithHelp("→/l", "right")),
