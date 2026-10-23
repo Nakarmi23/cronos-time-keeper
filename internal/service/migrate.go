@@ -24,6 +24,24 @@ var schemaMigrations = []string{
 		created_at   TEXT    NOT NULL,
 		updated_at   TEXT    NOT NULL
 	)`,
+	// 2: projects. A Project with no client_id is a Personal Project and
+	// holds its own currency; a Client Project uses its Client's, so its
+	// currency is NULL. Names are unique ignoring case within their Client,
+	// with Personal Projects (client 0) as their own group.
+	`CREATE TABLE projects (
+		id          INTEGER PRIMARY KEY,
+		name        TEXT    NOT NULL,
+		name_key    TEXT    NOT NULL,
+		slug        TEXT    NOT NULL UNIQUE,
+		client_id   INTEGER REFERENCES clients (id),
+		currency    TEXT    CHECK ((client_id IS NULL) = (currency IS NOT NULL)),
+		rate        INTEGER CHECK (rate > 0),
+		billable    INTEGER NOT NULL CHECK (billable IN (0, 1)),
+		archived_at TEXT,
+		created_at  TEXT    NOT NULL,
+		updated_at  TEXT    NOT NULL
+	);
+	CREATE UNIQUE INDEX projects_name_key ON projects (ifnull(client_id, 0), name_key)`,
 }
 
 // migrate applies every migration newer than the database's schema version,
