@@ -60,7 +60,8 @@ func TestEmptyPanesMentionArchivedItems(t *testing.T) {
 
 	u := start(t, svc)
 
-	u.assertShows("No active Clients. Press n to add one, or v", "No active Projects. Press n to add one, or v")
+	u.assertShows("No active Clients. Press n to add one, or v to show archived ones.",
+		"No active Projects. Press n to add one, or v to show archived ones.")
 }
 
 func TestNumberKeysFocusPanes(t *testing.T) {
@@ -139,7 +140,7 @@ func TestChangesInOnePaneShowInTheOther(t *testing.T) {
 
 	u.press("a")
 
-	u.assertShows(`Archived client "Acme" and 1 of its`)
+	u.assertShows(`Archived client "Acme" and 1 of its projects`)
 	u.assertHides("Site")
 	u.assertRow("Portal", "Globex")
 }

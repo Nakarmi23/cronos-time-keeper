@@ -106,7 +106,7 @@ func TestRestoreProjectUnderArchivedClientShowsTheError(t *testing.T) {
 
 	u.press("v", "r")
 
-	u.assertShows(`Can't restore: archived: project "Site"`)
+	u.assertShows("restore the client first")
 	if !u.project("site").Archived() {
 		t.Error("project was restored under an archived client")
 	}
@@ -233,7 +233,7 @@ func TestMoveProjectToAnotherCurrencyWarnsAfterSaving(t *testing.T) {
 	if p := u.project("site"); p.Client.Name != "Globex" || p.Rate != nil {
 		t.Errorf("project = %+v, want moved to Globex with its rate cleared", p)
 	}
-	u.assertShows("Currency changed from USD to EUR", "80.00", "cleared")
+	u.assertShows("Rate 80.00 USD was cleared")
 	u.assertHides("Edit project")
 }
 

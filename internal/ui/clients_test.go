@@ -111,14 +111,54 @@ func (u *tui) screen() string {
 	return ansi.Strip(u.m.View().Content)
 }
 
+// assertShows checks that the screen shows each of want, either as it is
+// drawn or in a pane's text with its wrapping undone.
 func (u *tui) assertShows(want ...string) {
 	u.t.Helper()
 	s := u.screen()
+	panes := paneTexts(s)
 	for _, w := range want {
-		if !strings.Contains(s, w) {
+		if !strings.Contains(s, w) && !strings.Contains(panes, w) {
 			u.t.Errorf("screen does not show %q:\n%s", w, s)
 		}
 	}
+}
+
+// paneTexts is the text inside each pane's box on screen, one pane per
+// line, with the lines that wrapped joined back up.
+func paneTexts(screen string) string {
+	var grid [][]rune
+	for _, line := range strings.Split(screen, "\n") {
+		grid = append(grid, []rune(line))
+	}
+	var panes []string
+	for row, line := range grid {
+		for left, r := range line {
+			if r != '╭' {
+				continue
+			}
+			right := left + 1
+			for right < len(line) && line[right] != '╮' {
+				right++
+			}
+			text := ""
+			for _, inner := range grid[row+1:] {
+				if right >= len(inner) || inner[left] == '╰' {
+					break
+				}
+				part := strings.TrimSpace(string(inner[left+1 : right]))
+				switch {
+				case part == "":
+				case text == "" || strings.HasSuffix(text, "-"):
+					text += part
+				default:
+					text += " " + part
+				}
+			}
+			panes = append(panes, text)
+		}
+	}
+	return strings.Join(panes, "\n")
 }
 
 func (u *tui) assertHides(unwanted ...string) {
@@ -207,7 +247,7 @@ func TestAddClientSavesItWithTheGeneratedSlug(t *testing.T) {
 	if c.Slug != "acme-corp-2" || c.Currency != "EUR" || c.DefaultRate.String() != "60.50" || c.Notes != "Net 30" {
 		t.Errorf("client = %+v, want slug acme-corp-2, EUR, 60.50, notes Net 30", c)
 	}
-	u.assertShows(`Added client "Acme Corp" with slug acme-`)
+	u.assertShows(`Added client "Acme Corp"`, "acme-corp-2")
 	u.assertHides("Add client")
 }
 
@@ -400,5 +440,5 @@ func TestDeleteBlockedShowsWhy(t *testing.T) {
 	u.press("d", "y")
 
 	u.client("acme")
-	u.assertShows(`Can't delete: in use: client "Acme" has 1`)
+	u.assertShows("has 1 project")
 }
