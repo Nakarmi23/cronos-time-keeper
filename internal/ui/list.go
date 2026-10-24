@@ -38,10 +38,11 @@ func renderNotices(notices []notice) string {
 	return strings.Join(lines, "\n")
 }
 
-// renderTable lays out a header and rows in aligned columns, marking the row
-// at cursor (or none, when it is negative), dimming the rows dim picks and
-// the cells of dimCols.
-func renderTable(header []string, rows [][]string, cursor int, dim func(row int) bool, dimCols ...int) string {
+// renderTable lays out a header and the rows from up to to in aligned
+// columns, as wide as every row needs so they don't shift as the window
+// scrolls. It marks the row at cursor (or none, when it is negative), and
+// dims the rows dim picks and the cells of dimCols.
+func renderTable(header []string, rows [][]string, from, to, cursor int, dim func(row int) bool, dimCols ...int) string {
 	widths := make([]int, len(header))
 	for _, row := range append([][]string{header}, rows...) {
 		for i, cell := range row {
@@ -63,7 +64,8 @@ func renderTable(header []string, rows [][]string, cursor int, dim func(row int)
 	}
 
 	lines := []string{"  " + line(header, all(headerStyle))}
-	for r, row := range rows {
+	for r := from; r < to; r++ {
+		row := rows[r]
 		switch {
 		case r == cursor:
 			lines = append(lines, selectedStyle.Render("> ")+line(row, all(selectedStyle)))
@@ -79,4 +81,20 @@ func renderTable(header []string, rows [][]string, cursor int, dim func(row int)
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// stackList stacks a list pane's sections, a blank line apart: those above
+// its table, the table, and those below it.
+func stackList(above []string, table string, below []string) string {
+	return strings.Join(append(append(above, table), below...), "\n\n")
+}
+
+// tableRows is how many rows of a table fit in height lines, under its
+// header, beside the sections stacked above and below it.
+func tableRows(height int, above, below []string) int {
+	used := 1 // the header
+	for _, s := range append(above, below...) {
+		used += lipgloss.Height(s) + 1
+	}
+	return max(height-used, 1)
 }

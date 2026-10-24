@@ -8,11 +8,12 @@ import (
 )
 
 // renderPane draws content in a rounded box of the given size, with title
-// set into the top border. The focused pane's border is in the accent
-// colour and the others are dim. Lines too wide for the box are cut off
-// with an ellipsis, so prose should be wrapped to paneTextWidth first, and
-// content too tall for the box is cut off at the bottom.
-func renderPane(title, content string, width, height int, focused bool) string {
+// set into the top border and footer, if any, into the bottom one. The
+// focused pane's border is in the accent colour and the others are dim.
+// Lines too wide for the box are cut off with an ellipsis, so prose should
+// be wrapped to paneTextWidth first, and content too tall for the box is
+// cut off at the bottom.
+func renderPane(title, footer, content string, width, height int, focused bool) string {
 	if width < 4 || height < 2 {
 		return ""
 	}
@@ -22,11 +23,20 @@ func renderPane(title, content string, width, height int, focused bool) string {
 	}
 
 	inner, textWidth := width-2, paneTextWidth(width)
-	label := ansi.Truncate(" "+title+" ", max(inner-1, 0), "")
-	top := borderStyle.Render(border.TopLeft+border.Top) +
-		titleStyle.Render(label) +
-		borderStyle.Render(strings.Repeat(border.Top, max(inner-1-lipgloss.Width(label), 0))+border.TopRight)
-	bottom := borderStyle.Render(border.BottomLeft + strings.Repeat(border.Bottom, inner) + border.BottomRight)
+	// edge draws a top or bottom border with label set into it, one fill
+	// character in from the left corner or, with alignRight, the right one.
+	edge := func(leftCorner, fill, rightCorner, label string, alignRight bool) string {
+		if label != "" {
+			label = ansi.Truncate(" "+label+" ", max(inner-1, 0), "")
+		}
+		rest := strings.Repeat(fill, max(inner-1-lipgloss.Width(label), 0))
+		if alignRight {
+			return borderStyle.Render(leftCorner+rest) + titleStyle.Render(label) + borderStyle.Render(fill+rightCorner)
+		}
+		return borderStyle.Render(leftCorner+fill) + titleStyle.Render(label) + borderStyle.Render(rest+rightCorner)
+	}
+	top := edge(border.TopLeft, border.Top, border.TopRight, title, false)
+	bottom := edge(border.BottomLeft, border.Bottom, border.BottomRight, footer, true)
 	left, right := borderStyle.Render(border.Left), borderStyle.Render(border.Right)
 
 	lines := strings.Split(content, "\n")
@@ -50,4 +60,10 @@ func paneTextWidth(width int) int {
 // wrap word-wraps text to width, for prose in a pane.
 func wrap(text string, width int) string {
 	return ansi.Wrap(text, width, "")
+}
+
+// paneTextHeight is how many lines of content fit in a pane height lines
+// tall: inside its top and bottom borders.
+func paneTextHeight(height int) int {
+	return max(height-2, 0)
 }
