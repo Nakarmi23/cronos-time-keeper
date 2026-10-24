@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -28,6 +29,8 @@ func (m Model) detail(width, height int) string {
 				fields: []field{
 					{label: "Currency", value: c.Currency},
 					{label: "Default Rate", value: formatRate(c.DefaultRate)},
+					m.status(c.ArchivedAt, ""),
+					{label: "Created", value: m.formatDate(c.CreatedAt)},
 				},
 				notes:    c.Notes,
 				projects: m.clients.projectsOf[c.ID],
@@ -51,13 +54,19 @@ func (m Model) detail(width, height int) string {
 				rate = field{label: "Rate", value: p.EffectiveRate().String(),
 					note: fmt.Sprintf("from %s's Default Rate", p.Client.Name)}
 			}
+			with := ""
+			if p.ArchivedWithClient {
+				with = p.Client.Name
+			}
 			return detailCard{
 				name: p.Name, kind: "Project", slug: p.Slug, id: p.ID,
 				fields: []field{
 					{label: "Client", value: client},
-					rate,
 					{label: "Billable", value: billable},
+					rate,
 					{label: "Currency", value: p.Currency},
+					m.status(p.ArchivedAt, with),
+					{label: "Created", value: m.formatDate(p.CreatedAt)},
 				},
 			}.render(width, height)
 		}
@@ -65,6 +74,28 @@ func (m Model) detail(width, height int) string {
 		return dimStyle.Render(wrap(entriesDetailHint, width))
 	}
 	return dimStyle.Render(wrap(m.summary(), width))
+}
+
+// dateLayouts is the layout of each date_format.
+var dateLayouts = map[string]string{"iso": "2006-01-02", "dmy": "02/01/2006", "mdy": "01/02/2006"}
+
+// formatDate is t's date where the user is, as date_format says.
+func (m Model) formatDate(t time.Time) string {
+	return t.Local().Format(m.dateLayout)
+}
+
+// status is the Status field of an item archived at archivedAt, or not
+// archived when it is nil, noting when and, for a Project archived along
+// with its Client, that Client's name.
+func (m Model) status(archivedAt *time.Time, withClient string) field {
+	if archivedAt == nil {
+		return field{label: "Status", value: "active"}
+	}
+	note := "on " + m.formatDate(*archivedAt)
+	if withClient != "" {
+		note = "with " + withClient + " " + note
+	}
+	return field{label: "Status", value: "archived", note: note}
 }
 
 // summary sums up what the panes list, for when no row is selected.
@@ -102,19 +133,26 @@ const (
 )
 
 // render lays the card out width columns wide: the name with its kind,
-// Slug and ID on the first line, then the fields in two columns, filling
-// the left one first, or in one column if the pane is too narrow for two,
+// Slug and ID on the first line, then the fields in two columns, the first
+// half on the left, each beside its pair on the right, or in one column if the pane is too narrow for two,
 // then the notes, which may wrap onto several lines, and a Client's
 // Projects, as many as fit in height lines.
 func (d detailCard) render(width, height int) string {
 	header := headerStyle.Render(d.name) +
 		dimStyle.Render(fmt.Sprintf("  · %s · %s · #%d", d.kind, d.slug, d.id))
 
-	fields := renderFields(d.fields, width)
+	fields := strings.Join(renderFields(d.fields, width), "\n")
 	if colWidth := (width - detailColumnGap) / 2; colWidth >= minDetailColumnWidth {
 		half := (len(d.fields) + 1) / 2
-		left := lipgloss.NewStyle().Width(colWidth + detailColumnGap).Render(renderFields(d.fields[:half], colWidth))
-		fields = lipgloss.JoinHorizontal(lipgloss.Top, left, renderFields(d.fields[half:], colWidth))
+		left, right := renderFields(d.fields[:half], colWidth), renderFields(d.fields[half:], colWidth)
+		rows := make([]string, len(left))
+		for i := range left { // side by side, so a note under one keeps its pair level
+			rows[i] = lipgloss.NewStyle().Width(colWidth + detailColumnGap).Render(left[i])
+			if i < len(right) {
+				rows[i] = lipgloss.JoinHorizontal(lipgloss.Top, rows[i], right[i])
+			}
+		}
+		fields = strings.Join(rows, "\n")
 	}
 
 	sections := []string{header, fields}
@@ -177,10 +215,10 @@ func renderProjects(projects []service.Project, width, room int) string {
 	return heading + "\n" + strings.Join(lines, "\n")
 }
 
-// renderFields renders fields one per line, width columns wide, with the
-// labels in a column as wide as the longest. Values too long for the rest
-// of the line wrap under their first line, as do notes.
-func renderFields(fields []field, width int) string {
+// renderFields renders each of fields width columns wide, with the labels
+// in a column as wide as the longest. Values too long for the rest of the
+// line wrap under their first line, as do notes.
+func renderFields(fields []field, width int) []string {
 	labelWidth := 0
 	for _, f := range fields {
 		labelWidth = max(labelWidth, lipgloss.Width(f.label)+2)
@@ -196,7 +234,7 @@ func renderFields(fields []field, width int) string {
 		}
 		lines = append(lines, line)
 	}
-	return strings.Join(lines, "\n")
+	return lines
 }
 
 // formatRate is rate, or "none" when there is none.

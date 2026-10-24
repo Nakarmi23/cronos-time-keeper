@@ -64,11 +64,14 @@ built once in its final home.
   a placeholder until time tracking lands, above **Detail**, which follows
   the cursor in the focused pane. It heads with the name, whether it is a
   Client or Project, its Slug and ID, then lists its fields in two columns
-  (one in a narrow terminal) with any notes below. A Client shows its
-  Currency and Default Rate, then lists its Projects in columns, archived
-  ones dimmed and last, with `+N more` when they don't all fit. A Project
-  shows its Client (or Personal), Billable, Currency and Rate with where it
-  comes from (its own, its Client's Default Rate, or "not billable yet").
+  (one in a narrow terminal) with any notes below. Both show whether they
+  are active or archived (and when, and for a Project archived along with
+  its Client, that it was) and when they were created. A Client also shows
+  its Currency and Default Rate, then lists its Projects in columns,
+  archived ones dimmed and last, with `+N more` when they don't all fit. A
+  Project also shows its Client (or Personal), Billable, Currency and Rate
+  with where it comes from (its own, its Client's Default Rate, or "not
+  billable yet").
   With no row selected it sums up what is listed, and with Entries focused
   it gives a hint, so it is never blank.
   Lists scroll inside their pane with vim motions and show the cursor's
@@ -159,7 +162,7 @@ run only.
 | Key                | What it does                                  | Values                      | Default  |
 | ------------------ | --------------------------------------------- | --------------------------- | -------- |
 | `default_currency` | Currency for new Clients and Personal Projects without `--currency` | Any ISO 4217 code, e.g. NPR | `USD`    |
-| `date_format`      | How dates are shown (not used yet)            | `iso`, `dmy`, `mdy`         | `iso`    |
+| `date_format`      | How dates are shown: `2026-10-24`, `24/10/2026` or `10/24/2026` | `iso`, `dmy`, `mdy`         | `iso`    |
 | `week_start`       | First day of the week (not used yet)          | `monday` … `sunday`         | `monday` |
 
 ## Keybindings

@@ -31,22 +31,28 @@ var paneNames = [paneCount]string{"Clients", "Projects", "Entries"}
 // above two columns of panes and a help line below them. The left column
 // holds Clients above Projects, the right one Entries above Detail.
 type Model struct {
-	width    int
-	height   int
-	help     help.Model
-	focus    pane
-	lastLeft pane // the left column's pane last focused, for h
-	clients  clientsPane
-	projects projectsPane
-	dialog   *confirmDialog // open over the screen, taking every key
+	width      int
+	height     int
+	dateLayout string // how dates are shown, from date_format
+	help       help.Model
+	focus      pane
+	lastLeft   pane // the left column's pane last focused, for h
+	clients    clientsPane
+	projects   projectsPane
+	dialog     *confirmDialog // open over the screen, taking every key
 }
 
 // New returns the root model over svc. cfg fills in defaults for new items.
 func New(svc *service.Service, cfg config.Config) Model {
+	layout, ok := dateLayouts[cfg.DateFormat]
+	if !ok {
+		layout = dateLayouts["iso"]
+	}
 	return Model{
-		help:     help.New(),
-		clients:  newClientsPane(svc, cfg.DefaultCurrency),
-		projects: newProjectsPane(svc, cfg.DefaultCurrency),
+		dateLayout: layout,
+		help:       help.New(),
+		clients:    newClientsPane(svc, cfg.DefaultCurrency),
+		projects:   newProjectsPane(svc, cfg.DefaultCurrency),
 	}
 }
 
