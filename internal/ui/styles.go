@@ -2,16 +2,18 @@ package ui
 
 import "charm.land/lipgloss/v2"
 
+// Every colour is one of the terminal's 16 ANSI colours, so Cronos follows
+// the terminal's theme.
 var (
 	titleStyle = lipgloss.NewStyle().
 			Bold(true).
-			Foreground(lipgloss.Color("#FAFAFA")).
-			Background(lipgloss.Color("#7D56F4")).
+			Foreground(lipgloss.BrightWhite).
+			Background(lipgloss.Magenta).
 			Padding(0, 1)
 
 	tabStyle = lipgloss.NewStyle().
 			Padding(0, 1).
-			Foreground(lipgloss.Color("#A0A0A0"))
+			Foreground(lipgloss.White)
 	activeTabStyle = lipgloss.NewStyle().
 			Bold(true).
 			Underline(true).
@@ -22,30 +24,30 @@ var (
 
 	helpStyle = lipgloss.NewStyle().
 			Padding(0, 2).
-			Foreground(lipgloss.Color("#626262"))
+			Foreground(lipgloss.BrightBlack)
 
 	headerStyle   = lipgloss.NewStyle().Bold(true)
-	selectedStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#7D56F4")).Bold(true)
-	dimStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("#626262"))
+	selectedStyle = lipgloss.NewStyle().Foreground(lipgloss.Magenta).Bold(true)
+	dimStyle      = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
 	labelStyle    = lipgloss.NewStyle().Width(14)
 
 	dialogStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color("#E5A50A")).
+			BorderForeground(lipgloss.Yellow).
 			Padding(1, 3)
 
 	buttonStyle = lipgloss.NewStyle().
 			Padding(0, 2).
-			Foreground(lipgloss.Color("#A0A0A0")).
-			Background(lipgloss.Color("#3A3A3A"))
+			Foreground(lipgloss.White).
+			Background(lipgloss.BrightBlack)
 	focusedButtonStyle = buttonStyle.
 				Bold(true).
-				Foreground(lipgloss.Color("#FAFAFA")).
-				Background(lipgloss.Color("#7D56F4"))
+				Foreground(lipgloss.BrightWhite).
+				Background(lipgloss.Magenta)
 	dangerButtonStyle = focusedButtonStyle.
-				Background(lipgloss.Color("#D7263D"))
+				Background(lipgloss.Red)
 
-	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#04B575"))
-	warningStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#E5A50A"))
-	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF5F87"))
+	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Green)
+	warningStyle = lipgloss.NewStyle().Foreground(lipgloss.Yellow)
+	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.BrightRed)
 )
