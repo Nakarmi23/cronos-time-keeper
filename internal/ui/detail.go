@@ -131,13 +131,14 @@ const (
 	minDetailColumnWidth = 30 // narrower, and the fields stay in one column
 	projectsColumnGap    = 3
 	maxProjectWidth      = 18 // longer names are cut off, so one doesn't widen every column
+	maxDetailProjects    = 5  // listed before the rest are counted
 )
 
 // render lays the card out width columns wide: the name with its kind,
 // Slug and ID on the first line, then the fields in two columns, the first
-// half on the left, each beside its pair on the right, or in one column if the pane is too narrow for two,
-// then the notes, which may wrap onto several lines, and a Client's
-// Projects, as many as fit in height lines.
+// half on the left, each beside its pair on the right, or in one column if
+// the pane is too narrow for two, then the notes, which may wrap onto
+// several lines, and a few of a Client's Projects, fitting in height lines.
 func (d detailCard) render(width, height int) string {
 	header := headerStyle.Render(d.name) +
 		dimStyle.Render(fmt.Sprintf("  · %s · %s · #%d", d.kind, d.slug, d.id))
@@ -167,10 +168,10 @@ func (d detailCard) render(width, height int) string {
 	return strings.Join(sections, "\n\n")
 }
 
-// renderProjects lists a Client's projects under a heading with their
-// number and how many are archived, archived ones dimmed. The names, cut off if long, fill columns across width, down
-// at most room lines below the heading, and any that don't fit are counted
-// in the last place instead.
+// renderProjects lists a few of a Client's projects under a heading with
+// their number and how many are archived, archived ones dimmed. The names,
+// cut off if long, fill columns across width, down at most room lines
+// below the heading, and the rest are counted in the last place instead.
 func renderProjects(projects []service.Project, width, room int) string {
 	archived := 0
 	for _, p := range projects {
@@ -197,9 +198,10 @@ func renderProjects(projects []service.Project, width, room int) string {
 	}
 	const indent = "  "
 	cols := max((width-len(indent)+projectsColumnGap)/colWidth, 1)
-	if room = max(room, 1); len(items) > room*cols {
-		more := len(items) - (room*cols - 1)
-		items = append(items[:room*cols-1], dimStyle.Render(fmt.Sprintf("+%d more", more)))
+	if slots := max(room, 1) * cols; len(items) > min(slots, maxDetailProjects) {
+		keep := min(slots-1, maxDetailProjects)
+		more := len(items) - keep
+		items = append(items[:keep], dimStyle.Render("and "+plural(more, "more Project")))
 	}
 	rows := (len(items) + cols - 1) / cols
 	lines := make([]string, rows)
