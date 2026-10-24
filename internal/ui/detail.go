@@ -33,8 +33,7 @@ func (m Model) detail(width, height int) string {
 					{label: "Created", value: m.formatTime(c.CreatedAt)},
 				},
 				notes:    c.Notes,
-				projects: m.clients.projectsOf[c.ID],
-				isClient: true,
+				projects: &m.clientProjects,
 			}.render(width, height)
 		}
 	case projectsPaneID:
@@ -116,8 +115,7 @@ type detailCard struct {
 	id               int64
 	fields           []field
 	notes            string
-	isClient         bool              // whether to list projects
-	projects         []service.Project // active ones first
+	projects         *service.ClientProjectsPreview // a Client's, nil for a Project
 }
 
 // field is a labelled value in the Detail pane, with an optional note in
@@ -161,47 +159,41 @@ func (d detailCard) render(width, height int) string {
 	if notes := strings.TrimSpace(d.notes); notes != "" {
 		sections = append(sections, wrap(notes, width))
 	}
-	if d.isClient {
+	if d.projects != nil {
 		used := lipgloss.Height(strings.Join(sections, "\n\n")) + 2 // a blank line and the heading
-		sections = append(sections, renderProjects(d.projects, width, height-used))
+		sections = append(sections, renderProjects(*d.projects, width, height-used))
 	}
 	return strings.Join(sections, "\n\n")
 }
 
-// renderProjects lists a few of a Client's projects under a heading with
-// their number and how many are archived, archived ones dimmed. The names,
-// cut off if long, fill columns across width, down at most room lines
-// below the heading, and the rest are counted in the last place instead.
-func renderProjects(projects []service.Project, width, room int) string {
-	archived := 0
-	for _, p := range projects {
-		if p.Archived() {
-			archived++
-		}
-	}
-	count := fmt.Sprint(len(projects))
-	if archived > 0 {
-		count += fmt.Sprintf(", %d archived", archived)
+// renderProjects lists the preview of a Client's projects under a heading
+// with their number and how many are archived, archived ones dimmed. The
+// names, cut off if long, fill columns across width, down at most room
+// lines below the heading, and the rest are counted in the last place
+// instead.
+func renderProjects(preview service.ClientProjectsPreview, width, room int) string {
+	count := fmt.Sprint(preview.Total)
+	if preview.Archived > 0 {
+		count += fmt.Sprintf(", %d archived", preview.Archived)
 	}
 	heading := headerStyle.Render("Projects (" + count + ")")
-	if len(projects) == 0 {
+	if preview.Total == 0 {
 		return heading + "\n" + dimStyle.Render("  No Projects yet.")
 	}
-	items := make([]string, len(projects))
+	items := make([]string, len(preview.Projects))
 	colWidth := 0
-	for i, p := range projects {
+	for i, p := range preview.Projects {
 		items[i] = ansi.Truncate(p.Name, maxProjectWidth, "…")
-		if p.Archived() {
+		if p.Archived {
 			items[i] = dimStyle.Render(items[i])
 		}
 		colWidth = max(colWidth, lipgloss.Width(items[i])+projectsColumnGap)
 	}
 	const indent = "  "
 	cols := max((width-len(indent)+projectsColumnGap)/colWidth, 1)
-	if slots := max(room, 1) * cols; len(items) > min(slots, maxDetailProjects) {
-		keep := min(slots-1, maxDetailProjects)
-		more := len(items) - keep
-		items = append(items[:keep], dimStyle.Render("and "+plural(more, "more Project")))
+	if slots := max(room, 1) * cols; preview.Total > min(slots, len(items)) {
+		keep := min(slots-1, len(items))
+		items = append(items[:keep], dimStyle.Render("and "+plural(preview.Total-keep, "more Project")))
 	}
 	rows := (len(items) + cols - 1) / cols
 	lines := make([]string, rows)
