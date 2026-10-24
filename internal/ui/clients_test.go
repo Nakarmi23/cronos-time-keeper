@@ -148,12 +148,6 @@ func (u *tui) quit() bool {
 	return ok
 }
 
-func TestOpensOnClientsTab(t *testing.T) {
-	u := start(t, newService(t))
-
-	u.assertShows("Clients", "No active clients", "n add")
-}
-
 func TestListShowsActiveClientsWithCurrencyAndDefaultRate(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD", DefaultRate: "60"})

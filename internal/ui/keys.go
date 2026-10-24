@@ -7,7 +7,11 @@ import "charm.land/bubbles/v2/key"
 type keyMap struct {
 	quit, forceQuit key.Binding
 
-	nextTab, prevTab key.Binding
+	nextPane, prevPane                        key.Binding
+	focusClients, focusProjects, focusEntries key.Binding
+	focusPane                                 key.Binding // help for the three above
+	leftColumn, rightColumn                   key.Binding
+	column                                    key.Binding // help for the two above
 
 	up, down     key.Binding
 	add          key.Binding
@@ -39,8 +43,15 @@ var keys = keyMap{
 	quit:      key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit")),
 	forceQuit: key.NewBinding(key.WithKeys("ctrl+c")),
 
-	nextTab: key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next tab")),
-	prevTab: key.NewBinding(key.WithKeys("shift+tab")),
+	nextPane:      key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next pane")),
+	prevPane:      key.NewBinding(key.WithKeys("shift+tab")),
+	focusClients:  key.NewBinding(key.WithKeys("1")),
+	focusProjects: key.NewBinding(key.WithKeys("2")),
+	focusEntries:  key.NewBinding(key.WithKeys("3")),
+	focusPane:     key.NewBinding(key.WithKeys("1", "2", "3"), key.WithHelp("1-3", "focus pane")),
+	leftColumn:    key.NewBinding(key.WithKeys("h")),
+	rightColumn:   key.NewBinding(key.WithKeys("l")),
+	column:        key.NewBinding(key.WithKeys("h", "l"), key.WithHelp("h/l", "column")),
 
 	up:           key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
 	down:         key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),

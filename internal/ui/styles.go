@@ -5,30 +5,27 @@ import "charm.land/lipgloss/v2"
 // Every colour is one of the terminal's 16 ANSI colours, so Cronos follows
 // the terminal's theme.
 var (
-	titleStyle = lipgloss.NewStyle().
-			Bold(true).
-			Foreground(lipgloss.BrightWhite).
-			Background(lipgloss.Magenta).
-			Padding(0, 1)
+	accentColor = lipgloss.Magenta
+	dimColor    = lipgloss.BrightBlack
 
-	tabStyle = lipgloss.NewStyle().
-			Padding(0, 1).
-			Foreground(lipgloss.White)
-	activeTabStyle = lipgloss.NewStyle().
-			Bold(true).
-			Underline(true).
-			Padding(0, 1)
+	appNameStyle = lipgloss.NewStyle().Bold(true).Foreground(accentColor)
+	statusStyle  = lipgloss.NewStyle().Padding(0, 1)
+
+	paneBorderStyle        = lipgloss.NewStyle().Foreground(dimColor)
+	focusedPaneBorderStyle = lipgloss.NewStyle().Foreground(accentColor)
+	paneTitleStyle         = lipgloss.NewStyle().Foreground(dimColor)
+	focusedPaneTitleStyle  = lipgloss.NewStyle().Bold(true).Foreground(accentColor)
 
 	bodyStyle = lipgloss.NewStyle().
 			Padding(1, 2)
 
 	helpStyle = lipgloss.NewStyle().
 			Padding(0, 2).
-			Foreground(lipgloss.BrightBlack)
+			Foreground(dimColor)
 
 	headerStyle   = lipgloss.NewStyle().Bold(true)
-	selectedStyle = lipgloss.NewStyle().Foreground(lipgloss.Magenta).Bold(true)
-	dimStyle      = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
+	selectedStyle = lipgloss.NewStyle().Foreground(accentColor).Bold(true)
+	dimStyle      = lipgloss.NewStyle().Foreground(dimColor)
 	labelStyle    = lipgloss.NewStyle().Width(14)
 
 	dialogStyle = lipgloss.NewStyle().
@@ -39,11 +36,11 @@ var (
 	buttonStyle = lipgloss.NewStyle().
 			Padding(0, 2).
 			Foreground(lipgloss.White).
-			Background(lipgloss.BrightBlack)
+			Background(dimColor)
 	focusedButtonStyle = buttonStyle.
 				Bold(true).
 				Foreground(lipgloss.BrightWhite).
-				Background(lipgloss.Magenta)
+				Background(accentColor)
 	dangerButtonStyle = focusedButtonStyle.
 				Background(lipgloss.Red)
 

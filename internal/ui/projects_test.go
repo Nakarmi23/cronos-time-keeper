@@ -39,19 +39,6 @@ func (u *tui) assertRow(cells ...string) {
 	u.t.Errorf("no line shows %q:\n%s", cells, u.screen())
 }
 
-func TestTabSwitchesBetweenClientsAndProjects(t *testing.T) {
-	u := start(t, newService(t))
-
-	u.press("tab")
-	u.assertShows("No active projects", "tab clients")
-
-	u.press("shift+tab")
-	u.assertShows("No active clients")
-
-	u.press("tab", "tab")
-	u.assertShows("No active clients")
-}
-
 func TestProjectsListShowsClientEffectiveRateAndBillable(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
@@ -65,12 +52,12 @@ func TestProjectsListShowsClientEffectiveRateAndBillable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
-	u.assertRow("Site", "Acme", "USD", "60.00", "yes")
-	u.assertRow("Audit", "Acme", "USD", "95.00", "yes")
-	u.assertRow("Portal", "Globex", "EUR", "not billable yet", "yes")
-	u.assertRow("Blog", "—", "NPR", "1500.00", "no")
+	u.assertRow("Site", "Acme", "60.00 USD", "yes")
+	u.assertRow("Audit", "Acme", "95.00 USD", "yes")
+	u.assertRow("Portal", "Globex", "not billable yet", "yes")
+	u.assertRow("Blog", "Personal", "1500.00 NPR", "no")
 	u.assertHides("Legacy")
 }
 
@@ -78,7 +65,7 @@ func TestProjectsSearchFiltersTheList(t *testing.T) {
 	svc := newService(t)
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Slug: "bg", Currency: "USD"})
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("/").typeText("BG")
 	u.assertShows("Blog")
@@ -91,7 +78,7 @@ func TestProjectsSearchFiltersTheList(t *testing.T) {
 func TestProjectsArchivedToggleArchiveAndRestore(t *testing.T) {
 	svc := newService(t)
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", Currency: "USD"})
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("a")
 	if !u.project("site").Archived() {
@@ -117,7 +104,7 @@ func TestRestoreProjectUnderArchivedClientShowsTheError(t *testing.T) {
 	if _, _, err := svc.ArchiveClient(context.Background(), c.ID); err != nil {
 		t.Fatal(err)
 	}
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("v", "r")
 
@@ -130,7 +117,7 @@ func TestRestoreProjectUnderArchivedClientShowsTheError(t *testing.T) {
 func TestDeleteProjectAsksInADialog(t *testing.T) {
 	svc := newService(t)
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", Currency: "USD"})
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("d")
 	u.assertShows(`Delete project "Site" permanently?`, "Cancel (n)", "Delete (y)")
@@ -147,7 +134,7 @@ func TestDeleteProjectAsksInADialog(t *testing.T) {
 }
 
 func TestAddProjectIsPersonalByDefaultWithTheDefaultCurrency(t *testing.T) {
-	u := start(t, newService(t)).press("tab")
+	u := start(t, newService(t)).press("2")
 
 	u.press("n").typeText("My Blog")
 	u.assertShows("Add project", "my-blog", "No client (Personal)", "EUR")
@@ -166,7 +153,7 @@ func TestAddProjectIsPersonalByDefaultWithTheDefaultCurrency(t *testing.T) {
 func TestAddProjectForAClientUsesItsCurrencyAndIsBillable(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("n").typeText("Site").press("tab", "tab", "right")
 	u.assertShows("Acme", "60.00")
@@ -184,7 +171,7 @@ func TestAddProjectForAClientUsesItsCurrencyAndIsBillable(t *testing.T) {
 func TestAddProjectBillableCanBeChosen(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("n").typeText("Internal").press("tab", "tab", "right", "tab", "tab", " ")
 	u.assertRow("Billable", "no")
@@ -200,7 +187,7 @@ func TestAddProjectBillableCanBeChosen(t *testing.T) {
 func TestAddProjectShowsServiceErrorsInline(t *testing.T) {
 	svc := newService(t)
 	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("n").typeText("blog").press("enter")
 	u.assertShows("Add project", "name already in use")
@@ -220,7 +207,7 @@ func TestEditProjectChangesOnlyWhatChanged(t *testing.T) {
 	svc := newService(t)
 	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: c.ID, Rate: "80"})
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("e")
 	u.assertShows(`Edit project "Site"`, "site", "Acme", "80.00")
@@ -241,14 +228,14 @@ func TestMoveProjectToAnotherCurrencyWarnsAfterSaving(t *testing.T) {
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "EUR"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID, Rate: "80"})
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("e", "tab", "tab", "right").press("enter")
 
 	if p := u.project("site"); p.Client.Name != "Globex" || p.Rate != nil {
 		t.Errorf("project = %+v, want moved to Globex with its rate cleared", p)
 	}
-	u.assertShows("Rate 80.00 USD was cleared")
+	u.assertShows("Currency changed from USD to EUR", "80.00", "cleared")
 	u.assertHides("Edit project")
 }
 
@@ -257,7 +244,7 @@ func TestMoveProjectToPersonalKeepsItsCurrencyUnlessChanged(t *testing.T) {
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
 	mustCreateProject(t, svc, service.NewProject{Name: "Docs", ClientID: acme.ID})
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("e", "tab", "tab", "left")
 	u.assertShows("No client (Personal)", "USD")
@@ -276,7 +263,7 @@ func TestMoveProjectFromPersonalToAClient(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD", Rate: "20"})
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("e", "tab", "tab", "right", "enter")
 
@@ -318,11 +305,11 @@ func TestEnterOnAClientWithoutProjectsSaysSo(t *testing.T) {
 
 	u.press("enter")
 
-	u.assertShows("Client: Acme", `No active projects for "Acme"`)
+	u.assertShows("Client: Acme", `No active Projects for "Acme"`)
 }
 
 func TestClientFilterCyclesThroughClientsAndPersonal(t *testing.T) {
-	u := start(t, twoClientsAndPersonal(t)).press("tab")
+	u := start(t, twoClientsAndPersonal(t)).press("2")
 
 	u.press("c")
 	u.assertShows("Client: Acme", "Site")
@@ -333,7 +320,7 @@ func TestClientFilterCyclesThroughClientsAndPersonal(t *testing.T) {
 	u.assertHides("Site", "Blog")
 
 	u.press("c")
-	u.assertShows("Client: — (Personal)", "Blog")
+	u.assertShows("Client: Personal", "Blog")
 	u.assertHides("Site", "Portal")
 
 	u.press("c")
@@ -346,7 +333,7 @@ func TestClientFilterSkipsArchivedClientsUnlessShown(t *testing.T) {
 	if _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
 		t.Fatal(err)
 	}
-	u := start(t, svc).press("tab")
+	u := start(t, svc).press("2")
 
 	u.press("c")
 	u.assertShows("Client: Globex")
@@ -366,7 +353,7 @@ func TestAddProjectStartsWithTheFilteredClient(t *testing.T) {
 	u.assertShows("Client: Globex", "Shop")
 }
 
-func TestClientsTabEditsOnE(t *testing.T) {
+func TestClientsPaneEditsOnE(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	u := start(t, svc)
