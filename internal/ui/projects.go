@@ -20,38 +20,25 @@ type projectsPane struct {
 	defaultCurrency string
 
 	mode         listMode
-	projects     []service.Project // as loaded, before the filter and search
-	clients      []service.Client  // every Client, for the filter
-	filter       projectsFilter
+	projects     []service.Project // as loaded, before the narrowing and search
+	narrowing    narrowing
 	showArchived bool
-	hasArchived  bool // whether any Project is archived, when none are shown
-	search       textinput.Model
-	scroll       scroller // the cursor, an index into visible(), and the rows in view
-	form         projectForm
-	notices      []notice
+	// unshowArchived is whether archived Projects were shown only for a
+	// narrowing to an archived Client, so are hidden again when it ends.
+	unshowArchived bool
+	hasArchived    bool // whether any Project is archived, when none are shown
+	search         textinput.Model
+	scroll         scroller // the cursor, an index into visible(), and the rows in view
+	form           projectForm
+	notices        []notice
 	// asking is a question for the root model to put to the user, as on
 	// clientsPane.
 	asking *confirmDialog
 	// changed tells the root model that Projects were written, as on
 	// clientsPane.
 	changed bool
-}
-
-// projectsFilter narrows the Projects pane to one Client's Projects, or to
-// Personal ones.
-type projectsFilter struct {
-	on       bool
-	clientID int64 // 0 for Personal Projects
-}
-
-func (f projectsFilter) matches(p service.Project) bool {
-	switch {
-	case !f.on:
-		return true
-	case f.clientID == 0:
-		return p.Personal()
-	}
-	return !p.Personal() && p.Client.ID == f.clientID
+	// narrow asks the root model to narrow Entries to this.
+	narrow *narrowing
 }
 
 // deleteProjectMsg answers the question whether to delete project.
@@ -79,22 +66,27 @@ func (t projectsPane) editing() bool {
 	return t.mode == editing
 }
 
-// reload fetches the Projects and Clients again and keeps the Project with
-// id selected, if it is still listed. A filter on a Client that is gone is
-// cleared.
+// reload fetches the narrowing's Client and the Projects again and keeps
+// the Project with id selected, if it is still listed. A narrowing to a
+// Client that is gone ends.
 func (t *projectsPane) reload(id int64) {
 	ctx := context.Background()
+	n, err := t.narrowing.refresh(t.svc)
+	if err != nil {
+		t.notices = append(t.notices, notice{err.Error(), noticeError})
+		return
+	}
+	if t.narrowing.on() && !n.on() {
+		t.endNarrowing()
+	} else {
+		t.narrowing = n
+	}
 	projects, err := t.svc.ListProjects(ctx, service.ProjectFilter{IncludeArchived: t.showArchived})
 	if err != nil {
 		t.notices = append(t.notices, notice{err.Error(), noticeError})
 		return
 	}
-	clients, err := t.svc.ListClients(ctx, service.ClientFilter{IncludeArchived: true})
-	if err != nil {
-		t.notices = append(t.notices, notice{err.Error(), noticeError})
-		return
-	}
-	t.projects, t.clients = projects, clients
+	t.projects = projects
 	t.hasArchived = false
 	if len(projects) == 0 && !t.showArchived {
 		all, err := t.svc.ListProjects(ctx, service.ProjectFilter{IncludeArchived: true})
@@ -103,9 +95,6 @@ func (t *projectsPane) reload(id int64) {
 			return
 		}
 		t.hasArchived = len(all) > 0
-	}
-	if t.filter.clientID != 0 && t.filterClient() == nil {
-		t.filter = projectsFilter{}
 	}
 	for i, p := range t.visible() {
 		if p.ID == id {
@@ -118,13 +107,13 @@ func (t *projectsPane) reload(id int64) {
 	t.scroll.fit(len(t.visible()), t.scroll.height)
 }
 
-// visible is the loaded Projects that pass the filter and match the
+// visible is the loaded Projects that pass the narrowing and match the
 // search, by name or Slug, ignoring case.
 func (t projectsPane) visible() []service.Project {
 	query := strings.ToLower(strings.TrimSpace(t.search.Value()))
 	var matches []service.Project
 	for _, p := range t.projects {
-		if t.filter.matches(p) &&
+		if t.narrowing.matches(p) &&
 			(strings.Contains(strings.ToLower(p.Name), query) || strings.Contains(p.Slug, query)) {
 			matches = append(matches, p)
 		}
@@ -132,56 +121,28 @@ func (t projectsPane) visible() []service.Project {
 	return matches
 }
 
-// filterClient is the Client the filter is on, or nil when it is off or on
-// Personal Projects.
-func (t projectsPane) filterClient() *service.Client {
-	for i, c := range t.clients {
-		if t.filter.clientID != 0 && c.ID == t.filter.clientID {
-			return &t.clients[i]
-		}
-	}
-	return nil
-}
-
-// filterLabel names what the filter is on.
-func (t projectsPane) filterLabel() string {
-	if c := t.filterClient(); c != nil {
-		return c.Name
-	}
-	return "Personal"
-}
-
-// showClient filters the pane to c's Projects, with no search. For an
-// archived Client, whose Projects are archived too, archived Projects are
-// shown.
-func (t *projectsPane) showClient(c service.Client) {
+// narrowTo narrows the pane to n, with no search. For an archived Client,
+// whose Projects are archived too, archived Projects are shown until the
+// narrowing ends.
+func (t *projectsPane) narrowTo(n narrowing) {
 	t.mode, t.notices = browsing, nil
 	t.scroll.moveTo(0)
 	t.search.SetValue("")
-	t.filter = projectsFilter{on: true, clientID: c.ID}
-	t.showArchived = t.showArchived || c.Archived()
+	t.endNarrowing()
+	if n.archived() && !t.showArchived {
+		t.showArchived, t.unshowArchived = true, true
+	}
+	t.narrowing = n
 	t.reload(0)
 }
 
-// nextFilter moves the filter on to the next listed Client, then to
-// Personal Projects, then off. Archived Clients are skipped unless archived
-// Projects are shown, or the filter is on them.
-func (t *projectsPane) nextFilter() {
-	options := []projectsFilter{{}}
-	for _, c := range t.clients {
-		if t.showArchived || !c.Archived() || c.ID == t.filter.clientID {
-			options = append(options, projectsFilter{on: true, clientID: c.ID})
-		}
+// endNarrowing ends the narrowing, hiding archived Projects again if it
+// was what showed them. The caller reloads.
+func (t *projectsPane) endNarrowing() {
+	if t.unshowArchived {
+		t.showArchived, t.unshowArchived = false, false
 	}
-	options = append(options, projectsFilter{on: true})
-	next := 0
-	for i, f := range options {
-		if f == t.filter {
-			next = (i + 1) % len(options)
-		}
-	}
-	t.filter, t.notices = options[next], nil
-	t.scroll.moveTo(0)
+	t.narrowing = narrowing{}
 }
 
 func (t projectsPane) selected() (service.Project, bool) {
@@ -223,17 +184,19 @@ func (t projectsPane) updateBrowse(msg tea.Msg) (projectsPane, tea.Cmd) {
 		t.search.SetValue("")
 		t.reload(p.ID)
 	case key.Matches(press, keys.showArchived):
-		t.showArchived = !t.showArchived
+		t.showArchived, t.unshowArchived = !t.showArchived, false
 		t.notices = nil
 		t.reload(p.ID)
-	case key.Matches(press, keys.filterClient):
-		t.nextFilter()
-	case key.Matches(press, keys.clearFilter):
-		t.filter, t.notices = projectsFilter{}, nil
+	case key.Matches(press, keys.narrowEntries) && hasSelection:
+		n := narrowToProject(p)
+		t.narrow = &n
+	case key.Matches(press, keys.clearNarrowing) && t.narrowing.on():
+		t.notices = nil
+		t.endNarrowing()
 		t.reload(p.ID)
 	case key.Matches(press, keys.add):
 		t.openForm(nil)
-	case key.Matches(press, keys.editProject) && hasSelection:
+	case key.Matches(press, keys.edit) && hasSelection:
 		t.openForm(&p)
 	case key.Matches(press, keys.archive) && hasSelection:
 		t.archive(p)
@@ -284,8 +247,8 @@ func (t *projectsPane) openForm(p *service.Project) {
 	}
 	t.mode, t.notices = editing, nil
 	t.form = newProjectForm(p, clients, t.defaultCurrency)
-	if c := t.filterClient(); p == nil && c != nil {
-		t.form = t.form.chooseClient(t.form.indexOf(c))
+	if n := t.narrowing; p == nil && n.to == narrowClient {
+		t.form = t.form.chooseClient(t.form.indexOf(&n.client))
 	}
 }
 
@@ -395,10 +358,10 @@ func (t projectsPane) help() []key.Binding {
 		return t.form.help()
 	}
 	bindings := []key.Binding{keys.up, keys.down, keys.top, keys.halfPageDown, keys.pageDown,
-		keys.add, keys.editProject, keys.archive, keys.restore, keys.del, keys.search,
-		keys.showArchived, keys.filterClient}
-	if t.filter.on {
-		bindings = append(bindings, keys.clearFilter)
+		keys.add, keys.edit, keys.narrowEntries, keys.archive, keys.restore, keys.del,
+		keys.search, keys.showArchived}
+	if t.narrowing.on() {
+		bindings = append(bindings, keys.clearNarrowing)
 	}
 	if t.search.Value() != "" {
 		bindings = append(bindings, keys.clearSearch)
@@ -414,9 +377,6 @@ func (t projectsPane) View(width int) string {
 
 // sections is what the pane shows above and below its list.
 func (t projectsPane) sections(width int) (above, below []string) {
-	if t.filter.on {
-		above = append(above, headerStyle.Render("Client: ")+t.filterLabel())
-	}
 	if t.mode == searching || t.search.Value() != "" {
 		above = append(above, t.search.View())
 	}
@@ -447,12 +407,15 @@ func (t projectsPane) formView() string {
 func (t projectsPane) table(width int) string {
 	visible := t.visible()
 	query := strings.TrimSpace(t.search.Value())
+	narrowed := t.narrowing.on() && t.narrowing.to != narrowAll
 	var empty string // what to say instead of an empty list
 	switch {
-	case len(visible) == 0 && t.filter.on && query == "" && t.showArchived:
-		empty = fmt.Sprintf("No Projects for %q. Press n to add one.", t.filterLabel())
-	case len(visible) == 0 && t.filter.on && query == "":
-		empty = fmt.Sprintf("No active Projects for %q. Press n to add one.", t.filterLabel())
+	case len(visible) == 0 && narrowed && query == "" && t.showArchived:
+		empty = fmt.Sprintf("No Projects for %q. Press n to add one, or x to show every Project.", t.narrowing.label())
+	case len(visible) == 0 && narrowed && query == "":
+		empty = fmt.Sprintf("No active Projects for %q. Press n to add one, or x to show every Project.", t.narrowing.label())
+	case len(visible) == 0 && narrowed && len(t.projects) > 0:
+		empty = fmt.Sprintf("No Projects for %q match %q. Press x to search every Project.", t.narrowing.label(), query)
 	case len(t.projects) == 0 && (t.showArchived || !t.hasArchived):
 		empty = "No Projects yet. Press n to add one."
 	case len(t.projects) == 0:

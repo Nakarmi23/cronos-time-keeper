@@ -40,6 +40,7 @@ type Model struct {
 	lastLeft   pane // the left column's pane last focused, for h
 	clients    clientsPane
 	projects   projectsPane
+	entries    entriesPane
 	dialog     *confirmDialog // open over the screen, taking every key
 	svc        *service.Service
 	// clientProjects is a few of the selected Client's Projects, for
@@ -172,11 +173,13 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 			m.clients.changed, m.clientProjectsOf = false, 0
 			p, _ := m.projects.selected()
 			m.projects.reload(p.ID)
+			m.refreshEntries()
 		}
-		if c := m.clients.openProjects; c != nil {
-			m.clients.openProjects = nil
+		if n := m.clients.narrow; n != nil {
+			m.clients.narrow = nil
 			m = m.focusOn(projectsPaneID)
-			m.projects.showClient(*c)
+			m.projects.narrowTo(*n)
+			m.entries.narrowing = *n
 		}
 	case projectsPaneID:
 		m.projects, cmd = m.projects.Update(msg)
@@ -187,9 +190,28 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 			m.projects.changed, m.clientProjectsOf = false, 0
 			c, _ := m.clients.selected()
 			m.clients.reload(c.ID)
+			m.refreshEntries()
 		}
+		if n := m.projects.narrow; n != nil {
+			m.projects.narrow = nil
+			m = m.focusOn(entriesPaneID)
+			m.entries.narrowing = *n
+		}
+	case entriesPaneID:
+		m.entries, cmd = m.entries.Update(msg)
 	}
 	return m, cmd
+}
+
+// refreshEntries fetches what Entries is narrowed to again, after Clients
+// or Projects were written.
+func (m *Model) refreshEntries() {
+	n, err := m.entries.narrowing.refresh(m.svc)
+	if err != nil {
+		m.projects.notices = append(m.projects.notices, notice{err.Error(), noticeError})
+		return
+	}
+	m.entries.narrowing = n
 }
 
 // fitLists scrolls each list to fit its pane.
@@ -257,19 +279,17 @@ func (m Model) body() string {
 	left := lipgloss.JoinVertical(lipgloss.Left,
 		renderPane("[1] Clients", m.clients.position(), m.clients.View(leftText),
 			l.leftWidth, l.clientsHeight, m.focus == clientsPaneID),
-		renderPane("[2] Projects", m.projects.position(), m.projects.View(leftText),
+		renderPane(m.projects.narrowing.breadcrumb("[2] Projects"), m.projects.position(), m.projects.View(leftText),
 			l.leftWidth, l.projectsHeight, m.focus == projectsPaneID),
 	)
 	right := lipgloss.JoinVertical(lipgloss.Left,
-		renderPane("[3] Entries", "", dimStyle.Render(wrap(entriesPlaceholder, rightText)),
+		renderPane(m.entries.narrowing.breadcrumb("[3] Entries"), "", m.entries.View(rightText),
 			l.rightWidth, l.entriesHeight, m.focus == entriesPaneID),
 		renderPane("Detail", "", m.detail(rightText, paneTextHeight(l.detailHeight)),
 			l.rightWidth, l.detailHeight, false),
 	)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
 }
-
-const entriesPlaceholder = "Time tracking is coming. For now, set up Clients in [1] and Projects in [2]."
 
 // bindings is the keys that apply to what is on screen, for the help line.
 func (m Model) bindings() []key.Binding {
@@ -279,6 +299,8 @@ func (m Model) bindings() []key.Binding {
 		paneHelp = m.clients.help()
 	case projectsPaneID:
 		paneHelp = m.projects.help()
+	case entriesPaneID:
+		paneHelp = m.entries.help()
 	}
 	switch {
 	case m.dialog != nil:

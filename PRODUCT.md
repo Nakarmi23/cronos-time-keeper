@@ -77,8 +77,16 @@ built once in its final home.
   Lists scroll inside their pane with vim motions and show the cursor's
   position. The focused pane has a bright border and the others are dim,
   in the terminal's own colours. Each pane keeps its search, archived
-  toggle and add and edit forms (which still take over the screen), and
-  `enter` on a Client shows its Projects.
+  toggle and add and edit forms (which still take over the screen).
+  **Narrowing** is explicit: Clients has **All** and **Personal** rows
+  pinned above the Clients, and `enter` on one of them, or on a Client,
+  narrows Projects and Entries to it and focuses Projects; `enter` on a
+  Project narrows Entries to it and focuses Entries. Moving the cursor
+  never changes another pane. The narrowing shows as a breadcrumb in the
+  pane's title, as in `[2] Projects · Acme` or `[3] Entries · Acme › Site`,
+  and `x` clears it. Narrowing to an archived Client shows its archived
+  Projects until the narrowing ends. A narrowed pane with nothing in it
+  says what it is narrowed to and that `x` clears it.
 - **The database** is created automatically on first run, and a config file
   holds preferences.
 
@@ -98,6 +106,7 @@ built once in its final home.
 | TUI Track view with Clients and Projects panes | Done    |
 | TUI lists that scroll, with vim motions        | Done    |
 | TUI Detail pane for Clients and Projects       | Done    |
+| TUI narrowing from the Clients pane            | Done    |
 | TUI popups                                     | In progress |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
@@ -180,7 +189,8 @@ focused pane, wrapping onto more lines when they don't fit.
 ### Lists
 
 Clients and Projects scroll inside their pane, keeping the cursor in view,
-and show its position in the bottom border, such as `12 of 240`.
+and show its position in the bottom border, such as `12 of 240`. Clients
+counts its All and Personal rows too, and starts on the first Client.
 
 | Key                   | Action                                  |
 | --------------------- | --------------------------------------- |
@@ -195,7 +205,7 @@ and show its position in the bottom border, such as `12 of 240`.
 | --------------- | --------------------------------------------- |
 | `n`             | Add a Client                                  |
 | `e`             | Edit the selected Client                      |
-| `enter`         | Focus Projects, filtered to the selected Client's Projects (archived ones too, for an archived Client) |
+| `enter`         | Narrow Projects and Entries to the selected Client, All or Personal, and focus Projects (an archived Client's archived Projects are shown until the narrowing ends) |
 | `a`             | Archive the selected Client and its active Projects |
 | `r`             | Restore the selected Client                   |
 | `d`             | Delete the selected Client, after confirming in a dialog |
@@ -207,16 +217,22 @@ and show its position in the bottom border, such as `12 of 240`.
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
 | `n`             | Add a Project                                 |
-| `e` / `enter`   | Edit or move the selected Project             |
+| `e`             | Edit or move the selected Project             |
+| `enter`         | Narrow Entries to the selected Project and focus Entries |
 | `a`             | Archive the selected Project                  |
 | `r`             | Restore the selected Project (its Client must not be archived) |
 | `d`             | Delete the selected Project, after confirming in a dialog |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `v`             | Show or hide archived Projects                |
-| `c`             | Filter by Client: each Client in turn, then Personal Projects, then all (archived Clients only while archived Projects are shown) |
-| `x`             | Clear the Client filter                       |
+| `x`             | Clear the narrowing                           |
 
-The Entries pane has no keys of its own until time tracking lands.
+### Entries pane
+
+| Key             | Action                                        |
+| --------------- | --------------------------------------------- |
+| `x`             | Clear the narrowing                           |
+
+The Entries pane has no other keys until time tracking lands.
 
 In the add and edit forms, `tab`/`↓` and `shift+tab`/`↑` move between fields,
 `enter` saves and `esc` cancels. On a choice, such as a Project's Client or

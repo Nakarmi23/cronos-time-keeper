@@ -1,0 +1,178 @@
+package ui_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+// rowLine is the index of the screen line with a Clients or Projects row
+// whose first cell is name, or -1.
+func (u *tui) rowLine(name string) int {
+	for i, line := range strings.Split(u.screen(), "\n") {
+		if strings.Contains(line, "│   "+name+" ") || strings.Contains(line, "│ > "+name+" ") {
+			return i
+		}
+	}
+	return -1
+}
+
+func TestClientsShowsAllAndPersonalAboveTheClients(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	all, personal, acme := u.rowLine("All"), u.rowLine("Personal"), u.rowLine("Acme")
+	if !(all < personal && personal < acme) {
+		t.Errorf("rows All, Personal and Acme on lines %d, %d and %d, want All first, then Personal, then Acme:\n%s",
+			all, personal, acme, u.screen())
+	}
+	u.assertShows("3 of 4")
+
+	u.press("g", "g")
+	u.assertShows("1 of 4")
+}
+
+func TestEnterOnAClientNarrowsProjectsAndEntries(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("j", "enter")
+
+	u.assertShows("[2] Projects · Globex", "[3] Entries · Globex", "Portal")
+	u.assertHides("Site", "Blog")
+	u.assertFocus("Projects")
+}
+
+func TestEnterOnPersonalNarrowsToPersonalProjects(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("k", "enter")
+
+	u.assertShows("[2] Projects · Personal", "[3] Entries · Personal", "Blog")
+	u.assertHides("Site", "Portal")
+	u.assertFocus("Projects")
+}
+
+func TestEnterOnAllNarrowsToEveryProject(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("j", "enter", "1", "g", "g", "enter")
+
+	u.assertShows("[2] Projects · All", "[3] Entries · All", "Site", "Portal", "Blog")
+	u.assertFocus("Projects")
+}
+
+func TestEnterOnAProjectNarrowsEntries(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("enter", "enter")
+
+	u.assertShows("[2] Projects · Acme", "[3] Entries · Acme › Site")
+	u.assertFocus("Entries")
+	u.assertHides(`Edit project`)
+
+	u.press("2", "x", "G", "enter")
+	u.assertShows("[3] Entries · Personal › Blog")
+}
+
+func TestMovingTheCursorChangesNoOtherPane(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("j", "k", "k", "k")
+	u.assertShows("[2] Projects ─", "[3] Entries ─", "Site", "Portal", "Blog")
+
+	u.press("j", "j", "enter", "j", "k")
+	u.assertShows("[2] Projects · Acme", "[3] Entries · Acme ─")
+}
+
+func TestXClearsTheFocusedPanesNarrowing(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("enter", "enter")
+	u.assertShows("x clear narrowing")
+	u.press("x")
+	u.assertShows("[3] Entries ─", "[2] Projects · Acme")
+
+	u.press("2", "x")
+	u.assertShows("[2] Projects ─", "Site", "Portal", "Blog")
+	u.assertHides("x clear narrowing")
+}
+
+func TestNarrowingToAnArchivedClientShowsItsArchivedProjects(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	if _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
+		t.Fatal(err)
+	}
+	u := start(t, svc)
+
+	u.press("v", "g", "g", "j", "j", "enter")
+	u.assertShows("[2] Projects · Acme")
+	u.assertRow("Site", "Acme", "archived")
+
+	u.press("x")
+	u.assertHides("Site")
+	u.assertShows("[2] Projects ─", "Portal", "Blog")
+}
+
+func TestNarrowingElsewhereAfterAnArchivedClientHidesArchivedProjectsAgain(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	if _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
+		t.Fatal(err)
+	}
+	u := start(t, svc)
+
+	u.press("v", "g", "g", "j", "j", "enter", "1", "g", "g", "enter")
+
+	u.assertShows("[2] Projects · All", "Portal", "Blog")
+	u.assertHides("Site")
+}
+
+func TestClearingKeepsArchivedProjectsShownIfTheyWereAlready(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	if _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
+		t.Fatal(err)
+	}
+	u := start(t, svc)
+
+	u.press("2", "v", "1", "v", "g", "g", "j", "j", "enter", "x")
+
+	u.assertRow("Site", "Acme", "archived")
+}
+
+func TestAnEmptyNarrowedPaneSaysWhatItIsNarrowedTo(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	site, err := svc.ResolveProject(context.Background(), "site", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ArchiveProject(context.Background(), site.ID); err != nil {
+		t.Fatal(err)
+	}
+	u := start(t, svc)
+
+	u.press("enter")
+	u.assertShows(`No active Projects for "Acme". Press n to add one, or x to show every Project.`)
+
+	u.press("1", "j", "enter", "enter")
+	u.assertShows(`No Entries for "Globex › Portal" yet. Press x to show every Entry.`)
+}
+
+func TestProjectsAnswerToEOnlyForEditing(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t)).press("2")
+
+	u.assertShows("e edit", "enter entries")
+	u.assertHides("e/enter", "c client filter")
+
+	u.press("c")
+	u.assertShows("[2] Projects ─", "Site", "Portal", "Blog")
+	u.press("e")
+	u.assertShows(`Edit project "Site"`)
+}
+
+func TestNarrowingFollowsARenamedClientAndForgetsADeletedProject(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("j", "enter", "enter", "1", "e").typeText(" Corp").press("enter")
+	u.assertShows("[2] Projects · Globex Corp", "[3] Entries · Globex Corp › Portal")
+
+	u.press("2", "d", "y")
+	u.assertShows("[3] Entries · Globex Corp ─")
+}

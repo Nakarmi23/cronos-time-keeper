@@ -33,14 +33,14 @@ type clientsPane struct {
 	showArchived bool
 	hasArchived  bool // whether any Client is archived, when none are shown
 	search       textinput.Model
-	scroll       scroller // the cursor, an index into visible(), and the rows in view
+	scroll       scroller // the cursor, an index into rows(), and the rows in view
 	form         clientForm
 	notices      []notice
 	// asking is a question for the root model to put to the user. It is
 	// answered with a message to Update.
 	asking *confirmDialog
-	// openProjects asks the root model to show this Client's Projects.
-	openProjects *service.Client
+	// narrow asks the root model to narrow Projects and Entries to this.
+	narrow *narrowing
 	// changed tells the root model that Clients were written, so other
 	// panes may need reloading.
 	changed bool
@@ -58,7 +58,28 @@ func newClientsPane(svc *service.Service, defaultCurrency string) clientsPane {
 	search.Placeholder = "name or slug"
 	t := clientsPane{svc: svc, defaultCurrency: defaultCurrency, search: search}
 	t.reload(0)
+	t.toFirstClient()
 	return t
+}
+
+// pinnedRows is how many rows are pinned above the Clients: All, then
+// Personal.
+const pinnedRows = 2
+
+// rows is how many rows the pane lists: the pinned ones and the visible
+// Clients.
+func (t clientsPane) rows() int {
+	return pinnedRows + len(t.visible())
+}
+
+// toFirstClient puts the cursor on the first visible Client, or on All
+// when there is none.
+func (t *clientsPane) toFirstClient() {
+	if len(t.visible()) == 0 {
+		t.scroll.moveTo(0)
+		return
+	}
+	t.scroll.moveTo(pinnedRows)
 }
 
 // capturesKeys is whether keys go into a text field, so letters like q are
@@ -92,13 +113,13 @@ func (t *clientsPane) reload(id int64) {
 	}
 	for i, c := range t.visible() {
 		if c.ID == id {
-			t.scroll.moveTo(i)
+			t.scroll.moveTo(pinnedRows + i)
 			break
 		}
 	}
 	// Keep the cursor on a row, as selected depends on it, until the
 	// next fit.
-	t.scroll.fit(len(t.visible()), t.scroll.height)
+	t.scroll.fit(t.rows(), t.scroll.height)
 }
 
 // visible is the loaded Clients that match the search, by name or Slug,
@@ -117,12 +138,27 @@ func (t clientsPane) visible() []service.Client {
 	return matches
 }
 
+// selected is the Client the cursor is on, if it is on one rather than a
+// pinned row.
 func (t clientsPane) selected() (service.Client, bool) {
-	visible := t.visible()
-	if len(visible) == 0 {
+	visible, i := t.visible(), t.scroll.cursor-pinnedRows
+	if i < 0 || i >= len(visible) {
 		return service.Client{}, false
 	}
-	return visible[t.scroll.cursor], true
+	return visible[i], true
+}
+
+// narrowing is what the row the cursor is on narrows Projects and Entries
+// to: All, Personal or a Client.
+func (t clientsPane) narrowing() narrowing {
+	switch t.scroll.cursor {
+	case 0:
+		return narrowing{to: narrowAll}
+	case 1:
+		return narrowToClient(nil)
+	}
+	c, _ := t.selected()
+	return narrowToClient(&c)
 }
 
 func (t clientsPane) Update(msg tea.Msg) (clientsPane, tea.Cmd) {
@@ -145,7 +181,7 @@ func (t clientsPane) updateBrowse(msg tea.Msg) (clientsPane, tea.Cmd) {
 		return t, nil
 	}
 	c, hasSelection := t.selected()
-	if t.scroll.update(press, len(t.visible())) {
+	if t.scroll.update(press, t.rows()) {
 		return t, nil
 	}
 	switch {
@@ -162,11 +198,12 @@ func (t clientsPane) updateBrowse(msg tea.Msg) (clientsPane, tea.Cmd) {
 	case key.Matches(press, keys.add):
 		t.mode, t.notices = editing, nil
 		t.form = newClientForm(nil, t.defaultCurrency)
-	case key.Matches(press, keys.editClient) && hasSelection:
+	case key.Matches(press, keys.edit) && hasSelection:
 		t.mode, t.notices = editing, nil
 		t.form = newClientForm(&c, t.defaultCurrency)
-	case key.Matches(press, keys.openProjects) && hasSelection:
-		t.openProjects = &c
+	case key.Matches(press, keys.narrowProjects):
+		n := t.narrowing()
+		t.narrow = &n
 	case key.Matches(press, keys.archive) && hasSelection:
 		t.archive(c)
 	case key.Matches(press, keys.restore) && hasSelection:
@@ -194,7 +231,7 @@ func (t clientsPane) updateSearch(msg tea.Msg) (clientsPane, tea.Cmd) {
 			t.mode = browsing
 			t.search.Blur()
 			t.search.SetValue("")
-			t.scroll.moveTo(0)
+			t.toFirstClient()
 			return t, nil
 		}
 	}
@@ -202,7 +239,7 @@ func (t clientsPane) updateSearch(msg tea.Msg) (clientsPane, tea.Cmd) {
 	var cmd tea.Cmd
 	t.search, cmd = t.search.Update(msg)
 	if t.search.Value() != before {
-		t.scroll.moveTo(0)
+		t.toFirstClient()
 	}
 	return t, cmd
 }
@@ -323,7 +360,7 @@ func (t clientsPane) help() []key.Binding {
 		return []key.Binding{keys.save, keys.nextField, keys.prevField, keys.cancel}
 	}
 	bindings := []key.Binding{keys.up, keys.down, keys.top, keys.halfPageDown, keys.pageDown,
-		keys.add, keys.editClient, keys.openProjects, keys.archive,
+		keys.add, keys.edit, keys.narrowProjects, keys.archive,
 		keys.restore, keys.del, keys.search, keys.showArchived}
 	if t.search.Value() != "" {
 		bindings = append(bindings, keys.clearSearch)
@@ -331,11 +368,12 @@ func (t clientsPane) help() []key.Binding {
 	return bindings
 }
 
-// View is the pane's content: the search, the list and notices. The form,
-// while open, is shown on its own by formView.
+// View is the pane's content: the search, the list, what to say when it
+// lists no Clients, and notices. The form, while open, is shown on its own
+// by formView.
 func (t clientsPane) View(width int) string {
 	above, below := t.sections(width)
-	return stackList(above, t.table(width), below)
+	return stackList(above, t.table(), below)
 }
 
 // sections is what the pane shows above and below its list.
@@ -343,50 +381,58 @@ func (t clientsPane) sections(width int) (above, below []string) {
 	if t.mode == searching || t.search.Value() != "" {
 		above = append(above, t.search.View())
 	}
+	if empty := t.empty(); empty != "" {
+		below = append(below, dimStyle.Render(wrap(empty, width)))
+	}
 	if len(t.notices) > 0 {
 		below = append(below, wrap(renderNotices(t.notices), width))
 	}
 	return above, below
 }
 
+// empty is what to say under the pinned rows when no Clients are listed.
+func (t clientsPane) empty() string {
+	switch {
+	case len(t.clients) == 0 && (t.showArchived || !t.hasArchived):
+		return "No Clients yet. Press n to add one."
+	case len(t.clients) == 0:
+		return "No active Clients. Press n to add one, or v to show archived ones."
+	case len(t.visible()) == 0:
+		return fmt.Sprintf("No Clients match %q.", strings.TrimSpace(t.search.Value()))
+	}
+	return ""
+}
+
 // fit scrolls the list to fit a pane with room for content width columns
 // wide and height lines tall.
 func (t *clientsPane) fit(width, height int) {
 	above, below := t.sections(width)
-	t.scroll.fit(len(t.visible()), tableRows(height, above, below))
+	t.scroll.fit(t.rows(), tableRows(height, above, below))
 }
 
 // position is the footer for the pane, such as "12 of 240".
 func (t clientsPane) position() string {
-	return t.scroll.position(len(t.visible()))
+	return t.scroll.position(t.rows())
 }
 
 func (t clientsPane) formView() string {
 	return t.form.View()
 }
 
-// table renders the visible Clients, one per row, with the selected one
-// marked and archived ones dimmed.
-func (t clientsPane) table(width int) string {
+// table renders the pinned rows, then the visible Clients, one per row,
+// with the selected one marked and archived ones dimmed.
+func (t clientsPane) table() string {
 	visible := t.visible()
-	var empty string // what to say instead of an empty list
-	switch {
-	case len(t.clients) == 0 && (t.showArchived || !t.hasArchived):
-		empty = "No Clients yet. Press n to add one."
-	case len(t.clients) == 0:
-		empty = "No active Clients. Press n to add one, or v to show archived ones."
-	case len(visible) == 0:
-		empty = fmt.Sprintf("No Clients match %q.", strings.TrimSpace(t.search.Value()))
-	}
-	if empty != "" {
-		return dimStyle.Render(wrap(empty, width))
-	}
-
 	header := []string{"NAME", "CURRENCY"}
 	if t.showArchived {
 		header = append(header, "STATUS")
 	}
-	var rows [][]string
+	rows := [][]string{{"All", ""}, {"Personal", ""}}
+	if t.showArchived {
+		for i := range rows {
+			rows[i] = append(rows[i], "")
+		}
+	}
 	for _, c := range visible {
 		row := []string{c.Name, c.Currency}
 		if t.showArchived {
@@ -402,6 +448,8 @@ func (t clientsPane) table(width int) string {
 	if t.mode == searching {
 		cursor = -1
 	}
-	from, to := t.scroll.window(len(visible))
-	return renderTable(header, rows, from, to, cursor, func(r int) bool { return visible[r].Archived() })
+	from, to := t.scroll.window(len(rows))
+	return renderTable(header, rows, from, to, cursor, func(r int) bool {
+		return r >= pinnedRows && visible[r-pinnedRows].Archived()
+	})
 }
