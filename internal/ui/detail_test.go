@@ -204,3 +204,31 @@ func TestDetailSumsUpOnlyWhatIsListed(t *testing.T) {
 
 	u.assertDetail("1 Client and 0 Projects listed")
 }
+
+// assertDetailOrder checks that the Detail pane's fields come in the order
+// of labels, one per line after the title.
+func (u *tui) assertDetailOrder(labels ...string) {
+	u.t.Helper()
+	var got []string
+	for _, line := range u.detailLines()[1:] {
+		for _, l := range labels {
+			if strings.HasPrefix(line, l+"  ") {
+				got = append(got, l)
+			}
+		}
+	}
+	if strings.Join(got, ", ") != strings.Join(labels, ", ") {
+		u.t.Errorf("Detail fields are in the order %q, want %q:\n%s", got, labels, strings.Join(u.detailLines(), "\n"))
+	}
+}
+
+func TestDetailListsReferencesFirstAndNotesLast(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", Notes: "Pays on the 1st"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+	u := start(t, svc)
+
+	u.assertDetailOrder("ID", "Slug", "Currency", "Default Rate", "Projects", "Notes")
+	u.press("2")
+	u.assertDetailOrder("ID", "Slug", "Client", "Billable", "Rate", "Currency")
+}
