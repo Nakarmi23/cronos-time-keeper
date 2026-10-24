@@ -85,7 +85,8 @@ built once in its final home.
   never changes another pane. The narrowing shows as a breadcrumb in the
   pane's title, as in `[2] Projects · Acme` or `[3] Entries · Acme › Site`,
   and `x` clears it. Narrowing to an archived Client shows its archived
-  Projects until the narrowing ends. A narrowed pane with nothing in it
+  Projects, and ending that narrowing hides them again unless they were
+  already shown. A narrowed pane with nothing in it
   says what it is narrowed to and that `x` clears it.
 - **The database** is created automatically on first run, and a config file
   holds preferences.
