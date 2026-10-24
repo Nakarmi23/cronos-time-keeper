@@ -214,7 +214,7 @@ counts its All and Personal rows too, and starts on All.
 | `r`             | Restore the selected Client                   |
 | `d`             | Delete the selected Client, after confirming in a dialog |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
-| `v`             | Show or hide archived Clients                 |
+| `.`             | Show or hide archived Clients                 |
 
 ### Projects pane
 
@@ -227,7 +227,7 @@ counts its All and Personal rows too, and starts on All.
 | `r`             | Restore the selected Project (its Client must not be archived) |
 | `d`             | Delete the selected Project, after confirming in a dialog |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
-| `v`             | Show or hide archived Projects                |
+| `.`             | Show or hide archived Projects                |
 | `x`             | Clear the narrowing, in Entries too           |
 
 ### Entries pane

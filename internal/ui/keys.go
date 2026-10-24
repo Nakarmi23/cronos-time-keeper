@@ -75,7 +75,7 @@ var keys = keyMap{
 	archive:        key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "archive")),
 	restore:        key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restore")),
 	del:            key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")),
-	showArchived:   key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "show archived")),
+	showArchived:   key.NewBinding(key.WithKeys("."), key.WithHelp(".", "show archived")),
 	search:         key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search")),
 	clearSearch:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear search")),
 

@@ -114,7 +114,7 @@ func TestNarrowingToAnArchivedClientShowsItsArchivedProjects(t *testing.T) {
 	}
 	u := start(t, svc)
 
-	u.press("v", "g", "g", "j", "j", "enter", "2")
+	u.press(".", "g", "g", "j", "j", "enter", "2")
 	u.assertShows("[2] Projects · Acme")
 	u.assertRow("Site", "Acme", "archived")
 
@@ -130,7 +130,7 @@ func TestNarrowingElsewhereAfterAnArchivedClientHidesArchivedProjectsAgain(t *te
 	}
 	u := start(t, svc)
 
-	u.press("v", "g", "g", "j", "j", "enter", "1", "g", "g", "enter")
+	u.press(".", "g", "g", "j", "j", "enter", "1", "g", "g", "enter")
 
 	u.assertShows("[2] Projects ─", "Portal", "Blog")
 	u.assertHides("Site")
@@ -143,7 +143,7 @@ func TestClearingKeepsArchivedProjectsShownIfTheyWereAlready(t *testing.T) {
 	}
 	u := start(t, svc)
 
-	u.press("2", "v", "1", "v", "g", "g", "j", "j", "enter", "2", "x")
+	u.press("2", ".", "1", ".", "g", "g", "j", "j", "enter", "2", "x")
 
 	u.assertRow("Site", "Acme", "archived")
 }

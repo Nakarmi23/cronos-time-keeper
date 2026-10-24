@@ -398,7 +398,7 @@ func (t clientsPane) empty() string {
 	case len(t.clients) == 0 && (t.showArchived || !t.hasArchived):
 		return "No Clients yet. Press n to add one."
 	case len(t.clients) == 0:
-		return "No active Clients. Press n to add one, or v to show archived ones."
+		return "No active Clients. Press n to add one, or . to show archived ones."
 	case len(t.visible()) == 0:
 		return fmt.Sprintf("No Clients match %q.", strings.TrimSpace(t.search.Value()))
 	}

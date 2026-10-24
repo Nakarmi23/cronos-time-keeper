@@ -60,8 +60,8 @@ func TestEmptyPanesMentionArchivedItems(t *testing.T) {
 
 	u := start(t, svc)
 
-	u.assertShows("No active Clients. Press n to add one, or v to show archived ones.",
-		"No active Projects. Press n to add one, or v to show archived ones.")
+	u.assertShows("No active Clients. Press n to add one, or . to show archived ones.",
+		"No active Projects. Press n to add one, or . to show archived ones.")
 }
 
 func TestNumberKeysFocusPanes(t *testing.T) {
@@ -154,9 +154,9 @@ func TestListsFitBesideTheWideEntriesPane(t *testing.T) {
 	}
 	u := start(t, svc)
 
-	u.press("v")
+	u.press(".")
 	u.assertRow("Initech", "USD", "archived")
-	u.press("2", "v")
+	u.press("2", ".")
 	u.assertRow("Portal", "Initech", "archived")
 }
 
@@ -169,4 +169,26 @@ func TestLongRowsAreCutOffInsideTheirPane(t *testing.T) {
 	u.assertRow("Initech Holdings International", "…", "││")
 	u.press("2")
 	u.assertRow("Customer Self-Service Portal", "…", "││")
+}
+
+func TestDotTogglesArchivedItemsAndVDoesNot(t *testing.T) {
+	svc := newService(t)
+	c := mustCreateClient(t, svc, service.NewClient{Name: "Initech", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Portal", ClientID: c.ID})
+	if _, _, err := svc.ArchiveClient(t.Context(), c.ID); err != nil {
+		t.Fatal(err)
+	}
+	u := start(t, svc)
+
+	u.press("v")
+	u.assertHides("Initech")
+	u.press(".")
+	u.assertRow("Initech", "USD", "archived")
+	u.press(".")
+	u.assertHides("Initech")
+
+	u.press("2", "v")
+	u.assertHides("Portal")
+	u.press(".")
+	u.assertRow("Portal", "Initech", "archived")
 }
