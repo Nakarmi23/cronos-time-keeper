@@ -82,16 +82,28 @@ func TestMovingTheCursorChangesNoOtherPane(t *testing.T) {
 	u.assertShows("[2] Projects · Acme", "[3] Entries · Acme ─")
 }
 
-func TestXClearsTheFocusedPanesNarrowing(t *testing.T) {
+func TestXInEntriesWidensOneLevelAtATime(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
 
 	u.press("j", "j", "enter", "enter")
-	u.assertShows("x clear narrowing")
+	u.assertShows("[3] Entries · Acme › Site", "x widen to Acme")
+
+	u.press("x")
+	u.assertShows("[3] Entries · Acme ─", "[2] Projects · Acme", "x clear narrowing")
+
 	u.press("x")
 	u.assertShows("[3] Entries ─", "[2] Projects · Acme")
+	u.assertHides("x clear narrowing", "x widen")
+}
 
-	u.press("2", "x")
-	u.assertShows("[2] Projects ─", "Site", "Portal", "Blog")
+func TestXInProjectsClearsEntriesToo(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("j", "j", "enter", "enter", "2")
+	u.assertShows("x clear narrowing")
+	u.press("x")
+
+	u.assertShows("[2] Projects ─", "[3] Entries ─", "Site", "Portal", "Blog")
 	u.assertHides("x clear narrowing")
 }
 
@@ -154,7 +166,7 @@ func TestAnEmptyNarrowedPaneSaysWhatItIsNarrowedTo(t *testing.T) {
 	u.assertShows(`No Projects for "Acme" match "zz". Press esc to clear the search, or x to show every Project.`)
 
 	u.press("1", "j", "enter", "enter")
-	u.assertShows(`No Entries for "Globex › Portal" yet. Press x to show every Entry.`)
+	u.assertShows(`No Entries for "Globex › Portal" yet. Press x to widen to Globex.`)
 }
 
 func TestProjectsAnswerToEOnlyForEditing(t *testing.T) {

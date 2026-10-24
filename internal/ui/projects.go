@@ -39,6 +39,9 @@ type projectsPane struct {
 	changed bool
 	// narrow asks the root model to narrow Entries to this.
 	narrow *narrowing
+	// cleared tells the root model the narrowing was cleared with x, so
+	// Entries', which came from it, is cleared too.
+	cleared bool
 }
 
 // deleteProjectMsg answers the question whether to delete project.
@@ -191,7 +194,7 @@ func (t projectsPane) updateBrowse(msg tea.Msg) (projectsPane, tea.Cmd) {
 		n := narrowToProject(p)
 		t.narrow = &n
 	case key.Matches(press, keys.clearNarrowing) && t.narrowing.on():
-		t.notices = nil
+		t.notices, t.cleared = nil, true
 		t.endNarrowing()
 		t.reload(p.ID)
 	case key.Matches(press, keys.add):
