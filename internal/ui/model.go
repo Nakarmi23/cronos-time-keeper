@@ -231,7 +231,7 @@ func (m Model) body() string {
 	right := lipgloss.JoinVertical(lipgloss.Left,
 		renderPane("[3] Entries", "", dimStyle.Render(wrap(entriesPlaceholder, rightText)),
 			l.rightWidth, l.entriesHeight, m.focus == entriesPaneID),
-		renderPane("Detail", "", m.detail(rightText),
+		renderPane("Detail", "", m.detail(rightText, paneTextHeight(l.detailHeight)),
 			l.rightWidth, l.detailHeight, false),
 	)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)

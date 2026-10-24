@@ -28,15 +28,15 @@ type clientsPane struct {
 	svc             *service.Service
 	defaultCurrency string
 
-	mode          listMode
-	clients       []service.Client // as loaded, before the search
-	showArchived  bool
-	hasArchived   bool                   // whether any Client is archived, when none are shown
-	projectCounts map[int64]projectCount // by Client ID, for the Detail pane
-	search        textinput.Model
-	scroll        scroller // the cursor, an index into visible(), and the rows in view
-	form          clientForm
-	notices       []notice
+	mode         listMode
+	clients      []service.Client // as loaded, before the search
+	showArchived bool
+	hasArchived  bool                        // whether any Client is archived, when none are shown
+	projectsOf   map[int64][]service.Project // by Client ID, for the Detail pane
+	search       textinput.Model
+	scroll       scroller // the cursor, an index into visible(), and the rows in view
+	form         clientForm
+	notices      []notice
 	// asking is a question for the root model to put to the user. It is
 	// answered with a message to Update.
 	asking *confirmDialog
@@ -73,7 +73,7 @@ func (t clientsPane) editing() bool {
 	return t.mode == editing
 }
 
-// reload fetches the Clients and their Project counts again and keeps the
+// reload fetches the Clients and their Projects again and keeps the
 // one with id selected, if it is still listed.
 func (t *clientsPane) reload(id int64) {
 	clients, err := t.svc.ListClients(context.Background(), service.ClientFilter{IncludeArchived: t.showArchived})
@@ -82,7 +82,7 @@ func (t *clientsPane) reload(id int64) {
 		return
 	}
 	t.clients = clients
-	t.countProjects()
+	t.loadProjects()
 	t.hasArchived = false
 	if len(clients) == 0 && !t.showArchived {
 		all, err := t.svc.ListClients(context.Background(), service.ClientFilter{IncludeArchived: true})
@@ -103,25 +103,23 @@ func (t *clientsPane) reload(id int64) {
 	t.scroll.fit(len(t.visible()), t.scroll.height)
 }
 
-// countProjects counts each Client's Projects, archived ones included. If
-// they can't be loaded, the Clients still show, with an error.
-func (t *clientsPane) countProjects() {
-	t.projectCounts = map[int64]projectCount{}
+// loadProjects fetches each Client's Projects, archived ones included,
+// active ones first. If they can't be loaded, the Clients still show, with
+// an error.
+func (t *clientsPane) loadProjects() {
+	t.projectsOf = map[int64][]service.Project{}
 	projects, err := t.svc.ListProjects(context.Background(), service.ProjectFilter{IncludeArchived: true})
 	if err != nil {
 		t.notices = append(t.notices, notice{err.Error(), noticeError})
 		return
 	}
-	for _, p := range projects {
-		if p.Personal() {
-			continue
+	// Projects come sorted by name, so each group stays so.
+	for _, archived := range []bool{false, true} {
+		for _, p := range projects {
+			if !p.Personal() && p.Archived() == archived {
+				t.projectsOf[p.Client.ID] = append(t.projectsOf[p.Client.ID], p)
+			}
 		}
-		n := t.projectCounts[p.Client.ID]
-		n.total++
-		if p.Archived() {
-			n.archived++
-		}
-		t.projectCounts[p.Client.ID] = n
 	}
 }
 

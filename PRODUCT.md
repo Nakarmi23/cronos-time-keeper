@@ -64,11 +64,13 @@ built once in its final home.
   a placeholder until time tracking lands, above **Detail**, which follows
   the cursor in the focused pane. It heads with the name, whether it is a
   Client or Project, its Slug and ID, then lists its fields in two columns
-  (one in a narrow terminal) with any notes below: a Client's Currency,
-  Default Rate and number of Projects, or a Project's Client (or
-  Personal), Billable, Currency and Rate with where it comes from (its
-  own, its Client's Default Rate, or "not billable yet"). With no row selected it sums up what is
-  listed, and with Entries focused it gives a hint, so it is never blank.
+  (one in a narrow terminal) with any notes below. A Client shows its
+  Currency and Default Rate, then lists its Projects in columns, archived
+  ones dimmed and last, with `+N more` when they don't all fit. A Project
+  shows its Client (or Personal), Billable, Currency and Rate with where it
+  comes from (its own, its Client's Default Rate, or "not billable yet").
+  With no row selected it sums up what is listed, and with Entries focused
+  it gives a hint, so it is never blank.
   Lists scroll inside their pane with vim motions and show the cursor's
   position. The focused pane has a bright border and the others are dim,
   in the terminal's own colours. Each pane keeps its search, archived
