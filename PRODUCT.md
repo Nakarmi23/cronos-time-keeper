@@ -162,7 +162,7 @@ run only.
 | Key                | What it does                                  | Values                      | Default  |
 | ------------------ | --------------------------------------------- | --------------------------- | -------- |
 | `default_currency` | Currency for new Clients and Personal Projects without `--currency` | Any ISO 4217 code, e.g. NPR | `USD`    |
-| `date_format`      | How dates are shown: `2026-10-24`, `24/10/2026` or `10/24/2026` | `iso`, `dmy`, `mdy`         | `iso`    |
+| `date_format`      | How dates are shown: `2026-10-24`, `24/10/2026` or `10/24/2026`, followed by the time, e.g. `14:05` | `iso`, `dmy`, `mdy`         | `iso`    |
 | `week_start`       | First day of the week (not used yet)          | `monday` … `sunday`         | `monday` |
 
 ## Keybindings
