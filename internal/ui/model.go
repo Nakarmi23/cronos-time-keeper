@@ -177,7 +177,6 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 		}
 		if n := m.clients.narrow; n != nil {
 			m.clients.narrow = nil
-			m = m.focusOn(projectsPaneID)
 			m.projects.narrowTo(*n)
 			m.entries.narrowing = *n
 		}
@@ -194,7 +193,6 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 		}
 		if n := m.projects.narrow; n != nil {
 			m.projects.narrow = nil
-			m = m.focusOn(entriesPaneID)
 			m.entries.narrowing = *n
 		}
 		if m.projects.cleared {

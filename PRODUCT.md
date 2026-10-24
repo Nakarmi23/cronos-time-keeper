@@ -80,9 +80,9 @@ built once in its final home.
   toggle and add and edit forms (which still take over the screen).
   **Narrowing** is explicit: Clients has **All** and **Personal** rows
   pinned above the Clients, and starts on All, with nothing narrowed.
-  `enter` on Personal or a Client narrows Projects and Entries to it and
-  focuses Projects, and `enter` on All clears the narrowing in both;
-  `enter` on a Project narrows Entries to it and focuses Entries. Moving the cursor
+  `enter` on Personal or a Client narrows Projects and Entries to it, and
+  `enter` on All clears the narrowing in both; `enter` on a Project
+  narrows Entries to it. Focus stays where it is, and moving the cursor
   never changes another pane. The narrowing shows as a breadcrumb in the
   pane's title, as in `[2] Projects · Acme` or `[3] Entries · Acme › Site`,
   and `x` clears it: in Projects, it clears Entries too, and in Entries
@@ -209,7 +209,7 @@ counts its All and Personal rows too, and starts on All.
 | --------------- | --------------------------------------------- |
 | `n`             | Add a Client                                  |
 | `e`             | Edit the selected Client                      |
-| `enter`         | Narrow Projects and Entries to the selected Client or Personal, or on All clear their narrowing, and focus Projects (an archived Client's archived Projects are shown until the narrowing ends) |
+| `enter`         | Narrow Projects and Entries to the selected Client or Personal, or on All clear their narrowing (an archived Client's archived Projects are shown until the narrowing ends) |
 | `a`             | Archive the selected Client and its active Projects |
 | `r`             | Restore the selected Client                   |
 | `d`             | Delete the selected Client, after confirming in a dialog |
@@ -222,7 +222,7 @@ counts its All and Personal rows too, and starts on All.
 | --------------- | --------------------------------------------- |
 | `n`             | Add a Project                                 |
 | `e`             | Edit or move the selected Project             |
-| `enter`         | Narrow Entries to the selected Project and focus Entries |
+| `enter`         | Narrow Entries to the selected Project        |
 | `a`             | Archive the selected Project                  |
 | `r`             | Restore the selected Project (its Client must not be archived) |
 | `d`             | Delete the selected Project, after confirming in a dialog |
