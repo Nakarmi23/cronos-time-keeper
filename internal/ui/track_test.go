@@ -10,8 +10,8 @@ import (
 // a Client's Projects, only Projects offers to narrow Entries, and Entries has
 // nothing to add yet.
 const (
-	clientsFocused  = "enter projects"
-	projectsFocused = "enter entries"
+	clientsFocused  = "enter narrow projects"
+	projectsFocused = "enter narrow entries"
 )
 
 func (u *tui) assertFocus(pane string) {

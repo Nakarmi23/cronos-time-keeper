@@ -68,9 +68,9 @@ var keys = keyMap{
 	add:          key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "add")),
 	edit:         key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edit")),
 	// narrowProjects and narrowEntries narrow the next pane to the row the
-	// cursor is on, and focus it.
-	narrowProjects: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "projects")),
-	narrowEntries:  key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "entries")),
+	// cursor is on, leaving focus where it is.
+	narrowProjects: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "narrow projects")),
+	narrowEntries:  key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "narrow entries")),
 	clearNarrowing: key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "clear narrowing")),
 	archive:        key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "archive")),
 	restore:        key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restore")),

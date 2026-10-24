@@ -296,7 +296,7 @@ func TestEnterOnAClientWithoutProjectsSaysSo(t *testing.T) {
 func TestAddProjectStartsWithTheFilteredClient(t *testing.T) {
 	u := startOnFirstClient(t, twoClientsAndPersonal(t))
 
-	u.press("j", "enter", "n").typeText("Shop").press("enter")
+	u.press("j", "enter", "2", "n").typeText("Shop").press("enter")
 
 	if p := u.project("shop"); p.Personal() || p.Client.Name != "Globex" {
 		t.Errorf("project = %+v, want Globex's", p)
@@ -309,7 +309,7 @@ func TestClientsPaneEditsOnE(t *testing.T) {
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	u := startOnFirstClient(t, svc)
 
-	u.assertShows("e edit", "enter projects")
+	u.assertShows("e edit", "enter narrow projects")
 	u.press("e")
 	u.assertShows(`Edit client "Acme"`)
 }
