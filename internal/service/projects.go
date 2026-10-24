@@ -203,6 +203,20 @@ type ProjectChanges struct {
 // moves counts as archived on its own from then on, so restoring its old
 // Client leaves it archived.
 func (s *Service) UpdateProject(ctx context.Context, id int64, ch ProjectChanges) (Project, []Warning, error) {
+	return s.updateProject(ctx, id, ch, true)
+}
+
+// CheckUpdateProject is what UpdateProject would warn about, or the error
+// it would fail with, without changing anything, as CheckUpdateClient is
+// for Clients.
+func (s *Service) CheckUpdateProject(ctx context.Context, id int64, ch ProjectChanges) ([]Warning, error) {
+	_, warnings, err := s.updateProject(ctx, id, ch, false)
+	return warnings, err
+}
+
+// updateProject is UpdateProject, which only keeps the change if commit is
+// set; otherwise it is rolled back.
+func (s *Service) updateProject(ctx context.Context, id int64, ch ProjectChanges, commit bool) (Project, []Warning, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Project{}, nil, fmt.Errorf("update project: %w", err)
@@ -281,6 +295,9 @@ func (s *Service) UpdateProject(ctx context.Context, id int64, ch ProjectChanges
 		return Project{}, nil, fmt.Errorf("%w by another project: %q", ErrDuplicateSlug, p.Slug)
 	case err != nil:
 		return Project{}, nil, fmt.Errorf("update project: %w", err)
+	}
+	if !commit {
+		return p, warnings, nil
 	}
 	if err := tx.Commit(); err != nil {
 		return Project{}, nil, fmt.Errorf("update project: %w", err)

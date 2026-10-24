@@ -813,3 +813,39 @@ func TestDeleteClientUnknownID(t *testing.T) {
 		t.Errorf("err = %v, want ErrNotFound", err)
 	}
 }
+
+func TestCheckUpdateClientWarnsWithoutChangingAnything(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60.50"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID, Rate: "80.25"})
+
+	warnings, err := svc.CheckUpdateClient(context.Background(), acme.ID, service.ClientChanges{Currency: ptr("JPY")})
+	if err != nil {
+		t.Fatalf("CheckUpdateClient: %v", err)
+	}
+
+	if len(warnings) != 2 || !strings.Contains(warnings[0].Message, "Default Rate") || !strings.Contains(warnings[1].Message, `Project "Site" Rate`) {
+		t.Errorf("warnings = %v, want the Default Rate's and Site's", warnings)
+	}
+	if got := mustResolveClient(t, svc, "acme"); got.Currency != "USD" || got.DefaultRate.String() != "60.50" {
+		t.Errorf("client = %+v, want it unchanged in USD at 60.50", got)
+	}
+	if got := mustResolveProject(t, svc, "site", 0); got.Rate.String() != "80.25" {
+		t.Errorf("project rate = %s, want it unchanged at 80.25", got.Rate)
+	}
+}
+
+func TestCheckUpdateClientFailsAsUpdateClientWould(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+
+	_, err := svc.CheckUpdateClient(context.Background(), acme.ID, service.ClientChanges{Name: ptr("globex")})
+
+	if !errors.Is(err, service.ErrDuplicateName) {
+		t.Errorf("err = %v, want ErrDuplicateName", err)
+	}
+	if got := mustResolveClient(t, svc, "acme"); got.Name != "Acme" {
+		t.Errorf("name = %q, want it unchanged", got.Name)
+	}
+}

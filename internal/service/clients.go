@@ -126,6 +126,20 @@ type ClientChanges struct {
 // Default Rate. The Rates of the Client's Projects keep their numbers the
 // same way, each with a warning.
 func (s *Service) UpdateClient(ctx context.Context, id int64, ch ClientChanges) (Client, []Warning, error) {
+	return s.updateClient(ctx, id, ch, true)
+}
+
+// CheckUpdateClient is what UpdateClient would warn about, or the error it
+// would fail with, without changing anything, so a change can be confirmed
+// before it is made.
+func (s *Service) CheckUpdateClient(ctx context.Context, id int64, ch ClientChanges) ([]Warning, error) {
+	_, warnings, err := s.updateClient(ctx, id, ch, false)
+	return warnings, err
+}
+
+// updateClient is UpdateClient, which only keeps the change if commit is
+// set; otherwise it is rolled back.
+func (s *Service) updateClient(ctx context.Context, id int64, ch ClientChanges, commit bool) (Client, []Warning, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Client{}, nil, fmt.Errorf("update client: %w", err)
@@ -196,6 +210,9 @@ func (s *Service) UpdateClient(ctx context.Context, id int64, ch ClientChanges) 
 			return Client{}, nil, fmt.Errorf("update client: %w", err)
 		}
 		warnings = append(warnings, projectWarnings...)
+	}
+	if !commit {
+		return c, warnings, nil
 	}
 	if err := tx.Commit(); err != nil {
 		return Client{}, nil, fmt.Errorf("update client: %w", err)
