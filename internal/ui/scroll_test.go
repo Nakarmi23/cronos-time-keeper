@@ -160,9 +160,11 @@ func TestColumnsKeepTheirWidthWhileScrolling(t *testing.T) {
 	}
 }
 
-// rowsShown counts the rows on screen whose name starts with prefix.
+// rowsShown counts the list rows on screen whose name starts with prefix,
+// selected or not, leaving out the same name in the Detail pane.
 func (u *tui) rowsShown(prefix string) int {
-	return strings.Count(u.screen(), prefix)
+	s := u.screen()
+	return strings.Count(s, "│   "+prefix) + strings.Count(s, "│ > "+prefix)
 }
 
 // lineWith is the first line of the screen that shows every one of want.

@@ -61,12 +61,17 @@ built once in its final home.
   `[1] Clients`, each with its Currency, above `[2] Projects`, which lists
   every Project with its Client or Personal; names too long for it are cut
   off with `…`. The right column gives most of its height to `[3] Entries`,
-  a placeholder until time tracking lands, above **Detail**, a placeholder
-  for now. Lists scroll inside their pane with vim motions and show the
-  cursor's position. The focused pane has a bright
-  border and the others are dim, in the terminal's own colours. Each pane
-  keeps its search, archived toggle and add and edit forms (which still take
-  over the screen), and `enter` on a Client shows its Projects.
+  a placeholder until time tracking lands, above **Detail**, which follows
+  the cursor in the focused pane: a Client's Currency, Default Rate, notes,
+  Slug and number of Projects, or a Project's Client (or Personal), Rate and
+  where it comes from (its own, its Client's Default Rate, or "not billable
+  yet"), Billable, Currency and Slug. With no row selected it sums up what is
+  listed, and with Entries focused it gives a hint, so it is never blank.
+  Lists scroll inside their pane with vim motions and show the cursor's
+  position. The focused pane has a bright border and the others are dim,
+  in the terminal's own colours. Each pane keeps its search, archived
+  toggle and add and edit forms (which still take over the screen), and
+  `enter` on a Client shows its Projects.
 - **The database** is created automatically on first run, and a config file
   holds preferences.
 
@@ -85,7 +90,8 @@ built once in its final home.
 | Rates, Default Rates and Currencies            | Done    |
 | TUI Track view with Clients and Projects panes | Done    |
 | TUI lists that scroll, with vim motions        | Done    |
-| TUI Detail pane, popups                        | In progress |
+| TUI Detail pane for Clients and Projects       | Done    |
+| TUI popups                                     | In progress |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
 | Rate Snapshots on tracked time                 | Later   |

@@ -231,16 +231,13 @@ func (m Model) body() string {
 	right := lipgloss.JoinVertical(lipgloss.Left,
 		renderPane("[3] Entries", "", dimStyle.Render(wrap(entriesPlaceholder, rightText)),
 			l.rightWidth, l.entriesHeight, m.focus == entriesPaneID),
-		renderPane("Detail", "", dimStyle.Render(wrap(detailPlaceholder, rightText)),
+		renderPane("Detail", "", m.detail(rightText),
 			l.rightWidth, l.detailHeight, false),
 	)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
 }
 
-const (
-	entriesPlaceholder = "Time tracking is coming. For now, set up Clients in [1] and Projects in [2]."
-	detailPlaceholder  = "Details of the selected row will show here."
-)
+const entriesPlaceholder = "Time tracking is coming. For now, set up Clients in [1] and Projects in [2]."
 
 // bindings is the keys that apply to what is on screen, for the help line.
 func (m Model) bindings() []key.Binding {
