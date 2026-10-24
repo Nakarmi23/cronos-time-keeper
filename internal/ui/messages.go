@@ -9,18 +9,18 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// noticeKind is how a notice reads: as news, a warning or an error.
+// noticeKind is how a notice reads: as news or an error.
 type noticeKind int
 
 const (
 	noticeInfo noticeKind = iota
-	noticeWarning
 	noticeError
 )
 
 // notice is a line telling the user what their last action did. A pane
 // leaves its notices for the root model, which shows news in the status
-// bar and warnings and errors in an alert.
+// bar and errors in an alert. Warnings are asked about before a change is
+// made instead, as a confirmDialog.
 type notice struct {
 	text string
 	kind noticeKind
@@ -40,48 +40,30 @@ type statusMessage struct {
 // for messageDuration. A newer message has a new id, so it stays.
 type statusExpiredMsg struct{ id int }
 
-// alert shows warnings and errors in a box over the screen. The root model
-// sends it every key until one dismisses it, so it can't be missed.
+// alert shows errors in a box over the screen. The root model sends it
+// every key until one acknowledges it, so it can't be missed.
 type alert struct {
 	notices []notice
 }
 
-// hasErrors is whether any of the alert's notices is an error, not just a
-// warning.
-func (a alert) hasErrors() bool {
-	for _, n := range a.notices {
-		if n.kind == noticeError {
-			return true
-		}
-	}
-	return false
-}
-
-// help is the keys that dismiss the alert.
+// help is the keys that acknowledge the alert.
 func (a alert) help() []key.Binding {
-	return []key.Binding{keys.dismiss}
+	return []key.Binding{keys.acknowledge}
 }
 
-// View is the alert's box, with its notices wrapped to width.
+// View is the alert's box, with its errors wrapped to width.
 func (a alert) View(width int) string {
-	title, style, box := "Warning", warningStyle, warningBoxStyle
-	if a.hasErrors() {
-		title, style, box = "Error", errorStyle, errorBoxStyle
-	}
+	title := "Error"
 	if len(a.notices) > 1 {
 		title += "s"
 	}
-	lines := []string{headerStyle.Inherit(style).Render(title), ""}
+	lines := []string{headerStyle.Inherit(errorStyle).Render(title), ""}
 	for _, n := range a.notices {
-		s := warningStyle
-		if n.kind == noticeError {
-			s = errorStyle
-		}
-		lines = append(lines, s.Render(wrap(n.text, width)))
+		lines = append(lines, errorStyle.Render(wrap(n.text, width)))
 	}
 	body := strings.Join(lines, "\n")
-	button := focusedButtonStyle.Render(buttonLabel("OK", keys.dismiss))
-	return box.Render(lipgloss.JoinVertical(lipgloss.Left,
+	button := focusedButtonStyle.Render(buttonLabel("Continue", keys.acknowledge))
+	return errorBoxStyle.Render(lipgloss.JoinVertical(lipgloss.Left,
 		body,
 		"",
 		lipgloss.PlaceHorizontal(max(lipgloss.Width(body), lipgloss.Width(button)), lipgloss.Right, button),
@@ -89,8 +71,8 @@ func (a alert) View(width int) string {
 }
 
 // deliverNotices takes the notices the panes left and shows them: news in
-// the status bar, starting the timer that clears it, and warnings and
-// errors in an alert, added to any already open.
+// the status bar, starting the timer that clears it, and errors in an
+// alert, added to any already open.
 func (m *Model) deliverNotices() tea.Cmd {
 	notices := append(m.clients.notices, m.projects.notices...)
 	m.clients.notices, m.projects.notices = nil, nil

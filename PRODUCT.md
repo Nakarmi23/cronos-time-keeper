@@ -86,8 +86,10 @@ built once in its final home.
   **Messages:** news of what an action did, such as `Archived client
   "Acme".`, shows at the right of the status bar and clears itself after a
   few seconds. Warnings, such as a rate rounded or cleared by a Currency
-  change, and errors, such as a Client that can't be deleted, open a popup
-  that stays until dismissed.
+  change, are shown before anything is saved, in a popup that asks whether
+  to go ahead: Cancel goes back to the form with the edits kept, and
+  Continue saves. Errors, such as a Client that can't be deleted, open a
+  popup that stays until continued past.
   **Narrowing** is explicit: Clients has **All** and **Personal** rows
   pinned above the Clients, and starts on All, with nothing narrowed.
   `enter` on Personal or a Client narrows Projects and Entries to it, and
@@ -195,8 +197,8 @@ run only.
 The hint bar at the bottom of the TUI is one line: the mode, a few of the
 focused pane's keys, and `? help`. The mode is `NORMAL` when keys are
 commands, `FILTER` while typing a search and `INSERT` while a form is open;
-in the last two, keys are text. A confirmation dialog, a warning or error
-popup, or the help popup shows its own keys instead.
+in the last two, keys are text. A confirmation dialog (including a
+warning), an error popup, or the help popup shows its own keys instead.
 
 | Key            | Action |
 | -------------- | ------ |
@@ -262,10 +264,11 @@ straight away. `tab`/`↓` and `shift+tab`/`↑` move between fields,
 the error beside the field it is about. On a choice, such as a Project's Client or
 Billable, `←`/`h` and `→`/`l` change it, and space flips Billable.
 
-A confirmation dialog has a Cancel button, focused when it opens, and a
-button for the action, such as Delete. Each button shows its shortcut. `←`/`h` and `→`/`l` move
+A confirmation dialog, such as for a delete or for the warnings a save
+brings, has a Cancel button, focused when it opens, and a button for the
+action, such as Delete or Continue. Each button shows its shortcut. `←`/`h` and `→`/`l` move
 between them, `tab` toggles, and `enter` or space presses the focused one. `y` presses the
 action button and `n` or `esc` cancels.
 
-A warning or error popup has an OK button. `enter`, `esc` or space dismisses
-it, and every other key is ignored until then.
+An error popup has a Continue button. `y` or `enter` continues (`esc` does
+too), and every other key is ignored until then.

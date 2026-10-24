@@ -7,6 +7,8 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
 // confirmDialog asks a yes-or-no question in a box over the screen, with a
@@ -17,6 +19,7 @@ import (
 // Cancel has focus when the dialog opens, so pressing enter straight away
 // is safe. y and n are shortcuts for the two buttons.
 type confirmDialog struct {
+	title       string // a heading above the question, if any
 	question    string
 	action      string // the action button's label, e.g. "Delete"
 	yes, no     tea.Msg
@@ -53,7 +56,8 @@ func (d confirmDialog) help() []key.Binding {
 	return []key.Binding{keys.leftButton, keys.rightButton, keys.pressButton, yes, keys.cancelConfirm}
 }
 
-func (d confirmDialog) View() string {
+// View is the dialog's box, with its question wrapped to textWidth.
+func (d confirmDialog) View(textWidth int) string {
 	cancel, action := buttonStyle, buttonStyle
 	if d.focusAction {
 		action = dangerButtonStyle
@@ -64,13 +68,36 @@ func (d confirmDialog) View() string {
 		cancel.Render(buttonLabel("Cancel", keys.cancelConfirm)), "  ",
 		action.Render(buttonLabel(d.action, keys.confirm)))
 
-	question := warningStyle.Render(d.question)
+	question := warningStyle.Render(wrap(d.question, textWidth))
+	if d.title != "" {
+		question = headerStyle.Inherit(warningStyle).Render(d.title) + "\n\n" + question
+	}
 	width := max(lipgloss.Width(question), lipgloss.Width(buttons))
 	return dialogStyle.Render(lipgloss.JoinVertical(lipgloss.Left,
 		question,
 		"",
 		lipgloss.PlaceHorizontal(width, lipgloss.Right, buttons),
 	))
+}
+
+// warningsDialog asks whether to save a change despite the warnings that
+// saving it brings, one per paragraph, answering with yes or no.
+func warningsDialog(warnings []service.Warning, yes, no tea.Msg) *confirmDialog {
+	paragraphs := make([]string, len(warnings))
+	for i, w := range warnings {
+		paragraphs[i] = w.Message
+	}
+	title := "Warning"
+	if len(warnings) > 1 {
+		title += "s"
+	}
+	return &confirmDialog{
+		title:    title,
+		question: strings.Join(paragraphs, "\n\n") + "\n\nSave anyway?",
+		action:   "Continue",
+		yes:      yes,
+		no:       no,
+	}
 }
 
 // buttonLabel is a button's label with the shortcut that presses it, e.g.

@@ -70,17 +70,18 @@ func TestSuccessMessagesShowInTheStatusBarAndClearThemselves(t *testing.T) {
 	u.assertStatusBar("No Timer")
 }
 
-func TestWarningsOpenAPopupThatStaysUntilDismissed(t *testing.T) {
+func TestWarningsAskBeforeSaving(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60.50"})
 	u := startOnFirstClient(t, svc)
 
 	u.press("e", "tab", "tab").clearField().typeText("JPY").press("enter")
 
-	u.assertHides("Edit client")
-	u.assertShows("Warning", "Currency changed from USD to JPY")
-	u.assertStatusBar(`Updated client "Acme"`)
-	u.assertHintBar("enter dismiss")
+	u.assertShows("Warning", "Currency changed from USD to JPY", "Cancel (n)", "Continue (y)")
+	u.assertHintBar("y continue")
+	if c := u.client("acme"); c.Currency != "USD" || c.DefaultRate.String() != "60.50" {
+		t.Errorf("client = %+v, want nothing saved before confirming", c)
+	}
 
 	// It takes every key, and doesn't fade.
 	u.press("q", "e", "j").expire()
@@ -88,26 +89,58 @@ func TestWarningsOpenAPopupThatStaysUntilDismissed(t *testing.T) {
 		t.Error("q in the warning popup quit the TUI")
 	}
 	u.assertShows("Currency changed from USD to JPY")
-	u.assertHides("Edit client")
 
-	u.press("enter")
+	// Cancel goes back to the form, with the edits kept.
+	u.press("n")
 	u.assertHides("Currency changed from USD to JPY")
-	u.assertHintBar("NORMAL")
+	u.assertShows("Edit client", "JPY")
+	u.assertHintBar("INSERT")
+	if c := u.client("acme"); c.Currency != "USD" {
+		t.Errorf("currency = %s, want USD after cancelling", c.Currency)
+	}
+
+	u.press("enter", "y")
+	if c := u.client("acme"); c.Currency != "JPY" || c.DefaultRate.String() != "61" {
+		t.Errorf("client = %+v, want JPY at 61 after continuing", c)
+	}
+	u.assertHides("Edit client", "Currency changed from USD to JPY")
+	u.assertStatusBar(`Updated client "Acme"`)
 }
 
-func TestErrorsOpenAPopupThatStaysUntilDismissed(t *testing.T) {
+func TestSavingWithoutWarningsAsksNothing(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	u := startOnFirstClient(t, svc)
+
+	u.press("e", "tab", "tab").clearField().typeText("JPY").press("enter")
+
+	if c := u.client("acme"); c.Currency != "JPY" {
+		t.Errorf("currency = %s, want JPY saved straight away", c.Currency)
+	}
+	u.assertHides("Edit client", "Continue (y)")
+}
+
+func TestErrorsOpenAPopupThatStaysUntilContinued(t *testing.T) {
 	svc := newService(t)
 	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: c.ID})
 	u := startOnFirstClient(t, svc)
 
-	u.press("d", "y")
+	for _, done := range []string{"y", "enter", "esc"} {
+		u.press("d", "y")
 
-	u.assertShows("Error", "has 1 project")
-	u.assertStatusBarHides("has 1 project")
-	u.press("esc")
-	u.assertHides("has 1 project")
-	if u.quit() {
-		t.Error("esc in the error popup quit the TUI")
+		u.assertShows("Error", "has 1 project", "Continue (y)")
+		u.assertStatusBarHides("has 1 project")
+		u.assertHintBar("y/enter continue")
+
+		u.press("q", "n", "j").expire()
+		if u.quit() {
+			t.Error("q in the error popup quit the TUI")
+		}
+		u.assertShows("has 1 project")
+
+		u.press(done)
+		u.assertHides("has 1 project")
+		u.assertHintBar("NORMAL")
 	}
 }

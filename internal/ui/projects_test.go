@@ -221,7 +221,7 @@ func TestEditProjectChangesOnlyWhatChanged(t *testing.T) {
 	u.assertShows("No changes.")
 }
 
-func TestMoveProjectToAnotherCurrencyWarnsAfterSaving(t *testing.T) {
+func TestMoveProjectToAnotherCurrencyAsksBeforeSaving(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "EUR"})
@@ -230,10 +230,15 @@ func TestMoveProjectToAnotherCurrencyWarnsAfterSaving(t *testing.T) {
 
 	u.press("e", "tab", "tab", "right").press("enter")
 
+	u.assertShows("Warning", "Rate 80.00 USD was cleared")
+	if p := u.project("site"); p.Client.Name != "Acme" {
+		t.Errorf("project moved to %s before confirming", p.Client.Name)
+	}
+
+	u.press("y")
 	if p := u.project("site"); p.Client.Name != "Globex" || p.Rate != nil {
 		t.Errorf("project = %+v, want moved to Globex with its rate cleared", p)
 	}
-	u.assertShows("Rate 80.00 USD was cleared")
 	u.assertHides("Edit project")
 }
 

@@ -43,8 +43,7 @@ var (
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(lipgloss.Yellow).
 			Padding(1, 3)
-	warningBoxStyle = dialogStyle
-	errorBoxStyle   = dialogStyle.BorderForeground(lipgloss.Red)
+	errorBoxStyle = dialogStyle.BorderForeground(lipgloss.Red)
 
 	buttonStyle = lipgloss.NewStyle().
 			Padding(0, 2).

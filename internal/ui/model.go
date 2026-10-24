@@ -135,7 +135,7 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		if m.alert != nil {
-			if key.Matches(msg, keys.dismiss) {
+			if key.Matches(msg, keys.acknowledge) {
 				m.alert = nil
 			}
 			return m, nil
@@ -286,9 +286,9 @@ func (m Model) View() tea.View {
 	}
 	switch {
 	case m.alert != nil:
-		content = overlay(content, m.alert.View(m.alertWidth()), m.width, m.height)
+		content = overlay(content, m.alert.View(m.popupTextWidth()), m.width, m.height)
 	case m.dialog != nil:
-		content = overlay(content, m.dialog.View(), m.width, m.height)
+		content = overlay(content, m.dialog.View(m.popupTextWidth()), m.width, m.height)
 	case m.helpOpen:
 		content = overlay(content, m.helpPopup(), m.width, m.height)
 	}
@@ -298,16 +298,17 @@ func (m Model) View() tea.View {
 	return v
 }
 
-// maxAlertWidth is the widest an alert's text gets, a comfortable line.
-const maxAlertWidth = 60
+// maxPopupTextWidth is the widest the text of a dialog or alert gets, a
+// comfortable line.
+const maxPopupTextWidth = 60
 
-// alertWidth is how wide an alert's text can be: maxAlertWidth, or less in
-// a narrow terminal.
-func (m Model) alertWidth() int {
+// popupTextWidth is how wide the text of a dialog or alert can be:
+// maxPopupTextWidth, or less in a narrow terminal.
+func (m Model) popupTextWidth() int {
 	if m.width == 0 {
-		return maxAlertWidth
+		return maxPopupTextWidth
 	}
-	return max(min(maxAlertWidth, m.width-12), 10)
+	return max(min(maxPopupTextWidth, m.width-12), 10)
 }
 
 // form is the focused pane's add or edit form in a popup, or "" when none
