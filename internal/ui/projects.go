@@ -12,10 +12,10 @@ import (
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
-// projectsTab lists Projects, of every Client and Personal ones, and adds,
+// projectsPane lists Projects, of every Client and Personal ones, and adds,
 // edits, archives, restores and deletes them through the service, as
-// clientsTab does for Clients.
-type projectsTab struct {
+// clientsPane does for Clients.
+type projectsPane struct {
 	svc             *service.Service
 	defaultCurrency string
 
@@ -24,16 +24,20 @@ type projectsTab struct {
 	clients      []service.Client  // every Client, for the filter
 	filter       projectsFilter
 	showArchived bool
+	hasArchived  bool // whether any Project is archived, when none are shown
 	search       textinput.Model
 	cursor       int // index into visible()
 	form         projectForm
 	notices      []notice
 	// asking is a question for the root model to put to the user, as on
-	// clientsTab.
+	// clientsPane.
 	asking *confirmDialog
+	// changed tells the root model that Projects were written, as on
+	// clientsPane.
+	changed bool
 }
 
-// projectsFilter narrows the Projects tab to one Client's Projects, or to
+// projectsFilter narrows the Projects pane to one Client's Projects, or to
 // Personal ones.
 type projectsFilter struct {
 	on       bool
@@ -56,24 +60,29 @@ type deleteProjectMsg struct {
 	confirmed bool
 }
 
-func newProjectsTab(svc *service.Service, defaultCurrency string) projectsTab {
+func newProjectsPane(svc *service.Service, defaultCurrency string) projectsPane {
 	search := textinput.New()
 	search.Prompt = "/"
 	search.Placeholder = "name or slug"
-	t := projectsTab{svc: svc, defaultCurrency: defaultCurrency, search: search}
+	t := projectsPane{svc: svc, defaultCurrency: defaultCurrency, search: search}
 	t.reload(0)
 	return t
 }
 
-// capturesKeys is whether keys go into a text field, as on clientsTab.
-func (t projectsTab) capturesKeys() bool {
+// capturesKeys is whether keys go into a text field, as on clientsPane.
+func (t projectsPane) capturesKeys() bool {
 	return t.mode == searching || t.mode == editing
+}
+
+// editing is whether the add or edit form is open.
+func (t projectsPane) editing() bool {
+	return t.mode == editing
 }
 
 // reload fetches the Projects and Clients again and keeps the Project with
 // id selected, if it is still listed. A filter on a Client that is gone is
 // cleared.
-func (t *projectsTab) reload(id int64) {
+func (t *projectsPane) reload(id int64) {
 	ctx := context.Background()
 	projects, err := t.svc.ListProjects(ctx, service.ProjectFilter{IncludeArchived: t.showArchived})
 	if err != nil {
@@ -86,6 +95,15 @@ func (t *projectsTab) reload(id int64) {
 		return
 	}
 	t.projects, t.clients = projects, clients
+	t.hasArchived = false
+	if len(projects) == 0 && !t.showArchived {
+		all, err := t.svc.ListProjects(ctx, service.ProjectFilter{IncludeArchived: true})
+		if err != nil {
+			t.notices = append(t.notices, notice{err.Error(), noticeError})
+			return
+		}
+		t.hasArchived = len(all) > 0
+	}
 	if t.filter.clientID != 0 && t.filterClient() == nil {
 		t.filter = projectsFilter{}
 	}
@@ -100,7 +118,7 @@ func (t *projectsTab) reload(id int64) {
 
 // visible is the loaded Projects that pass the filter and match the
 // search, by name or Slug, ignoring case.
-func (t projectsTab) visible() []service.Project {
+func (t projectsPane) visible() []service.Project {
 	query := strings.ToLower(strings.TrimSpace(t.search.Value()))
 	var matches []service.Project
 	for _, p := range t.projects {
@@ -114,7 +132,7 @@ func (t projectsTab) visible() []service.Project {
 
 // filterClient is the Client the filter is on, or nil when it is off or on
 // Personal Projects.
-func (t projectsTab) filterClient() *service.Client {
+func (t projectsPane) filterClient() *service.Client {
 	for i, c := range t.clients {
 		if t.filter.clientID != 0 && c.ID == t.filter.clientID {
 			return &t.clients[i]
@@ -124,17 +142,17 @@ func (t projectsTab) filterClient() *service.Client {
 }
 
 // filterLabel names what the filter is on.
-func (t projectsTab) filterLabel() string {
+func (t projectsPane) filterLabel() string {
 	if c := t.filterClient(); c != nil {
 		return c.Name
 	}
-	return "— (Personal)"
+	return "Personal"
 }
 
-// showClient filters the tab to c's Projects, with no search. For an
+// showClient filters the pane to c's Projects, with no search. For an
 // archived Client, whose Projects are archived too, archived Projects are
 // shown.
-func (t *projectsTab) showClient(c service.Client) {
+func (t *projectsPane) showClient(c service.Client) {
 	t.mode, t.notices, t.cursor = browsing, nil, 0
 	t.search.SetValue("")
 	t.filter = projectsFilter{on: true, clientID: c.ID}
@@ -145,7 +163,7 @@ func (t *projectsTab) showClient(c service.Client) {
 // nextFilter moves the filter on to the next listed Client, then to
 // Personal Projects, then off. Archived Clients are skipped unless archived
 // Projects are shown, or the filter is on them.
-func (t *projectsTab) nextFilter() {
+func (t *projectsPane) nextFilter() {
 	options := []projectsFilter{{}}
 	for _, c := range t.clients {
 		if t.showArchived || !c.Archived() || c.ID == t.filter.clientID {
@@ -162,7 +180,7 @@ func (t *projectsTab) nextFilter() {
 	t.filter, t.cursor, t.notices = options[next], 0, nil
 }
 
-func (t projectsTab) selected() (service.Project, bool) {
+func (t projectsPane) selected() (service.Project, bool) {
 	visible := t.visible()
 	if len(visible) == 0 {
 		return service.Project{}, false
@@ -170,7 +188,7 @@ func (t projectsTab) selected() (service.Project, bool) {
 	return visible[t.cursor], true
 }
 
-func (t projectsTab) Update(msg tea.Msg) (projectsTab, tea.Cmd) {
+func (t projectsPane) Update(msg tea.Msg) (projectsPane, tea.Cmd) {
 	if msg, ok := msg.(deleteProjectMsg); ok {
 		t.delete(msg)
 		return t, nil
@@ -184,7 +202,7 @@ func (t projectsTab) Update(msg tea.Msg) (projectsTab, tea.Cmd) {
 	return t.updateBrowse(msg)
 }
 
-func (t projectsTab) updateBrowse(msg tea.Msg) (projectsTab, tea.Cmd) {
+func (t projectsPane) updateBrowse(msg tea.Msg) (projectsPane, tea.Cmd) {
 	press, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return t, nil
@@ -230,7 +248,7 @@ func (t projectsTab) updateBrowse(msg tea.Msg) (projectsTab, tea.Cmd) {
 	return t, nil
 }
 
-func (t projectsTab) updateSearch(msg tea.Msg) (projectsTab, tea.Cmd) {
+func (t projectsPane) updateSearch(msg tea.Msg) (projectsPane, tea.Cmd) {
 	if press, ok := msg.(tea.KeyPressMsg); ok {
 		switch {
 		case key.Matches(press, keys.acceptSearch):
@@ -255,7 +273,7 @@ func (t projectsTab) updateSearch(msg tea.Msg) (projectsTab, tea.Cmd) {
 }
 
 // openForm opens the form to edit p, or to add a Project when p is nil.
-func (t *projectsTab) openForm(p *service.Project) {
+func (t *projectsPane) openForm(p *service.Project) {
 	clients, err := t.svc.ListClients(context.Background(), service.ClientFilter{})
 	if err != nil {
 		t.notices = []notice{{err.Error(), noticeError}}
@@ -268,7 +286,7 @@ func (t *projectsTab) openForm(p *service.Project) {
 	}
 }
 
-func (t projectsTab) updateForm(msg tea.Msg) (projectsTab, tea.Cmd) {
+func (t projectsPane) updateForm(msg tea.Msg) (projectsPane, tea.Cmd) {
 	if press, ok := msg.(tea.KeyPressMsg); ok {
 		switch {
 		case key.Matches(press, keys.cancel):
@@ -283,8 +301,8 @@ func (t projectsTab) updateForm(msg tea.Msg) (projectsTab, tea.Cmd) {
 	return t, cmd
 }
 
-// save sends the form to the service, as clientsTab.save does.
-func (t projectsTab) save() (projectsTab, tea.Cmd) {
+// save sends the form to the service, as clientsPane.save does.
+func (t projectsPane) save() (projectsPane, tea.Cmd) {
 	ctx := context.Background()
 	var (
 		p        service.Project
@@ -311,7 +329,7 @@ func (t projectsTab) save() (projectsTab, tea.Cmd) {
 		return t, cmd
 	}
 
-	t.mode = browsing
+	t.mode, t.changed = browsing, true
 	t.notices = []notice{{fmt.Sprintf("%s project %q with slug %s.", done, p.Name, p.Slug), noticeInfo}}
 	for _, w := range warnings {
 		t.notices = append(t.notices, notice{w.Message, noticeWarning})
@@ -320,7 +338,7 @@ func (t projectsTab) save() (projectsTab, tea.Cmd) {
 	return t, nil
 }
 
-func (t *projectsTab) archive(p service.Project) {
+func (t *projectsPane) archive(p service.Project) {
 	if p.Archived() {
 		t.notices = []notice{{fmt.Sprintf("Project %q is already archived.", p.Name), noticeInfo}}
 		return
@@ -330,11 +348,12 @@ func (t *projectsTab) archive(p service.Project) {
 		t.notices = []notice{{err.Error(), noticeError}}
 		return
 	}
+	t.changed = true
 	t.notices = []notice{{fmt.Sprintf("Archived project %q.", p.Name), noticeInfo}}
 	t.reload(p.ID)
 }
 
-func (t *projectsTab) restore(p service.Project) {
+func (t *projectsPane) restore(p service.Project) {
 	if !p.Archived() {
 		t.notices = []notice{{fmt.Sprintf("Project %q is not archived.", p.Name), noticeInfo}}
 		return
@@ -344,11 +363,12 @@ func (t *projectsTab) restore(p service.Project) {
 		t.notices = []notice{{"Can't restore: " + err.Error(), noticeError}}
 		return
 	}
+	t.changed = true
 	t.notices = []notice{{fmt.Sprintf("Restored project %q.", p.Name), noticeInfo}}
 	t.reload(p.ID)
 }
 
-func (t *projectsTab) delete(msg deleteProjectMsg) {
+func (t *projectsPane) delete(msg deleteProjectMsg) {
 	if !msg.confirmed {
 		t.notices = []notice{{"Nothing was deleted.", noticeInfo}}
 		return
@@ -358,12 +378,13 @@ func (t *projectsTab) delete(msg deleteProjectMsg) {
 		t.notices = []notice{{"Can't delete: " + err.Error(), noticeError}}
 		return
 	}
+	t.changed = true
 	t.notices = []notice{{fmt.Sprintf("Deleted project %q.", p.Name), noticeInfo}}
 	t.reload(0)
 }
 
 // help is the keys that apply to what is on screen.
-func (t projectsTab) help() []key.Binding {
+func (t projectsPane) help() []key.Binding {
 	switch t.mode {
 	case searching:
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
@@ -381,11 +402,8 @@ func (t projectsTab) help() []key.Binding {
 	return bindings
 }
 
-func (t projectsTab) View() string {
-	if t.mode == editing {
-		return t.form.View()
-	}
-
+// View is the pane's content, as on clientsPane.
+func (t projectsPane) View(width int) string {
 	var sections []string
 	if t.filter.on {
 		sections = append(sections, headerStyle.Render("Client: ")+t.filterLabel())
@@ -393,50 +411,59 @@ func (t projectsTab) View() string {
 	if t.mode == searching || t.search.Value() != "" {
 		sections = append(sections, t.search.View())
 	}
-	sections = append(sections, t.table())
+	sections = append(sections, t.table(width))
 	if len(t.notices) > 0 {
-		sections = append(sections, renderNotices(t.notices))
+		sections = append(sections, wrap(renderNotices(t.notices), width))
 	}
 	return strings.Join(sections, "\n\n")
 }
 
+func (t projectsPane) formView() string {
+	return t.form.View()
+}
+
 // table renders the visible Projects, one per row, with the selected one
 // marked and archived ones dimmed.
-func (t projectsTab) table() string {
+func (t projectsPane) table(width int) string {
 	visible := t.visible()
 	query := strings.TrimSpace(t.search.Value())
+	var empty string // what to say instead of an empty list
 	switch {
 	case len(visible) == 0 && t.filter.on && query == "" && t.showArchived:
-		return dimStyle.Render(fmt.Sprintf("No projects for %q. Press n to add one.", t.filterLabel()))
+		empty = fmt.Sprintf("No Projects for %q. Press n to add one.", t.filterLabel())
 	case len(visible) == 0 && t.filter.on && query == "":
-		return dimStyle.Render(fmt.Sprintf("No active projects for %q. Press n to add one.", t.filterLabel()))
-	case len(t.projects) == 0 && t.showArchived:
-		return dimStyle.Render("No projects yet. Press n to add one.")
+		empty = fmt.Sprintf("No active Projects for %q. Press n to add one.", t.filterLabel())
+	case len(t.projects) == 0 && (t.showArchived || !t.hasArchived):
+		empty = "No Projects yet. Press n to add one."
 	case len(t.projects) == 0:
-		return dimStyle.Render("No active projects. Press n to add one, or v to show archived ones.")
+		empty = "No active Projects. Press n to add one, or v to show archived ones."
 	case len(visible) == 0:
-		return dimStyle.Render(fmt.Sprintf("No projects match %q.", query))
+		empty = fmt.Sprintf("No Projects match %q.", query)
+	}
+	if empty != "" {
+		return dimStyle.Render(wrap(empty, width))
 	}
 
-	header := []string{"NAME", "SLUG", "CLIENT", "CURRENCY", "RATE", "BILLABLE"}
+	const clientColumn = 2 // dimmed, so the Project names stand out
+	header := []string{"NAME", "SLUG", "CLIENT", "RATE", "BILLABLE"}
 	if t.showArchived {
 		header = append(header, "STATUS")
 	}
 	var rows [][]string
 	for _, p := range visible {
-		client := "—"
+		client := "Personal"
 		if !p.Personal() {
 			client = p.Client.Name
 		}
 		rate := "not billable yet"
 		if r := p.EffectiveRate(); r != nil {
-			rate = r.String()
+			rate = r.String() + " " + p.Currency
 		}
 		billable := "no"
 		if p.Billable {
 			billable = "yes"
 		}
-		row := []string{p.Name, p.Slug, client, p.Currency, rate, billable}
+		row := []string{p.Name, p.Slug, client, rate, billable}
 		if t.showArchived {
 			status := "active"
 			if p.Archived() {
@@ -450,5 +477,5 @@ func (t projectsTab) table() string {
 	if t.mode == searching {
 		cursor = -1
 	}
-	return renderTable(header, rows, cursor, func(r int) bool { return visible[r].Archived() })
+	return renderTable(header, rows, cursor, func(r int) bool { return visible[r].Archived() }, clientColumn)
 }

@@ -32,8 +32,9 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 ## Status
 
-Clients and Projects are complete, in both the TUI and the CLI. Time
-tracking is next.
+Clients and Projects are complete, in both the TUI and the CLI. The TUI is
+being redesigned as a panel layout, so that time tracking, which is next, is
+built once in its final home.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -54,9 +55,15 @@ tracking is next.
 - **Deleting** removes an item for good and frees its name and Slug. A Client
   can only be deleted once it has no Projects, and deleting always asks for
   confirmation (or `--yes` in scripts).
-- **The TUI** has a Clients tab and a Projects tab, with search, a Client
-  filter, add and edit forms that show problems beside the field, and
-  warnings after saving. `enter` on a Client opens its Projects.
+- **The TUI** opens on the **Track** view: a status bar at the top
+  (`Cronos · Track · No Timer`), two columns of boxed panes, and the help
+  line at the bottom. The left column has `[1] Clients` above
+  `[2] Projects`, which lists every Project with its Client or Personal. The
+  right column has `[3] Entries`, a placeholder until time tracking lands,
+  above **Detail**, a placeholder for now. The focused pane has a bright
+  border and the others are dim, in the terminal's own colours. Each pane
+  keeps its search, archived toggle and add and edit forms (which still take
+  over the screen), and `enter` on a Client shows its Projects.
 - **The database** is created automatically on first run, and a config file
   holds preferences.
 
@@ -73,7 +80,8 @@ tracking is next.
 | Move Projects between Clients and Personal     | Done    |
 | Archive, restore and delete Projects           | Done    |
 | Rates, Default Rates and Currencies            | Done    |
-| TUI with Clients and Projects tabs             | Done    |
+| TUI Track view with Clients and Projects panes | Done    |
+| TUI Detail pane, scrolling lists, popups       | In progress |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
 | Rate Snapshots on tracked time                 | Later   |
@@ -142,29 +150,31 @@ run only.
 
 ## Keybindings
 
-The help line at the bottom of the TUI shows the keys that apply on screen,
-wrapping onto more lines when they don't fit.
+The help line at the bottom of the TUI shows the keys that apply to the
+focused pane, wrapping onto more lines when they don't fit.
 
 | Key            | Action |
 | -------------- | ------ |
 | `q` / `ctrl+c` | Quit (`q` types a letter in a form or search, and does nothing in a confirmation dialog) |
-| `tab` / `shift+tab` | Switch to the next or previous tab (in a form, `tab` moves between fields instead) |
+| `1` / `2` / `3` | Focus Clients, Projects or Entries |
+| `tab` / `shift+tab` | Focus the next or previous pane (in a form, `tab` moves between fields instead) |
+| `h` / `l`      | Focus the left or right column, landing on the pane last used there |
 
-### Clients tab
+### Clients pane
 
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
 | `↑`/`k`, `↓`/`j` | Move through the list                        |
 | `n`             | Add a Client                                  |
 | `e`             | Edit the selected Client                      |
-| `enter`         | Show the selected Client's Projects in the Projects tab (archived ones too, for an archived Client) |
+| `enter`         | Focus Projects, filtered to the selected Client's Projects (archived ones too, for an archived Client) |
 | `a`             | Archive the selected Client and its active Projects |
 | `r`             | Restore the selected Client                   |
 | `d`             | Delete the selected Client, after confirming in a dialog |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `v`             | Show or hide archived Clients                 |
 
-### Projects tab
+### Projects pane
 
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
@@ -178,6 +188,8 @@ wrapping onto more lines when they don't fit.
 | `v`             | Show or hide archived Projects                |
 | `c`             | Filter by Client: each Client in turn, then Personal Projects, then all (archived Clients only while archived Projects are shown) |
 | `x`             | Clear the Client filter                       |
+
+The Entries pane has no keys of its own until time tracking lands.
 
 In the add and edit forms, `tab`/`↓` and `shift+tab`/`↑` move between fields,
 `enter` saves and `esc` cancels. On a choice, such as a Project's Client or

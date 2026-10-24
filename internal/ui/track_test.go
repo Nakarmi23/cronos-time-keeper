@@ -1,0 +1,146 @@
+package ui_test
+
+import (
+	"testing"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+)
+
+// Which pane has focus shows in the help line: only Clients offers to open
+// a Client's Projects, only Projects has the Client filter, and Entries has
+// nothing to add yet.
+const (
+	clientsFocused  = "enter projects"
+	projectsFocused = "c client filter"
+)
+
+func (u *tui) assertFocus(pane string) {
+	u.t.Helper()
+	switch pane {
+	case "Clients":
+		u.assertShows(clientsFocused)
+		u.assertHides(projectsFocused)
+	case "Projects":
+		u.assertShows(projectsFocused)
+		u.assertHides(clientsFocused)
+	case "Entries":
+		u.assertHides(clientsFocused, projectsFocused, "n add")
+	default:
+		u.t.Fatalf("assertFocus: unknown pane %q", pane)
+	}
+}
+
+func TestOpensOnTheTrackView(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.assertShows("Cronos · Track · No Timer", "[1] Clients", "[2] Projects", "[3] Entries", "Detail", "q quit")
+	u.assertFocus("Clients")
+}
+
+func TestEmptyPanesSayWhatToDoNext(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.assertShows("No Clients yet. Press n to add one.", "No Projects yet. Press n to add one.", "Time tracking is coming")
+}
+
+func TestEmptyPanesMentionArchivedItems(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	for _, c := range []string{"acme", "globex"} {
+		if _, _, err := svc.ArchiveClient(t.Context(), mustClient(t, svc, c).ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	blog, err := svc.ResolveProject(t.Context(), "blog", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ArchiveProject(t.Context(), blog.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	u := start(t, svc)
+
+	u.assertShows("No active Clients. Press n to add one, or v to show",
+		"No active Projects. Press n to add one, or v to show")
+}
+
+func TestNumberKeysFocusPanes(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.press("2")
+	u.assertFocus("Projects")
+	u.press("3")
+	u.assertFocus("Entries")
+	u.press("1")
+	u.assertFocus("Clients")
+}
+
+func TestTabCyclesPanes(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.assertShows("tab projects")
+	u.press("tab")
+	u.assertFocus("Projects")
+	u.press("tab")
+	u.assertFocus("Entries")
+	u.press("tab")
+	u.assertFocus("Clients")
+
+	u.press("shift+tab")
+	u.assertFocus("Entries")
+	u.press("shift+tab")
+	u.assertFocus("Projects")
+}
+
+func TestHAndLMoveBetweenColumnsToTheLastUsedPane(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.press("l")
+	u.assertFocus("Entries")
+	u.press("h")
+	u.assertFocus("Clients")
+
+	u.press("2", "l", "h")
+	u.assertFocus("Projects")
+	u.press("h")
+	u.assertFocus("Projects")
+
+	u.press("1", "l", "l")
+	u.assertFocus("Entries")
+	u.press("h")
+	u.assertFocus("Clients")
+}
+
+func TestPaneKeysAreTextWhileSearching(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme 2", Currency: "USD"})
+	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+	u := start(t, svc)
+
+	u.press("/").typeText("2").press("tab", "h", "l")
+
+	u.assertShows("/2hl")
+	u.press("enter")
+	u.assertFocus("Clients")
+}
+
+func TestPaneKeysWorkInTheFocusedPaneOnly(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("3", "n", "a", "d")
+
+	u.assertHides("Add client", "Add project", "Archived", "permanently?")
+	if c := mustClient(t, u.svc, "acme"); c.Archived() {
+		t.Error("a in Entries archived a Client")
+	}
+}
+
+func TestChangesInOnePaneShowInTheOther(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("a")
+
+	u.assertShows(`Archived client "Acme" and 1 of its projects`)
+	u.assertHides("Site")
+	u.assertRow("Portal", "Globex")
+}

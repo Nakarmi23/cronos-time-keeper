@@ -12,7 +12,7 @@ import (
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
-// listMode is what a tab with a list is doing.
+// listMode is what a pane with a list is doing.
 type listMode int
 
 const (
@@ -21,16 +21,17 @@ const (
 	editing
 )
 
-// clientsTab lists Clients and adds, edits, archives, restores and deletes
+// clientsPane lists Clients and adds, edits, archives, restores and deletes
 // them through the service. Calls to the service are quick reads and writes
 // of the local database, so they run inside Update.
-type clientsTab struct {
+type clientsPane struct {
 	svc             *service.Service
 	defaultCurrency string
 
 	mode         listMode
 	clients      []service.Client // as loaded, before the search
 	showArchived bool
+	hasArchived  bool // whether any Client is archived, when none are shown
 	search       textinput.Model
 	cursor       int // index into visible()
 	form         clientForm
@@ -40,6 +41,9 @@ type clientsTab struct {
 	asking *confirmDialog
 	// openProjects asks the root model to show this Client's Projects.
 	openProjects *service.Client
+	// changed tells the root model that Clients were written, so other
+	// panes may need reloading.
+	changed bool
 }
 
 // deleteClientMsg answers the question whether to delete client.
@@ -48,30 +52,44 @@ type deleteClientMsg struct {
 	confirmed bool
 }
 
-func newClientsTab(svc *service.Service, defaultCurrency string) clientsTab {
+func newClientsPane(svc *service.Service, defaultCurrency string) clientsPane {
 	search := textinput.New()
 	search.Prompt = "/"
 	search.Placeholder = "name or slug"
-	t := clientsTab{svc: svc, defaultCurrency: defaultCurrency, search: search}
+	t := clientsPane{svc: svc, defaultCurrency: defaultCurrency, search: search}
 	t.reload(0)
 	return t
 }
 
 // capturesKeys is whether keys go into a text field, so letters like q are
 // text rather than commands.
-func (t clientsTab) capturesKeys() bool {
+func (t clientsPane) capturesKeys() bool {
 	return t.mode == searching || t.mode == editing
+}
+
+// editing is whether the add or edit form is open.
+func (t clientsPane) editing() bool {
+	return t.mode == editing
 }
 
 // reload fetches the Clients again and keeps the one with id selected, if
 // it is still listed.
-func (t *clientsTab) reload(id int64) {
+func (t *clientsPane) reload(id int64) {
 	clients, err := t.svc.ListClients(context.Background(), service.ClientFilter{IncludeArchived: t.showArchived})
 	if err != nil {
 		t.notices = append(t.notices, notice{err.Error(), noticeError})
 		return
 	}
 	t.clients = clients
+	t.hasArchived = false
+	if len(clients) == 0 && !t.showArchived {
+		all, err := t.svc.ListClients(context.Background(), service.ClientFilter{IncludeArchived: true})
+		if err != nil {
+			t.notices = append(t.notices, notice{err.Error(), noticeError})
+			return
+		}
+		t.hasArchived = len(all) > 0
+	}
 	for i, c := range t.visible() {
 		if c.ID == id {
 			t.cursor = i
@@ -83,7 +101,7 @@ func (t *clientsTab) reload(id int64) {
 
 // visible is the loaded Clients that match the search, by name or Slug,
 // ignoring case.
-func (t clientsTab) visible() []service.Client {
+func (t clientsPane) visible() []service.Client {
 	query := strings.ToLower(strings.TrimSpace(t.search.Value()))
 	if query == "" {
 		return t.clients
@@ -97,7 +115,7 @@ func (t clientsTab) visible() []service.Client {
 	return matches
 }
 
-func (t clientsTab) selected() (service.Client, bool) {
+func (t clientsPane) selected() (service.Client, bool) {
 	visible := t.visible()
 	if len(visible) == 0 {
 		return service.Client{}, false
@@ -105,7 +123,7 @@ func (t clientsTab) selected() (service.Client, bool) {
 	return visible[t.cursor], true
 }
 
-func (t clientsTab) Update(msg tea.Msg) (clientsTab, tea.Cmd) {
+func (t clientsPane) Update(msg tea.Msg) (clientsPane, tea.Cmd) {
 	if msg, ok := msg.(deleteClientMsg); ok {
 		t.delete(msg)
 		return t, nil
@@ -119,7 +137,7 @@ func (t clientsTab) Update(msg tea.Msg) (clientsTab, tea.Cmd) {
 	return t.updateBrowse(msg)
 }
 
-func (t clientsTab) updateBrowse(msg tea.Msg) (clientsTab, tea.Cmd) {
+func (t clientsPane) updateBrowse(msg tea.Msg) (clientsPane, tea.Cmd) {
 	press, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return t, nil
@@ -164,7 +182,7 @@ func (t clientsTab) updateBrowse(msg tea.Msg) (clientsTab, tea.Cmd) {
 	return t, nil
 }
 
-func (t clientsTab) updateSearch(msg tea.Msg) (clientsTab, tea.Cmd) {
+func (t clientsPane) updateSearch(msg tea.Msg) (clientsPane, tea.Cmd) {
 	if press, ok := msg.(tea.KeyPressMsg); ok {
 		switch {
 		case key.Matches(press, keys.acceptSearch):
@@ -188,7 +206,7 @@ func (t clientsTab) updateSearch(msg tea.Msg) (clientsTab, tea.Cmd) {
 	return t, cmd
 }
 
-func (t clientsTab) updateForm(msg tea.Msg) (clientsTab, tea.Cmd) {
+func (t clientsPane) updateForm(msg tea.Msg) (clientsPane, tea.Cmd) {
 	if press, ok := msg.(tea.KeyPressMsg); ok {
 		switch {
 		case key.Matches(press, keys.cancel):
@@ -205,7 +223,7 @@ func (t clientsTab) updateForm(msg tea.Msg) (clientsTab, tea.Cmd) {
 
 // save sends the form to the service. On success the form closes with the
 // result and any warnings; on failure it stays open with the error shown.
-func (t clientsTab) save() (clientsTab, tea.Cmd) {
+func (t clientsPane) save() (clientsPane, tea.Cmd) {
 	ctx := context.Background()
 	var (
 		c        service.Client
@@ -232,7 +250,7 @@ func (t clientsTab) save() (clientsTab, tea.Cmd) {
 		return t, cmd
 	}
 
-	t.mode = browsing
+	t.mode, t.changed = browsing, true
 	t.notices = []notice{{fmt.Sprintf("%s client %q with slug %s.", done, c.Name, c.Slug), noticeInfo}}
 	for _, w := range warnings {
 		t.notices = append(t.notices, notice{w.Message, noticeWarning})
@@ -241,7 +259,7 @@ func (t clientsTab) save() (clientsTab, tea.Cmd) {
 	return t, nil
 }
 
-func (t *clientsTab) archive(c service.Client) {
+func (t *clientsPane) archive(c service.Client) {
 	if c.Archived() {
 		t.notices = []notice{{fmt.Sprintf("Client %q is already archived.", c.Name), noticeInfo}}
 		return
@@ -251,11 +269,12 @@ func (t *clientsTab) archive(c service.Client) {
 		t.notices = []notice{{err.Error(), noticeError}}
 		return
 	}
+	t.changed = true
 	t.notices = []notice{{fmt.Sprintf("Archived client %q%s.", c.Name, withProjects(n)), noticeInfo}}
 	t.reload(c.ID)
 }
 
-func (t *clientsTab) restore(c service.Client) {
+func (t *clientsPane) restore(c service.Client) {
 	if !c.Archived() {
 		t.notices = []notice{{fmt.Sprintf("Client %q is not archived.", c.Name), noticeInfo}}
 		return
@@ -265,11 +284,12 @@ func (t *clientsTab) restore(c service.Client) {
 		t.notices = []notice{{err.Error(), noticeError}}
 		return
 	}
+	t.changed = true
 	t.notices = []notice{{fmt.Sprintf("Restored client %q%s.", c.Name, withProjects(n)), noticeInfo}}
 	t.reload(c.ID)
 }
 
-func (t *clientsTab) delete(msg deleteClientMsg) {
+func (t *clientsPane) delete(msg deleteClientMsg) {
 	if !msg.confirmed {
 		t.notices = []notice{{"Nothing was deleted.", noticeInfo}}
 		return
@@ -279,6 +299,7 @@ func (t *clientsTab) delete(msg deleteClientMsg) {
 		t.notices = []notice{{"Can't delete: " + err.Error(), noticeError}}
 		return
 	}
+	t.changed = true
 	t.notices = []notice{{fmt.Sprintf("Deleted client %q.", c.Name), noticeInfo}}
 	t.reload(0)
 }
@@ -293,7 +314,7 @@ func withProjects(n int) string {
 }
 
 // help is the keys that apply to what is on screen.
-func (t clientsTab) help() []key.Binding {
+func (t clientsPane) help() []key.Binding {
 	switch t.mode {
 	case searching:
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
@@ -308,33 +329,39 @@ func (t clientsTab) help() []key.Binding {
 	return bindings
 }
 
-func (t clientsTab) View() string {
-	if t.mode == editing {
-		return t.form.View()
-	}
-
+// View is the pane's content: the search, the list and notices. The form,
+// while open, is shown on its own by formView.
+func (t clientsPane) View(width int) string {
 	var sections []string
 	if t.mode == searching || t.search.Value() != "" {
 		sections = append(sections, t.search.View())
 	}
-	sections = append(sections, t.table())
+	sections = append(sections, t.table(width))
 	if len(t.notices) > 0 {
-		sections = append(sections, renderNotices(t.notices))
+		sections = append(sections, wrap(renderNotices(t.notices), width))
 	}
 	return strings.Join(sections, "\n\n")
 }
 
+func (t clientsPane) formView() string {
+	return t.form.View()
+}
+
 // table renders the visible Clients, one per row, with the selected one
 // marked and archived ones dimmed.
-func (t clientsTab) table() string {
+func (t clientsPane) table(width int) string {
 	visible := t.visible()
+	var empty string // what to say instead of an empty list
 	switch {
-	case len(t.clients) == 0 && t.showArchived:
-		return dimStyle.Render("No clients yet. Press n to add one.")
+	case len(t.clients) == 0 && (t.showArchived || !t.hasArchived):
+		empty = "No Clients yet. Press n to add one."
 	case len(t.clients) == 0:
-		return dimStyle.Render("No active clients. Press n to add one, or v to show archived ones.")
+		empty = "No active Clients. Press n to add one, or v to show archived ones."
 	case len(visible) == 0:
-		return dimStyle.Render(fmt.Sprintf("No clients match %q.", strings.TrimSpace(t.search.Value())))
+		empty = fmt.Sprintf("No Clients match %q.", strings.TrimSpace(t.search.Value()))
+	}
+	if empty != "" {
+		return dimStyle.Render(wrap(empty, width))
 	}
 
 	header := []string{"NAME", "SLUG", "CURRENCY", "DEFAULT RATE"}
