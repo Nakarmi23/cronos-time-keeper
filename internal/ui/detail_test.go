@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
@@ -72,6 +74,22 @@ func (u *tui) assertDetailNotBlank() {
 	}
 }
 
+// detailLine is the index of the first Detail line that shows text, or -1.
+func (u *tui) detailLine(text string) int {
+	for i, line := range u.detailLines() {
+		if strings.Contains(line, text) {
+			return i
+		}
+	}
+	return -1
+}
+
+// resize gives the TUI a new terminal size.
+func (u *tui) resize(width, height int) *tui {
+	u.m, u.cmd = u.m.Update(tea.WindowSizeMsg{Width: width, Height: height})
+	return u
+}
+
 func TestDetailDescribesTheFocusedClient(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{
@@ -82,22 +100,31 @@ func TestDetailDescribesTheFocusedClient(t *testing.T) {
 	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR"})
 	u := start(t, svc)
 
-	u.assertDetail("Acme")
-	u.assertDetail("Currency", "USD")
+	u.assertDetail("Acme", "Client", "acme-corp", fmt.Sprintf("#%d", acme.ID))
+	u.assertDetail("Currency", "USD", "Projects", "2")
 	u.assertDetail("Default Rate", "60.00")
-	u.assertDetail("Notes", "Pays on the 1st")
-	u.assertDetail("Slug", "acme-corp")
-	u.assertDetail("ID", fmt.Sprint(acme.ID))
-	u.assertDetail("Projects", "2")
+	u.assertDetail("Pays on the 1st")
 }
 
-func TestDetailOfAClientWithoutADefaultRateSaysNone(t *testing.T) {
+func TestDetailShowsNotesBelowTheFields(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", Notes: "Pays on the 1st"})
+	u := start(t, svc)
+
+	if notes, fields := u.detailLine("Pays on the 1st"), u.detailLine("Default Rate"); notes <= fields {
+		t.Errorf("notes are on line %d, not below the fields on line %d:\n%s",
+			notes, fields, strings.Join(u.detailLines(), "\n"))
+	}
+}
+
+func TestDetailOfAClientWithoutADefaultRateOrNotes(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	u := start(t, svc)
 
 	u.assertDetail("Default Rate", "none")
 	u.assertDetail("Projects", "0")
+	u.assertDetailHides("Notes")
 }
 
 func TestDetailCountsAClientsArchivedProjects(t *testing.T) {
@@ -121,13 +148,10 @@ func TestDetailDescribesAProjectWithItsOwnRate(t *testing.T) {
 
 	u.press("2")
 
-	u.assertDetail("Site")
-	u.assertDetail("Client", "Acme")
-	u.assertDetail("Rate", "80.00", "its own Rate")
-	u.assertDetail("Billable", "yes")
-	u.assertDetail("Currency", "USD")
-	u.assertDetail("Slug", "acme-site")
-	u.assertDetail("ID", fmt.Sprint(site.ID))
+	u.assertDetail("Site", "Project", "acme-site", fmt.Sprintf("#%d", site.ID))
+	u.assertDetail("Client", "Acme", "Billable", "yes")
+	u.assertDetail("Rate", "80.00", "Currency", "USD")
+	u.assertDetail("own Rate")
 }
 
 func TestDetailOfAProjectUsingItsClientsDefaultRate(t *testing.T) {
@@ -138,7 +162,8 @@ func TestDetailOfAProjectUsingItsClientsDefaultRate(t *testing.T) {
 
 	u.press("2")
 
-	u.assertDetail("Rate", "60.00", "Acme's Default Rate")
+	u.assertDetail("Rate", "60.00")
+	u.assertDetail("from Acme's Default Rate")
 }
 
 func TestDetailOfAProjectNotBillableYet(t *testing.T) {
@@ -148,10 +173,21 @@ func TestDetailOfAProjectNotBillableYet(t *testing.T) {
 
 	u.press("2")
 
-	u.assertDetail("Client", "Personal")
-	u.assertDetail("Rate", "not billable yet")
-	u.assertDetail("Billable", "no")
-	u.assertDetail("Currency", "NPR")
+	u.assertDetail("Client", "Personal", "Billable", "no")
+	u.assertDetail("Rate", "not billable yet", "Currency", "NPR")
+}
+
+func TestDetailUsesOneColumnWhenNarrow(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+	u := start(t, svc).resize(70, 40)
+
+	u.assertDetail("Currency", "USD")
+	u.assertDetail("Projects", "1")
+	if u.detailLine("Projects") == u.detailLine("Currency") {
+		t.Errorf("fields share a line in a narrow pane:\n%s", strings.Join(u.detailLines(), "\n"))
+	}
 }
 
 func TestDetailFollowsTheCursorAndTheFocusedPane(t *testing.T) {
@@ -203,32 +239,4 @@ func TestDetailSumsUpOnlyWhatIsListed(t *testing.T) {
 	u.press("/").typeText("glo").press("enter", "2", "/").typeText("nothing")
 
 	u.assertDetail("1 Client and 0 Projects listed")
-}
-
-// assertDetailOrder checks that the Detail pane's fields come in the order
-// of labels, one per line after the title.
-func (u *tui) assertDetailOrder(labels ...string) {
-	u.t.Helper()
-	var got []string
-	for _, line := range u.detailLines()[1:] {
-		for _, l := range labels {
-			if strings.HasPrefix(line, l+"  ") {
-				got = append(got, l)
-			}
-		}
-	}
-	if strings.Join(got, ", ") != strings.Join(labels, ", ") {
-		u.t.Errorf("Detail fields are in the order %q, want %q:\n%s", got, labels, strings.Join(u.detailLines(), "\n"))
-	}
-}
-
-func TestDetailListsReferencesFirstAndNotesLast(t *testing.T) {
-	svc := newService(t)
-	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", Notes: "Pays on the 1st"})
-	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
-	u := start(t, svc)
-
-	u.assertDetailOrder("ID", "Slug", "Currency", "Default Rate", "Projects", "Notes")
-	u.press("2")
-	u.assertDetailOrder("ID", "Slug", "Client", "Billable", "Rate", "Currency")
 }
