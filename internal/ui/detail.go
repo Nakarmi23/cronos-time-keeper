@@ -20,12 +20,12 @@ func (m Model) detail(width int) string {
 	case clientsPaneID:
 		if c, ok := m.clients.selected(); ok {
 			return detailFields(c.Name, width,
+				field{"ID", fmt.Sprint(c.ID)},
+				field{"Slug", c.Slug},
 				field{"Currency", c.Currency},
 				field{"Default Rate", formatRate(c.DefaultRate)},
-				field{"Notes", orNone(c.Notes)},
-				field{"Slug", c.Slug},
-				field{"ID", fmt.Sprint(c.ID)},
 				field{"Projects", m.clients.projectCounts[c.ID].String()},
+				field{"Notes", orNone(c.Notes)}, // last, as it may wrap
 			)
 		}
 	case projectsPaneID:
@@ -45,12 +45,12 @@ func (m Model) detail(width int) string {
 				rate = fmt.Sprintf("%s (%s's Default Rate)", p.EffectiveRate(), p.Client.Name)
 			}
 			return detailFields(p.Name, width,
-				field{"Client", client},
-				field{"Rate", rate},
-				field{"Billable", billable},
-				field{"Currency", p.Currency},
-				field{"Slug", p.Slug},
 				field{"ID", fmt.Sprint(p.ID)},
+				field{"Slug", p.Slug},
+				field{"Client", client},
+				field{"Billable", billable},
+				field{"Rate", rate},
+				field{"Currency", p.Currency},
 			)
 		}
 	case entriesPaneID:
