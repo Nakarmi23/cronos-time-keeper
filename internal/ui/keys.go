@@ -42,6 +42,8 @@ type keyMap struct {
 	leftButton, rightButton   key.Binding
 	switchButton, pressButton key.Binding
 	confirm, cancelConfirm    key.Binding
+
+	dismiss key.Binding
 }
 
 var keys = keyMap{
@@ -99,4 +101,6 @@ var keys = keyMap{
 	pressButton:   key.NewBinding(key.WithKeys("enter", "space"), key.WithHelp("enter", "press")),
 	confirm:       key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yes")),
 	cancelConfirm: key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", "cancel")),
+
+	dismiss: key.NewBinding(key.WithKeys("enter", "esc", "space"), key.WithHelp("enter", "dismiss")),
 }

@@ -47,7 +47,8 @@ type clientsPane struct {
 	search       textinput.Model
 	scroll       scroller // the cursor, an index into rows(), and the rows in view
 	form         clientForm
-	notices      []notice
+	// notices is what the last update did, for the root model to show.
+	notices []notice
 	// asking is a question for the root model to put to the user. It is
 	// answered with a message to Update.
 	asking *confirmDialog
@@ -199,20 +200,19 @@ func (t clientsPane) updateBrowse(msg tea.Msg) (clientsPane, tea.Cmd) {
 	}
 	switch {
 	case key.Matches(press, keys.search):
-		t.mode, t.notices = searching, nil
+		t.mode = searching
 		return t, t.search.Focus()
 	case key.Matches(press, keys.clearSearch):
 		t.search.SetValue("")
 		t.reload(c.ID)
 	case key.Matches(press, keys.showArchived):
 		t.showArchived = !t.showArchived
-		t.notices = nil
 		t.reload(c.ID)
 	case key.Matches(press, keys.add):
-		t.mode, t.notices = editing, nil
+		t.mode = editing
 		t.form = newClientForm(nil, t.defaultCurrency)
 	case key.Matches(press, keys.edit) && hasSelection:
-		t.mode, t.notices = editing, nil
+		t.mode = editing
 		t.form = newClientForm(&c, t.defaultCurrency)
 	case key.Matches(press, keys.narrowProjects):
 		n := t.narrowing()
@@ -222,7 +222,6 @@ func (t clientsPane) updateBrowse(msg tea.Msg) (clientsPane, tea.Cmd) {
 	case key.Matches(press, keys.restore) && hasSelection:
 		t.restore(c)
 	case key.Matches(press, keys.del) && hasSelection:
-		t.notices = nil
 		t.asking = &confirmDialog{
 			question: fmt.Sprintf("Delete client %q permanently?", c.Name),
 			action:   "Delete",
@@ -273,7 +272,8 @@ func (t clientsPane) updateForm(msg tea.Msg) (clientsPane, tea.Cmd) {
 }
 
 // save sends the form to the service. On success the form closes with the
-// result and any warnings; on failure it stays open with the error shown.
+// result and any warnings as notices; on failure it stays open with the
+// error shown in it.
 func (t clientsPane) save() (clientsPane, tea.Cmd) {
 	ctx := context.Background()
 	var (
@@ -387,9 +387,8 @@ func (t clientsPane) fullHelp() []key.Binding {
 	return bindings
 }
 
-// View is the pane's content: the search, the list, what to say when it
-// lists no Clients, and notices. The form, while open, is shown in a popup
-// by formView.
+// View is the pane's content: the search, the list and what to say when it
+// lists no Clients. The form, while open, is shown in a popup by formView.
 func (t clientsPane) View(width int) string {
 	above, below := t.sections(width)
 	return stackList(above, t.table(), below)
@@ -402,9 +401,6 @@ func (t clientsPane) sections(width int) (above, below []string) {
 	}
 	if empty := t.empty(); empty != "" {
 		below = append(below, dimStyle.Render(wrap(empty, width)))
-	}
-	if len(t.notices) > 0 {
-		below = append(below, wrap(renderNotices(t.notices), width))
 	}
 	return above, below
 }

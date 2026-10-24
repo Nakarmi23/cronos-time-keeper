@@ -30,7 +30,8 @@ type projectsPane struct {
 	search               textinput.Model
 	scroll               scroller // the cursor, an index into visible(), and the rows in view
 	form                 projectForm
-	notices              []notice
+	// notices is what the last update did, as on clientsPane.
+	notices []notice
 	// asking is a question for the root model to put to the user, as on
 	// clientsPane.
 	asking *confirmDialog
@@ -128,7 +129,7 @@ func (t projectsPane) visible() []service.Project {
 // whose Projects are archived too, archived Projects are shown until the
 // narrowing ends.
 func (t *projectsPane) narrowTo(n narrowing) {
-	t.mode, t.notices = browsing, nil
+	t.mode = browsing
 	t.scroll.moveTo(0)
 	t.search.SetValue("")
 	t.endNarrowing()
@@ -181,20 +182,19 @@ func (t projectsPane) updateBrowse(msg tea.Msg) (projectsPane, tea.Cmd) {
 	}
 	switch {
 	case key.Matches(press, keys.search):
-		t.mode, t.notices = searching, nil
+		t.mode = searching
 		return t, t.search.Focus()
 	case key.Matches(press, keys.clearSearch):
 		t.search.SetValue("")
 		t.reload(p.ID)
 	case key.Matches(press, keys.showArchived):
 		t.showArchived, t.archivedForNarrowing = !t.showArchived, false
-		t.notices = nil
 		t.reload(p.ID)
 	case key.Matches(press, keys.narrowEntries) && hasSelection:
 		n := narrowToProject(p)
 		t.narrow = &n
 	case key.Matches(press, keys.clearNarrowing) && t.narrowing.on():
-		t.notices, t.cleared = nil, true
+		t.cleared = true
 		t.endNarrowing()
 		t.reload(p.ID)
 	case key.Matches(press, keys.add):
@@ -206,7 +206,6 @@ func (t projectsPane) updateBrowse(msg tea.Msg) (projectsPane, tea.Cmd) {
 	case key.Matches(press, keys.restore) && hasSelection:
 		t.restore(p)
 	case key.Matches(press, keys.del) && hasSelection:
-		t.notices = nil
 		t.asking = &confirmDialog{
 			question: fmt.Sprintf("Delete project %q permanently?", p.Name),
 			action:   "Delete",
@@ -248,7 +247,7 @@ func (t *projectsPane) openForm(p *service.Project) {
 		t.notices = []notice{{err.Error(), noticeError}}
 		return
 	}
-	t.mode, t.notices = editing, nil
+	t.mode = editing
 	t.form = newProjectForm(p, clients, t.defaultCurrency)
 	if n := t.narrowing; p == nil && n.to == narrowClient {
 		t.form = t.form.chooseClient(t.form.indexOf(&n.client))
@@ -384,26 +383,21 @@ func (t projectsPane) fullHelp() []key.Binding {
 
 // View is the pane's content, as on clientsPane.
 func (t projectsPane) View(width int) string {
-	above, below := t.sections(width)
-	return stackList(above, t.table(width), below)
+	return stackList(t.above(), t.table(width), nil)
 }
 
-// sections is what the pane shows above and below its list.
-func (t projectsPane) sections(width int) (above, below []string) {
+// above is what the pane shows above its list.
+func (t projectsPane) above() []string {
 	if t.mode == searching || t.search.Value() != "" {
-		above = append(above, t.search.View())
+		return []string{t.search.View()}
 	}
-	if len(t.notices) > 0 {
-		below = append(below, wrap(renderNotices(t.notices), width))
-	}
-	return above, below
+	return nil
 }
 
-// fit scrolls the list to fit a pane with room for content width columns
-// wide and height lines tall.
-func (t *projectsPane) fit(width, height int) {
-	above, below := t.sections(width)
-	t.scroll.fit(len(t.visible()), tableRows(height, above, below))
+// fit scrolls the list to fit a pane with room for content height lines
+// tall.
+func (t *projectsPane) fit(height int) {
+	t.scroll.fit(len(t.visible()), tableRows(height, t.above(), nil))
 }
 
 // position is the footer for the pane, such as "12 of 240".
