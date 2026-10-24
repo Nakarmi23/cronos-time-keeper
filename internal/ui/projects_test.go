@@ -39,14 +39,13 @@ func (u *tui) assertRow(cells ...string) {
 	u.t.Errorf("no line shows %q:\n%s", cells, u.screen())
 }
 
-func TestProjectsListShowsClientEffectiveRateAndBillable(t *testing.T) {
+func TestProjectsListShowsEveryProjectWithItsClient(t *testing.T) {
 	svc := newService(t)
-	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "EUR"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
-	mustCreateProject(t, svc, service.NewProject{Name: "Audit", ClientID: acme.ID, Rate: "95"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Portal", ClientID: globex.ID})
-	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR", Rate: "1500"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR"})
 	old := mustCreateProject(t, svc, service.NewProject{Name: "Legacy", ClientID: acme.ID})
 	if _, err := svc.ArchiveProject(context.Background(), old.ID); err != nil {
 		t.Fatal(err)
@@ -54,10 +53,9 @@ func TestProjectsListShowsClientEffectiveRateAndBillable(t *testing.T) {
 
 	u := start(t, svc).press("2")
 
-	u.assertRow("Site", "Acme", "60.00 USD", "yes")
-	u.assertRow("Audit", "Acme", "95.00 USD", "yes")
-	u.assertRow("Portal", "Globex", "not billable yet", "yes")
-	u.assertRow("Blog", "Personal", "1500.00 NPR", "no")
+	u.assertRow("Site", "Acme")
+	u.assertRow("Portal", "Globex")
+	u.assertRow("Blog", "Personal")
 	u.assertHides("Legacy")
 }
 
@@ -108,7 +106,7 @@ func TestRestoreProjectUnderArchivedClientShowsTheError(t *testing.T) {
 
 	u.press("v", "r")
 
-	u.assertShows("restore the client first")
+	u.assertShows(`Can't restore: archived: project "Site"`)
 	if !u.project("site").Archived() {
 		t.Error("project was restored under an archived client")
 	}

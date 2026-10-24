@@ -60,8 +60,7 @@ func TestEmptyPanesMentionArchivedItems(t *testing.T) {
 
 	u := start(t, svc)
 
-	u.assertShows("No active Clients. Press n to add one, or v to show",
-		"No active Projects. Press n to add one, or v to show")
+	u.assertShows("No active Clients. Press n to add one, or v", "No active Projects. Press n to add one, or v")
 }
 
 func TestNumberKeysFocusPanes(t *testing.T) {
@@ -140,7 +139,22 @@ func TestChangesInOnePaneShowInTheOther(t *testing.T) {
 
 	u.press("a")
 
-	u.assertShows(`Archived client "Acme" and 1 of its projects`)
+	u.assertShows(`Archived client "Acme" and 1 of its`)
 	u.assertHides("Site")
 	u.assertRow("Portal", "Globex")
+}
+
+func TestListsFitBesideTheWideEntriesPane(t *testing.T) {
+	svc := newService(t)
+	c := mustCreateClient(t, svc, service.NewClient{Name: "Initech Holdings", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Customer Portal", ClientID: c.ID})
+	if _, _, err := svc.ArchiveClient(t.Context(), c.ID); err != nil {
+		t.Fatal(err)
+	}
+	u := start(t, svc)
+
+	u.press("v")
+	u.assertRow("Initech Holdings", "USD", "archived")
+	u.press("2", "v")
+	u.assertRow("Customer Portal", "Initech Holdings", "archived")
 }

@@ -148,9 +148,9 @@ func (u *tui) quit() bool {
 	return ok
 }
 
-func TestListShowsActiveClientsWithCurrencyAndDefaultRate(t *testing.T) {
+func TestListShowsActiveClientsWithTheirCurrency(t *testing.T) {
 	svc := newService(t)
-	mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD", DefaultRate: "60"})
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD"})
 	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "JPY"})
 	old := mustCreateClient(t, svc, service.NewClient{Name: "Initech", Currency: "USD"})
 	if _, _, err := svc.ArchiveClient(context.Background(), old.ID); err != nil {
@@ -159,7 +159,8 @@ func TestListShowsActiveClientsWithCurrencyAndDefaultRate(t *testing.T) {
 
 	u := start(t, svc)
 
-	u.assertShows("Acme Corp", "USD", "60.00", "Globex", "JPY")
+	u.assertRow("Acme Corp", "USD")
+	u.assertRow("Globex", "JPY")
 	u.assertHides("Initech")
 }
 
@@ -206,7 +207,7 @@ func TestAddClientSavesItWithTheGeneratedSlug(t *testing.T) {
 	if c.Slug != "acme-corp-2" || c.Currency != "EUR" || c.DefaultRate.String() != "60.50" || c.Notes != "Net 30" {
 		t.Errorf("client = %+v, want slug acme-corp-2, EUR, 60.50, notes Net 30", c)
 	}
-	u.assertShows(`Added client "Acme Corp"`, "acme-corp-2")
+	u.assertShows(`Added client "Acme Corp" with slug acme-`)
 	u.assertHides("Add client")
 }
 
@@ -399,5 +400,5 @@ func TestDeleteBlockedShowsWhy(t *testing.T) {
 	u.press("d", "y")
 
 	u.client("acme")
-	u.assertShows("has 1 project")
+	u.assertShows(`Can't delete: in use: client "Acme" has 1`)
 }

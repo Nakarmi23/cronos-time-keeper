@@ -57,10 +57,11 @@ built once in its final home.
   confirmation (or `--yes` in scripts).
 - **The TUI** opens on the **Track** view: a status bar at the top
   (`Cronos · Track · No Timer`), two columns of boxed panes, and the help
-  line at the bottom. The left column has `[1] Clients` above
-  `[2] Projects`, which lists every Project with its Client or Personal. The
-  right column has `[3] Entries`, a placeholder until time tracking lands,
-  above **Detail**, a placeholder for now. The focused pane has a bright
+  line at the bottom. The narrow left column has `[1] Clients`, each with
+  its Currency, above `[2] Projects`, which lists every Project with its
+  Client or Personal. The wider right column gives most of its height to
+  `[3] Entries`, a placeholder until time tracking lands, above **Detail**,
+  a placeholder for now. The focused pane has a bright
   border and the others are dim, in the terminal's own colours. Each pane
   keeps its search, archived toggle and add and edit forms (which still take
   over the screen), and `enter` on a Client shows its Projects.
