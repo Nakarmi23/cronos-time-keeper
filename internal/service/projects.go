@@ -374,6 +374,47 @@ func (s *Service) ListProjects(ctx context.Context, f ProjectFilter) ([]Project,
 	return projects, nil
 }
 
+// ClientProjectsPreview is a few of a Client's Projects, as a glimpse of
+// them, and how many it has.
+type ClientProjectsPreview struct {
+	Projects []ProjectPreview // active ones first, each group by name
+	Total    int              // archived ones included
+	Archived int
+}
+
+// ProjectPreview is a Project as a preview shows it.
+type ProjectPreview struct {
+	Name     string
+	Archived bool
+}
+
+// PreviewClientProjects returns up to limit of the Client's Projects, and
+// how many it has, if limit is at least 1, in one query that reads only the columns it shows and
+// finds the Client's Projects through the projects_name_key index.
+func (s *Service) PreviewClientProjects(ctx context.Context, clientID int64, limit int) (ClientProjectsPreview, error) {
+	// The counts are taken over every row the WHERE keeps, before LIMIT.
+	rows, err := s.db.QueryContext(ctx, `SELECT name, archived_at IS NOT NULL,
+			count(*) OVER (), count(archived_at) OVER ()
+		FROM projects WHERE ifnull(client_id, 0) = ?
+		ORDER BY archived_at IS NOT NULL, name_key, id LIMIT ?`, clientID, limit)
+	if err != nil {
+		return ClientProjectsPreview{}, fmt.Errorf("preview client projects: %w", err)
+	}
+	defer rows.Close()
+	var preview ClientProjectsPreview
+	for rows.Next() {
+		var p ProjectPreview
+		if err := rows.Scan(&p.Name, &p.Archived, &preview.Total, &preview.Archived); err != nil {
+			return ClientProjectsPreview{}, fmt.Errorf("preview client projects: %w", err)
+		}
+		preview.Projects = append(preview.Projects, p)
+	}
+	if err := rows.Err(); err != nil {
+		return ClientProjectsPreview{}, fmt.Errorf("preview client projects: %w", err)
+	}
+	return preview, nil
+}
+
 const projectColumns = `id, name, slug, client_id, currency, rate, billable, archived_at, archived_with_client, created_at, updated_at`
 
 // prefixed qualifies each of a comma-separated list of columns with prefix,
