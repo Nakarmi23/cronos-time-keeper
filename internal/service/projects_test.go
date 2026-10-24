@@ -1159,3 +1159,33 @@ func TestPreviewClientProjectsOfAClientWithNone(t *testing.T) {
 		t.Errorf("PreviewClientProjects = %+v, want nothing", got)
 	}
 }
+
+func TestCheckUpdateProjectWarnsWithoutChangingAnything(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "EUR"})
+	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID, Rate: "80"})
+
+	warnings, err := svc.CheckUpdateProject(context.Background(), site.ID, service.ProjectChanges{ClientID: &globex.ID})
+	if err != nil {
+		t.Fatalf("CheckUpdateProject: %v", err)
+	}
+
+	if len(warnings) != 1 || !strings.Contains(warnings[0].Message, "Rate 80.00 USD was cleared") {
+		t.Errorf("warnings = %v, want one about the cleared Rate", warnings)
+	}
+	if got := mustResolveProject(t, svc, "site", 0); got.Client.Name != "Acme" || got.Rate.String() != "80.00" {
+		t.Errorf("project = %+v, want it unchanged under Acme at 80.00", got)
+	}
+}
+
+func TestCheckUpdateProjectFailsAsUpdateProjectWould(t *testing.T) {
+	svc := newService(t)
+	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", Currency: "USD"})
+
+	_, err := svc.CheckUpdateProject(context.Background(), site.ID, service.ProjectChanges{Slug: ptr("Bad Slug")})
+
+	if !errors.Is(err, service.ErrInvalidSlug) {
+		t.Errorf("err = %v, want ErrInvalidSlug", err)
+	}
+}
