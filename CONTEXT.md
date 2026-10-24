@@ -52,6 +52,20 @@ _Avoid_: Chargeable, invoiceable
 The rate recorded on tracked time when it is logged. Later rate changes never
 alter time that is already tracked.
 
+### Time tracking
+
+**Entry**:
+One stretch of time spent on a Project, from a start to an end. It is the
+unit of tracked time.
+_Avoid_: Time entry, log, record, session
+
+**Timer**:
+The Entry that is still running: it has started but has no end yet. Its
+duration counts up from its start, so it keeps running whether or not Cronos
+is open. At most one Timer runs at a time; starting one for another Project
+ends the current one (a switch).
+_Avoid_: Stopwatch, active entry, clock
+
 ### Lifecycle
 
 **Archive**:
