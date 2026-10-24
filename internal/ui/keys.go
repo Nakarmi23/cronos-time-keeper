@@ -14,6 +14,11 @@ type keyMap struct {
 	column                                    key.Binding // help for the two above
 
 	up, down     key.Binding
+	top, bottom  key.Binding // top waits for a second g, as gg
+	halfPageDown key.Binding
+	halfPageUp   key.Binding
+	pageDown     key.Binding
+	pageUp       key.Binding
 	add          key.Binding
 	editProject  key.Binding
 	editClient   key.Binding
@@ -55,6 +60,12 @@ var keys = keyMap{
 
 	up:           key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "up")),
 	down:         key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "down")),
+	top:          key.NewBinding(key.WithKeys("g"), key.WithHelp("gg/G", "top/bottom")),
+	bottom:       key.NewBinding(key.WithKeys("G")),
+	halfPageDown: key.NewBinding(key.WithKeys("ctrl+d"), key.WithHelp("ctrl+d/u", "half page")),
+	halfPageUp:   key.NewBinding(key.WithKeys("ctrl+u")),
+	pageDown:     key.NewBinding(key.WithKeys("ctrl+f"), key.WithHelp("ctrl+f/b", "page")),
+	pageUp:       key.NewBinding(key.WithKeys("ctrl+b")),
 	add:          key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "add")),
 	editProject:  key.NewBinding(key.WithKeys("e", "enter"), key.WithHelp("e/enter", "edit")),
 	editClient:   key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edit")),

@@ -26,7 +26,7 @@ type projectsPane struct {
 	showArchived bool
 	hasArchived  bool // whether any Project is archived, when none are shown
 	search       textinput.Model
-	cursor       int // index into visible()
+	scroll       scroller // the cursor, an index into visible(), and the rows in view
 	form         projectForm
 	notices      []notice
 	// asking is a question for the root model to put to the user, as on
@@ -109,11 +109,13 @@ func (t *projectsPane) reload(id int64) {
 	}
 	for i, p := range t.visible() {
 		if p.ID == id {
-			t.cursor = i
-			return
+			t.scroll.moveTo(i)
+			break
 		}
 	}
-	t.cursor = min(t.cursor, max(len(t.visible())-1, 0))
+	// Keep the cursor on a row, as selected depends on it, until the
+	// next fit.
+	t.scroll.fit(len(t.visible()), t.scroll.height)
 }
 
 // visible is the loaded Projects that pass the filter and match the
@@ -153,7 +155,8 @@ func (t projectsPane) filterLabel() string {
 // archived Client, whose Projects are archived too, archived Projects are
 // shown.
 func (t *projectsPane) showClient(c service.Client) {
-	t.mode, t.notices, t.cursor = browsing, nil, 0
+	t.mode, t.notices = browsing, nil
+	t.scroll.moveTo(0)
 	t.search.SetValue("")
 	t.filter = projectsFilter{on: true, clientID: c.ID}
 	t.showArchived = t.showArchived || c.Archived()
@@ -177,7 +180,8 @@ func (t *projectsPane) nextFilter() {
 			next = (i + 1) % len(options)
 		}
 	}
-	t.filter, t.cursor, t.notices = options[next], 0, nil
+	t.filter, t.notices = options[next], nil
+	t.scroll.moveTo(0)
 }
 
 func (t projectsPane) selected() (service.Project, bool) {
@@ -185,7 +189,7 @@ func (t projectsPane) selected() (service.Project, bool) {
 	if len(visible) == 0 {
 		return service.Project{}, false
 	}
-	return visible[t.cursor], true
+	return visible[t.scroll.cursor], true
 }
 
 func (t projectsPane) Update(msg tea.Msg) (projectsPane, tea.Cmd) {
@@ -208,11 +212,10 @@ func (t projectsPane) updateBrowse(msg tea.Msg) (projectsPane, tea.Cmd) {
 		return t, nil
 	}
 	p, hasSelection := t.selected()
+	if t.scroll.update(press, len(t.visible())) {
+		return t, nil
+	}
 	switch {
-	case key.Matches(press, keys.up):
-		t.cursor = max(t.cursor-1, 0)
-	case key.Matches(press, keys.down):
-		t.cursor = min(t.cursor+1, max(len(t.visible())-1, 0))
 	case key.Matches(press, keys.search):
 		t.mode, t.notices = searching, nil
 		return t, t.search.Focus()
@@ -259,7 +262,7 @@ func (t projectsPane) updateSearch(msg tea.Msg) (projectsPane, tea.Cmd) {
 			t.mode = browsing
 			t.search.Blur()
 			t.search.SetValue("")
-			t.cursor = 0
+			t.scroll.moveTo(0)
 			return t, nil
 		}
 	}
@@ -267,7 +270,7 @@ func (t projectsPane) updateSearch(msg tea.Msg) (projectsPane, tea.Cmd) {
 	var cmd tea.Cmd
 	t.search, cmd = t.search.Update(msg)
 	if t.search.Value() != before {
-		t.cursor = 0
+		t.scroll.moveTo(0)
 	}
 	return t, cmd
 }
@@ -391,7 +394,8 @@ func (t projectsPane) help() []key.Binding {
 	case editing:
 		return t.form.help()
 	}
-	bindings := []key.Binding{keys.up, keys.down, keys.add, keys.editProject, keys.archive, keys.restore, keys.del, keys.search,
+	bindings := []key.Binding{keys.up, keys.down, keys.top, keys.halfPageDown, keys.pageDown,
+		keys.add, keys.editProject, keys.archive, keys.restore, keys.del, keys.search,
 		keys.showArchived, keys.filterClient}
 	if t.filter.on {
 		bindings = append(bindings, keys.clearFilter)
@@ -404,18 +408,34 @@ func (t projectsPane) help() []key.Binding {
 
 // View is the pane's content, as on clientsPane.
 func (t projectsPane) View(width int) string {
-	var sections []string
+	above, below := t.sections(width)
+	return stackList(above, t.table(width), below)
+}
+
+// sections is what the pane shows above and below its list.
+func (t projectsPane) sections(width int) (above, below []string) {
 	if t.filter.on {
-		sections = append(sections, headerStyle.Render("Client: ")+t.filterLabel())
+		above = append(above, headerStyle.Render("Client: ")+t.filterLabel())
 	}
 	if t.mode == searching || t.search.Value() != "" {
-		sections = append(sections, t.search.View())
+		above = append(above, t.search.View())
 	}
-	sections = append(sections, t.table(width))
 	if len(t.notices) > 0 {
-		sections = append(sections, wrap(renderNotices(t.notices), width))
+		below = append(below, wrap(renderNotices(t.notices), width))
 	}
-	return strings.Join(sections, "\n\n")
+	return above, below
+}
+
+// fit scrolls the list to fit a pane with room for content width columns
+// wide and height lines tall.
+func (t *projectsPane) fit(width, height int) {
+	above, below := t.sections(width)
+	t.scroll.fit(len(t.visible()), tableRows(height, above, below))
+}
+
+// position is the footer for the pane, such as "12 of 240".
+func (t projectsPane) position() string {
+	return t.scroll.position(len(t.visible()))
 }
 
 func (t projectsPane) formView() string {
@@ -465,9 +485,10 @@ func (t projectsPane) table(width int) string {
 		}
 		rows = append(rows, row)
 	}
-	cursor := t.cursor
+	cursor := t.scroll.cursor
 	if t.mode == searching {
 		cursor = -1
 	}
-	return renderTable(header, rows, cursor, func(r int) bool { return visible[r].Archived() }, clientColumn)
+	from, to := t.scroll.window(len(visible))
+	return renderTable(header, rows, from, to, cursor, func(r int) bool { return visible[r].Archived() }, clientColumn)
 }

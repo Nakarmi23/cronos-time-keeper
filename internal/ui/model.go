@@ -55,6 +55,14 @@ func (m Model) Init() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	m, cmd := m.update(msg)
+	// What the update changed, from the window size to the notices, can
+	// change how many rows each list has room for.
+	m.fitLists()
+	return m, cmd
+}
+
+func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -110,6 +118,8 @@ func (m Model) capturesKeys() bool {
 // focusOn moves focus to p, remembering it if it is in the left column.
 func (m Model) focusOn(p pane) Model {
 	m.focus = p
+	m.clients.scroll.cancelPending()
+	m.projects.scroll.cancelPending()
 	if p != entriesPaneID {
 		m.lastLeft = p
 	}
@@ -148,6 +158,13 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 		}
 	}
 	return m, cmd
+}
+
+// fitLists scrolls each list to fit its pane.
+func (m *Model) fitLists() {
+	l := m.layout()
+	m.clients.fit(paneTextWidth(l.leftWidth), paneTextHeight(l.clientsHeight))
+	m.projects.fit(paneTextWidth(l.leftWidth), paneTextHeight(l.projectsHeight))
 }
 
 func (m Model) View() tea.View {
@@ -206,15 +223,15 @@ func (m Model) body() string {
 
 	leftText, rightText := paneTextWidth(l.leftWidth), paneTextWidth(l.rightWidth)
 	left := lipgloss.JoinVertical(lipgloss.Left,
-		renderPane("[1] Clients", m.clients.View(leftText),
+		renderPane("[1] Clients", m.clients.position(), m.clients.View(leftText),
 			l.leftWidth, l.clientsHeight, m.focus == clientsPaneID),
-		renderPane("[2] Projects", m.projects.View(leftText),
+		renderPane("[2] Projects", m.projects.position(), m.projects.View(leftText),
 			l.leftWidth, l.projectsHeight, m.focus == projectsPaneID),
 	)
 	right := lipgloss.JoinVertical(lipgloss.Left,
-		renderPane("[3] Entries", dimStyle.Render(wrap(entriesPlaceholder, rightText)),
+		renderPane("[3] Entries", "", dimStyle.Render(wrap(entriesPlaceholder, rightText)),
 			l.rightWidth, l.entriesHeight, m.focus == entriesPaneID),
-		renderPane("Detail", dimStyle.Render(wrap(detailPlaceholder, rightText)),
+		renderPane("Detail", "", dimStyle.Render(wrap(detailPlaceholder, rightText)),
 			l.rightWidth, l.detailHeight, false),
 	)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)

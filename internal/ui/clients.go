@@ -33,7 +33,7 @@ type clientsPane struct {
 	showArchived bool
 	hasArchived  bool // whether any Client is archived, when none are shown
 	search       textinput.Model
-	cursor       int // index into visible()
+	scroll       scroller // the cursor, an index into visible(), and the rows in view
 	form         clientForm
 	notices      []notice
 	// asking is a question for the root model to put to the user. It is
@@ -92,11 +92,13 @@ func (t *clientsPane) reload(id int64) {
 	}
 	for i, c := range t.visible() {
 		if c.ID == id {
-			t.cursor = i
-			return
+			t.scroll.moveTo(i)
+			break
 		}
 	}
-	t.cursor = min(t.cursor, max(len(t.visible())-1, 0))
+	// Keep the cursor on a row, as selected depends on it, until the
+	// next fit.
+	t.scroll.fit(len(t.visible()), t.scroll.height)
 }
 
 // visible is the loaded Clients that match the search, by name or Slug,
@@ -120,7 +122,7 @@ func (t clientsPane) selected() (service.Client, bool) {
 	if len(visible) == 0 {
 		return service.Client{}, false
 	}
-	return visible[t.cursor], true
+	return visible[t.scroll.cursor], true
 }
 
 func (t clientsPane) Update(msg tea.Msg) (clientsPane, tea.Cmd) {
@@ -143,11 +145,10 @@ func (t clientsPane) updateBrowse(msg tea.Msg) (clientsPane, tea.Cmd) {
 		return t, nil
 	}
 	c, hasSelection := t.selected()
+	if t.scroll.update(press, len(t.visible())) {
+		return t, nil
+	}
 	switch {
-	case key.Matches(press, keys.up):
-		t.cursor = max(t.cursor-1, 0)
-	case key.Matches(press, keys.down):
-		t.cursor = min(t.cursor+1, max(len(t.visible())-1, 0))
 	case key.Matches(press, keys.search):
 		t.mode, t.notices = searching, nil
 		return t, t.search.Focus()
@@ -193,7 +194,7 @@ func (t clientsPane) updateSearch(msg tea.Msg) (clientsPane, tea.Cmd) {
 			t.mode = browsing
 			t.search.Blur()
 			t.search.SetValue("")
-			t.cursor = 0
+			t.scroll.moveTo(0)
 			return t, nil
 		}
 	}
@@ -201,7 +202,7 @@ func (t clientsPane) updateSearch(msg tea.Msg) (clientsPane, tea.Cmd) {
 	var cmd tea.Cmd
 	t.search, cmd = t.search.Update(msg)
 	if t.search.Value() != before {
-		t.cursor = 0
+		t.scroll.moveTo(0)
 	}
 	return t, cmd
 }
@@ -321,7 +322,8 @@ func (t clientsPane) help() []key.Binding {
 	case editing:
 		return []key.Binding{keys.save, keys.nextField, keys.prevField, keys.cancel}
 	}
-	bindings := []key.Binding{keys.up, keys.down, keys.add, keys.editClient, keys.openProjects, keys.archive,
+	bindings := []key.Binding{keys.up, keys.down, keys.top, keys.halfPageDown, keys.pageDown,
+		keys.add, keys.editClient, keys.openProjects, keys.archive,
 		keys.restore, keys.del, keys.search, keys.showArchived}
 	if t.search.Value() != "" {
 		bindings = append(bindings, keys.clearSearch)
@@ -332,15 +334,31 @@ func (t clientsPane) help() []key.Binding {
 // View is the pane's content: the search, the list and notices. The form,
 // while open, is shown on its own by formView.
 func (t clientsPane) View(width int) string {
-	var sections []string
+	above, below := t.sections(width)
+	return stackList(above, t.table(width), below)
+}
+
+// sections is what the pane shows above and below its list.
+func (t clientsPane) sections(width int) (above, below []string) {
 	if t.mode == searching || t.search.Value() != "" {
-		sections = append(sections, t.search.View())
+		above = append(above, t.search.View())
 	}
-	sections = append(sections, t.table(width))
 	if len(t.notices) > 0 {
-		sections = append(sections, wrap(renderNotices(t.notices), width))
+		below = append(below, wrap(renderNotices(t.notices), width))
 	}
-	return strings.Join(sections, "\n\n")
+	return above, below
+}
+
+// fit scrolls the list to fit a pane with room for content width columns
+// wide and height lines tall.
+func (t *clientsPane) fit(width, height int) {
+	above, below := t.sections(width)
+	t.scroll.fit(len(t.visible()), tableRows(height, above, below))
+}
+
+// position is the footer for the pane, such as "12 of 240".
+func (t clientsPane) position() string {
+	return t.scroll.position(len(t.visible()))
 }
 
 func (t clientsPane) formView() string {
@@ -380,9 +398,10 @@ func (t clientsPane) table(width int) string {
 		}
 		rows = append(rows, row)
 	}
-	cursor := t.cursor
+	cursor := t.scroll.cursor
 	if t.mode == searching {
 		cursor = -1
 	}
-	return renderTable(header, rows, cursor, func(r int) bool { return visible[r].Archived() })
+	from, to := t.scroll.window(len(visible))
+	return renderTable(header, rows, from, to, cursor, func(r int) bool { return visible[r].Archived() })
 }

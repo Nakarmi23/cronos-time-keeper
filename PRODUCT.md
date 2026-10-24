@@ -62,7 +62,8 @@ built once in its final home.
   every Project with its Client or Personal; names too long for it are cut
   off with `…`. The right column gives most of its height to `[3] Entries`,
   a placeholder until time tracking lands, above **Detail**, a placeholder
-  for now. The focused pane has a bright
+  for now. Lists scroll inside their pane with vim motions and show the
+  cursor's position. The focused pane has a bright
   border and the others are dim, in the terminal's own colours. Each pane
   keeps its search, archived toggle and add and edit forms (which still take
   over the screen), and `enter` on a Client shows its Projects.
@@ -83,7 +84,8 @@ built once in its final home.
 | Archive, restore and delete Projects           | Done    |
 | Rates, Default Rates and Currencies            | Done    |
 | TUI Track view with Clients and Projects panes | Done    |
-| TUI Detail pane, scrolling lists, popups       | In progress |
+| TUI lists that scroll, with vim motions        | Done    |
+| TUI Detail pane, popups                        | In progress |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
 | Rate Snapshots on tracked time                 | Later   |
@@ -162,11 +164,22 @@ focused pane, wrapping onto more lines when they don't fit.
 | `tab` / `shift+tab` | Focus the next or previous pane (in a form, `tab` moves between fields instead) |
 | `h` / `l`      | Focus the left or right column, landing on the pane last used there |
 
+### Lists
+
+Clients and Projects scroll inside their pane, keeping the cursor in view,
+and show its position in the bottom border, such as `12 of 240`.
+
+| Key                   | Action                                  |
+| --------------------- | --------------------------------------- |
+| `↑`/`k`, `↓`/`j`      | Move up or down a row                   |
+| `gg` / `G`            | Jump to the top or bottom of the list   |
+| `ctrl+d` / `ctrl+u`   | Move down or up half a page             |
+| `ctrl+f` / `ctrl+b`   | Move down or up a full page             |
+
 ### Clients pane
 
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
-| `↑`/`k`, `↓`/`j` | Move through the list                        |
 | `n`             | Add a Client                                  |
 | `e`             | Edit the selected Client                      |
 | `enter`         | Focus Projects, filtered to the selected Client's Projects (archived ones too, for an archived Client) |
@@ -180,7 +193,6 @@ focused pane, wrapping onto more lines when they don't fit.
 
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
-| `↑`/`k`, `↓`/`j` | Move through the list                        |
 | `n`             | Add a Project                                 |
 | `e` / `enter`   | Edit or move the selected Project             |
 | `a`             | Archive the selected Project                  |
