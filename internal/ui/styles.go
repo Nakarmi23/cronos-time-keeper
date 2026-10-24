@@ -45,16 +45,13 @@ var (
 			Padding(1, 3)
 	errorBoxStyle = dialogStyle.BorderForeground(lipgloss.Red)
 
-	buttonStyle = lipgloss.NewStyle().
-			Padding(0, 2).
-			Foreground(lipgloss.White).
-			Background(dimColor)
-	focusedButtonStyle = buttonStyle.
-				Bold(true).
-				Foreground(lipgloss.BrightWhite).
-				Background(accentColor)
-	dangerButtonStyle = focusedButtonStyle.
-				Background(lipgloss.Red)
+	// A button is the terminal's own text, and the focused one is in
+	// reverse video, like the hint bar's mode blocks, so its colour fills
+	// it and its text is the terminal's background, which reads in any
+	// theme.
+	buttonStyle        = lipgloss.NewStyle().Padding(0, 2)
+	focusedButtonStyle = buttonStyle.Bold(true).Reverse(true).Foreground(accentColor)
+	dangerButtonStyle  = focusedButtonStyle.Foreground(lipgloss.Red)
 
 	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Green)
 	warningStyle = lipgloss.NewStyle().Foreground(lipgloss.Yellow)
