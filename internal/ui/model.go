@@ -118,7 +118,7 @@ func (m Model) focusOn(p pane) Model {
 
 // updateFocused passes msg to the focused pane, opens any dialog it asks
 // for, and reloads the other pane when it changed what they both list.
-func (m Model) updateFocused(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch m.focus {
 	case clientsPaneID:
@@ -151,12 +151,7 @@ func (m Model) updateFocused(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) View() tea.View {
-	statusBar := m.statusBar()
-	helpLine := helpStyle.Render(m.helpView(m.bindings()))
-	// The body fills the screen between them, keeping the help line at the
-	// bottom.
-	height := max(m.height-lipgloss.Height(statusBar)-lipgloss.Height(helpLine), 0)
-	content := lipgloss.JoinVertical(lipgloss.Left, statusBar, m.body(height), helpLine)
+	content := lipgloss.JoinVertical(lipgloss.Left, m.statusBar(), m.body(), m.helpLine())
 	if m.dialog != nil {
 		content = overlay(content, m.dialog.View(), m.width, m.height)
 	}
@@ -172,32 +167,55 @@ func (m Model) statusBar() string {
 	return statusStyle.Render(appNameStyle.Render("Cronos") + sep + "Track" + sep + dimStyle.Render("No Timer"))
 }
 
+func (m Model) helpLine() string {
+	return helpStyle.Render(m.helpView(m.bindings()))
+}
+
+// layout is the size of the body and of each pane in it.
+type layout struct {
+	height                        int
+	leftWidth, rightWidth         int
+	clientsHeight, projectsHeight int
+	entriesHeight, detailHeight   int
+}
+
+// layout sizes the body to fill the screen between the status bar and the
+// help line, keeping the help line at the bottom, and splits it into
+// panes. Entries, where time is tracked, takes most of it.
+func (m Model) layout() layout {
+	height := max(m.height-lipgloss.Height(m.statusBar())-lipgloss.Height(m.helpLine()), 0)
+	l := layout{height: height, leftWidth: m.width / 3}
+	l.rightWidth = m.width - l.leftWidth
+	l.clientsHeight = height / 2
+	l.projectsHeight = height - l.clientsHeight
+	l.entriesHeight = height * 2 / 3
+	l.detailHeight = height - l.entriesHeight
+	return l
+}
+
 // body lays out the panes in two columns, unless the focused pane's form is
 // open, which takes the whole body.
-func (m Model) body(height int) string {
+func (m Model) body() string {
+	l := m.layout()
 	switch {
 	case m.focus == clientsPaneID && m.clients.editing():
-		return bodyStyle.Height(height).Render(m.clients.formView())
+		return bodyStyle.Height(l.height).Render(m.clients.formView())
 	case m.focus == projectsPaneID && m.projects.editing():
-		return bodyStyle.Height(height).Render(m.projects.formView())
+		return bodyStyle.Height(l.height).Render(m.projects.formView())
 	}
 
-	// Entries, where time is tracked, takes most of the screen.
-	leftWidth := m.width / 3
-	rightWidth := m.width - leftWidth
-	clientsHeight := height / 2
-	projectsHeight := height - clientsHeight
-	entriesHeight := height * 2 / 3
-	detailHeight := height - entriesHeight
-	leftText, rightText := paneTextWidth(leftWidth), paneTextWidth(rightWidth)
+	leftText, rightText := paneTextWidth(l.leftWidth), paneTextWidth(l.rightWidth)
 	left := lipgloss.JoinVertical(lipgloss.Left,
-		renderPane("[1] Clients", m.clients.View(leftText), leftWidth, clientsHeight, m.focus == clientsPaneID),
-		renderPane("[2] Projects", m.projects.View(leftText), leftWidth, projectsHeight, m.focus == projectsPaneID),
+		renderPane("[1] Clients", m.clients.View(leftText),
+			l.leftWidth, l.clientsHeight, m.focus == clientsPaneID),
+		renderPane("[2] Projects", m.projects.View(leftText),
+			l.leftWidth, l.projectsHeight, m.focus == projectsPaneID),
 	)
 	right := lipgloss.JoinVertical(lipgloss.Left,
-		renderPane("[3] Entries", dimStyle.Render(wrap(entriesPlaceholder, rightText)), rightWidth, entriesHeight,
-			m.focus == entriesPaneID),
-		renderPane("Detail", dimStyle.Render(wrap(detailPlaceholder, rightText)), rightWidth, detailHeight, false),
+		renderPane("[3] Entries", dimStyle.Render(wrap(entriesPlaceholder, rightText)),
+			l.rightWidth, l.entriesHeight, m.focus == entriesPaneID),
+		renderPane("Detail", dimStyle.Render(wrap(detailPlaceholder, rightText)),
+			l.rightWidth, l.detailHeight, false),
 	)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
 }
