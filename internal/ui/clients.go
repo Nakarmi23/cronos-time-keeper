@@ -388,7 +388,7 @@ func (t clientsPane) fullHelp() []key.Binding {
 }
 
 // View is the pane's content: the search, the list, what to say when it
-// lists no Clients, and notices. The form, while open, is shown on its own
+// lists no Clients, and notices. The form, while open, is shown in a popup
 // by formView.
 func (t clientsPane) View(width int) string {
 	above, below := t.sections(width)

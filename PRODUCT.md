@@ -82,7 +82,7 @@ built once in its final home.
   strip, the terminal's background slightly faded, then shows a few of the
   focused pane's keys, and a block at
   the right end shows `? help`, which opens a popup listing all of them. Each pane keeps its search, archived
-  toggle and add and edit forms (which still take over the screen).
+  toggle and add and edit forms, which open as a popup over the layout.
   **Narrowing** is explicit: Clients has **All** and **Personal** rows
   pinned above the Clients, and starts on All, with nothing narrowed.
   `enter` on Personal or a Client narrows Projects and Entries to it, and
@@ -195,7 +195,7 @@ shows its own keys instead.
 | Key            | Action |
 | -------------- | ------ |
 | `?`            | Show every key for the focused pane in a popup (`?` or `esc` closes it) |
-| `esc`          | Close the innermost layer: the popup or dialog, then the search. It never quits |
+| `esc`          | Close the innermost layer: the popup, form or dialog, then the search. It never quits |
 | `q`            | Quit, in `NORMAL` mode only (it types a letter in a form or search, and does nothing in a popup or dialog) |
 | `ctrl+c`       | Quit, always |
 | `1` / `2` / `3` | Focus Clients, Projects or Entries |
@@ -250,8 +250,10 @@ counts its All and Personal rows too, and starts on All.
 
 The Entries pane has no other keys until time tracking lands.
 
-In the add and edit forms, `tab`/`↓` and `shift+tab`/`↑` move between fields,
-`enter` saves and `esc` cancels. On a choice, such as a Project's Client or
+The add and edit forms open as a popup over the layout and take typing
+straight away. `tab`/`↓` and `shift+tab`/`↑` move between fields,
+`enter` saves and `esc` cancels. A save that fails keeps the form open with
+the error beside the field it is about. On a choice, such as a Project's Client or
 Billable, `←`/`h` and `→`/`l` change it, and space flips Billable.
 
 A confirmation dialog has a Cancel button, focused when it opens, and a

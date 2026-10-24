@@ -43,7 +43,8 @@ var modeNames = [...]string{"NORMAL", "FILTER", "INSERT"}
 
 // Model is the root Bubble Tea model: the Track view, with a status bar
 // above two columns of panes and a hint bar below them. The left column
-// holds Clients above Projects, the right one Entries above Detail.
+// holds Clients above Projects, the right one Entries above Detail. Forms
+// and dialogs open as popups over it.
 type Model struct {
 	width      int
 	height     int
@@ -265,6 +266,9 @@ func (m *Model) fitLists() {
 
 func (m Model) View() tea.View {
 	content := lipgloss.JoinVertical(lipgloss.Left, m.statusBar(), m.body(), m.hintBar())
+	if form := m.form(); form != "" {
+		content = overlay(content, form, m.width, m.height)
+	}
 	switch {
 	case m.dialog != nil:
 		content = overlay(content, m.dialog.View(), m.width, m.height)
@@ -275,6 +279,18 @@ func (m Model) View() tea.View {
 	v := tea.NewView(content)
 	v.AltScreen = true
 	return v
+}
+
+// form is the focused pane's add or edit form in a popup, or "" when none
+// is open.
+func (m Model) form() string {
+	switch {
+	case m.focus == clientsPaneID && m.clients.editing():
+		return popupStyle.Render(m.clients.formView())
+	case m.focus == projectsPaneID && m.projects.editing():
+		return popupStyle.Render(m.projects.formView())
+	}
+	return ""
 }
 
 // statusBar names the app and the view, with a slot for the running Timer.
@@ -373,7 +389,7 @@ func (m Model) helpPopup() string {
 		k := b.Help().Key
 		lines = append(lines, helpKeyStyle.Render(k)+strings.Repeat(" ", keyWidth-lipgloss.Width(k)+2)+b.Help().Desc)
 	}
-	return helpBoxStyle.Render(strings.Join(lines, "\n"))
+	return popupStyle.Render(strings.Join(lines, "\n"))
 }
 
 // layout is the size of the body and of each pane in it.
@@ -398,17 +414,9 @@ func (m Model) layout() layout {
 	return l
 }
 
-// body lays out the panes in two columns, unless the focused pane's form is
-// open, which takes the whole body.
+// body lays out the panes in two columns.
 func (m Model) body() string {
 	l := m.layout()
-	switch {
-	case m.focus == clientsPaneID && m.clients.editing():
-		return bodyStyle.Height(l.height).Render(m.clients.formView())
-	case m.focus == projectsPaneID && m.projects.editing():
-		return bodyStyle.Height(l.height).Render(m.projects.formView())
-	}
-
 	leftText, rightText := paneTextWidth(l.leftWidth), paneTextWidth(l.rightWidth)
 	left := lipgloss.JoinVertical(lipgloss.Left,
 		renderPane("[1] Clients", m.clients.position(), m.clients.View(leftText),

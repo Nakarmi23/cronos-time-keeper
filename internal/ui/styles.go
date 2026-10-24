@@ -17,9 +17,6 @@ var (
 	paneTitleStyle         = lipgloss.NewStyle().Foreground(dimColor)
 	focusedPaneTitleStyle  = lipgloss.NewStyle().Bold(true).Foreground(accentColor)
 
-	bodyStyle = lipgloss.NewStyle().
-			Padding(1, 2)
-
 	// The hint bar's mode blocks, in reverse video so the mode's colour
 	// fills them and their text is the terminal's background, which reads
 	// in any theme. Its strip is drawn by Model.stripStyles.
@@ -30,7 +27,8 @@ var (
 		insertMode: modeStyle.Foreground(lipgloss.Green),
 	}
 
-	helpBoxStyle = lipgloss.NewStyle().
+	// popupStyle boxes the help popup and the add and edit forms.
+	popupStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(accentColor).
 			Padding(1, 3)
