@@ -101,9 +101,12 @@ func TestDetailDescribesTheFocusedClient(t *testing.T) {
 	u := start(t, svc)
 
 	u.assertDetail("Acme", "Client", "acme-corp", fmt.Sprintf("#%d", acme.ID))
-	u.assertDetail("Currency", "USD", "Projects", "2")
-	u.assertDetail("Default Rate", "60.00")
+	u.assertDetail("Currency", "USD", "Default Rate", "60.00")
 	u.assertDetail("Pays on the 1st")
+	u.assertDetail("Projects (2)")
+	u.assertDetail("App")
+	u.assertDetail("Site")
+	u.assertDetailHides("Blog")
 }
 
 func TestDetailShowsNotesBelowTheFields(t *testing.T) {
@@ -123,11 +126,12 @@ func TestDetailOfAClientWithoutADefaultRateOrNotes(t *testing.T) {
 	u := start(t, svc)
 
 	u.assertDetail("Default Rate", "none")
-	u.assertDetail("Projects", "0")
+	u.assertDetail("Projects (0)")
+	u.assertDetail("No Projects yet.")
 	u.assertDetailHides("Notes")
 }
 
-func TestDetailCountsAClientsArchivedProjects(t *testing.T) {
+func TestDetailListsAClientsArchivedProjectsLast(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
@@ -137,7 +141,27 @@ func TestDetailCountsAClientsArchivedProjects(t *testing.T) {
 	}
 	u := start(t, svc)
 
-	u.assertDetail("Projects", "2", "1 archived")
+	u.assertDetail("Projects (2, 1 archived)")
+	text := strings.Join(u.detailLines(), "\n")
+	if strings.Index(text, "Old") < strings.Index(text, "Site") {
+		t.Errorf("archived Old comes before active Site:\n%s", text)
+	}
+}
+
+func TestDetailListsAsManyProjectsAsFit(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", Notes: "Pays on the 1st"})
+	for i := 1; i <= 80; i++ {
+		mustCreateProject(t, svc, service.NewProject{Name: fmt.Sprintf("Project %02d", i), ClientID: acme.ID})
+	}
+	u := start(t, svc)
+
+	u.assertDetail("Projects (80)")
+	u.assertDetail("Project 01", "Project 0") // in columns side by side
+	u.assertDetail("Pays on the 1st")
+	u.assertDetailHides("Project 80")
+	shown := strings.Count(strings.Join(u.detailLines(), "\n"), "Project ")
+	u.assertDetail(fmt.Sprintf("+%d more", 80-shown))
 }
 
 func TestDetailDescribesAProjectWithItsOwnRate(t *testing.T) {
@@ -184,8 +208,8 @@ func TestDetailUsesOneColumnWhenNarrow(t *testing.T) {
 	u := start(t, svc).resize(70, 40)
 
 	u.assertDetail("Currency", "USD")
-	u.assertDetail("Projects", "1")
-	if u.detailLine("Projects") == u.detailLine("Currency") {
+	u.assertDetail("Default Rate", "60.00")
+	if u.detailLine("Default Rate") == u.detailLine("Currency") {
 		t.Errorf("fields share a line in a narrow pane:\n%s", strings.Join(u.detailLines(), "\n"))
 	}
 }
@@ -225,12 +249,12 @@ func TestDetailIsNeverBlank(t *testing.T) {
 	u.assertDetailNotBlank()
 }
 
-func TestDetailProjectCountFollowsChangesInProjects(t *testing.T) {
+func TestDetailProjectsFollowChangesInProjects(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
 
 	u.press("2", "a", "1")
 
-	u.assertDetail("Projects", "1", "1 archived")
+	u.assertDetail("Projects (1, 1 archived)")
 }
 
 func TestDetailSumsUpOnlyWhatIsListed(t *testing.T) {
@@ -239,4 +263,14 @@ func TestDetailSumsUpOnlyWhatIsListed(t *testing.T) {
 	u.press("/").typeText("glo").press("enter", "2", "/").typeText("nothing")
 
 	u.assertDetail("1 Client and 0 Projects listed")
+}
+
+func TestDetailCutsOffLongProjectNames(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Customer Self-Service Portal Rebuild", ClientID: acme.ID})
+	u := start(t, svc)
+
+	u.assertDetail("Customer Self-Ser", "…")
+	u.assertDetailHides("Rebuild")
 }

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
@@ -15,9 +16,10 @@ const notBillableYet = "not billable yet"
 
 const entriesDetailHint = "Select a Client in [1] or a Project in [2] to see its details here."
 
-// detail is the Detail pane's content: the selected row of the focused
-// pane, or a summary when that pane has none, so it is never blank.
-func (m Model) detail(width int) string {
+// detail is the Detail pane's content, width columns wide and at most
+// height lines tall: the selected row of the focused pane, or a summary
+// when that pane has none, so it is never blank.
+func (m Model) detail(width, height int) string {
 	switch m.focus {
 	case clientsPaneID:
 		if c, ok := m.clients.selected(); ok {
@@ -26,10 +28,11 @@ func (m Model) detail(width int) string {
 				fields: []field{
 					{label: "Currency", value: c.Currency},
 					{label: "Default Rate", value: formatRate(c.DefaultRate)},
-					{label: "Projects", value: m.clients.projectCounts[c.ID].String()},
 				},
-				notes: c.Notes,
-			}.render(width)
+				notes:    c.Notes,
+				projects: m.clients.projectsOf[c.ID],
+				isClient: true,
+			}.render(width, height)
 		}
 	case projectsPaneID:
 		if p, ok := m.projects.selected(); ok {
@@ -56,7 +59,7 @@ func (m Model) detail(width int) string {
 					{label: "Billable", value: billable},
 					{label: "Currency", value: p.Currency},
 				},
-			}.render(width)
+			}.render(width, height)
 		}
 	case entriesPaneID:
 		return dimStyle.Render(wrap(entriesDetailHint, width))
@@ -75,12 +78,14 @@ func (m Model) summary() string {
 }
 
 // detailCard is what the Detail pane shows for a Client or Project: a
-// header naming it, its fields and its notes.
+// header naming it, its fields and notes, and a Client's Projects.
 type detailCard struct {
 	name, kind, slug string
 	id               int64
 	fields           []field
 	notes            string
+	isClient         bool              // whether to list projects
+	projects         []service.Project // active ones first
 }
 
 // field is a labelled value in the Detail pane, with an optional note in
@@ -92,13 +97,16 @@ type field struct {
 const (
 	detailColumnGap      = 2
 	minDetailColumnWidth = 30 // narrower, and the fields stay in one column
+	projectsColumnGap    = 3
+	maxProjectWidth      = 18 // longer names are cut off, so one doesn't widen every column
 )
 
 // render lays the card out width columns wide: the name with its kind,
 // Slug and ID on the first line, then the fields in two columns, filling
 // the left one first, or in one column if the pane is too narrow for two,
-// then the notes, which may wrap onto several lines, last.
-func (d detailCard) render(width int) string {
+// then the notes, which may wrap onto several lines, and a Client's
+// Projects, as many as fit in height lines.
+func (d detailCard) render(width, height int) string {
 	header := headerStyle.Render(d.name) +
 		dimStyle.Render(fmt.Sprintf("  · %s · %s · #%d", d.kind, d.slug, d.id))
 
@@ -113,7 +121,60 @@ func (d detailCard) render(width int) string {
 	if notes := strings.TrimSpace(d.notes); notes != "" {
 		sections = append(sections, wrap(notes, width))
 	}
+	if d.isClient {
+		used := lipgloss.Height(strings.Join(sections, "\n\n")) + 2 // a blank line and the heading
+		sections = append(sections, renderProjects(d.projects, width, height-used))
+	}
 	return strings.Join(sections, "\n\n")
+}
+
+// renderProjects lists a Client's projects under a heading with their
+// number and how many are archived, archived ones dimmed. The names, cut off if long, fill columns across width, down
+// at most room lines below the heading, and any that don't fit are counted
+// in the last place instead.
+func renderProjects(projects []service.Project, width, room int) string {
+	archived := 0
+	for _, p := range projects {
+		if p.Archived() {
+			archived++
+		}
+	}
+	count := fmt.Sprint(len(projects))
+	if archived > 0 {
+		count += fmt.Sprintf(", %d archived", archived)
+	}
+	heading := headerStyle.Render("Projects (" + count + ")")
+	if len(projects) == 0 {
+		return heading + "\n" + dimStyle.Render("  No Projects yet.")
+	}
+	items := make([]string, len(projects))
+	colWidth := 0
+	for i, p := range projects {
+		items[i] = ansi.Truncate(p.Name, maxProjectWidth, "…")
+		if p.Archived() {
+			items[i] = dimStyle.Render(items[i])
+		}
+		colWidth = max(colWidth, lipgloss.Width(items[i])+projectsColumnGap)
+	}
+	const indent = "  "
+	cols := max((width-len(indent)+projectsColumnGap)/colWidth, 1)
+	if room = max(room, 1); len(items) > room*cols {
+		more := len(items) - (room*cols - 1)
+		items = append(items[:room*cols-1], dimStyle.Render(fmt.Sprintf("+%d more", more)))
+	}
+	rows := (len(items) + cols - 1) / cols
+	lines := make([]string, rows)
+	for i, item := range items { // down each column, then across
+		row := i % rows
+		if lines[row] != "" {
+			lines[row] += strings.Repeat(" ", colWidth-lipgloss.Width(lines[row])%colWidth)
+		}
+		lines[row] += item
+	}
+	for i := range lines {
+		lines[i] = indent + lines[i]
+	}
+	return heading + "\n" + strings.Join(lines, "\n")
 }
 
 // renderFields renders fields one per line, width columns wide, with the
@@ -136,18 +197,6 @@ func renderFields(fields []field, width int) string {
 		lines = append(lines, line)
 	}
 	return strings.Join(lines, "\n")
-}
-
-// projectCount is how many Projects a Client has, archived ones included.
-type projectCount struct {
-	total, archived int
-}
-
-func (n projectCount) String() string {
-	if n.archived == 0 {
-		return fmt.Sprint(n.total)
-	}
-	return fmt.Sprintf("%d (%d archived)", n.total, n.archived)
 }
 
 // formatRate is rate, or "none" when there is none.
