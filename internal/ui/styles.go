@@ -19,9 +19,20 @@ var (
 	bodyStyle = lipgloss.NewStyle().
 			Padding(1, 2)
 
-	helpStyle = lipgloss.NewStyle().
+	hintStyle = lipgloss.NewStyle().
 			Padding(0, 2).
 			Foreground(dimColor)
+	modeStyle = lipgloss.NewStyle().
+			Bold(true).
+			Padding(0, 1).
+			Foreground(lipgloss.BrightWhite).
+			Background(accentColor)
+
+	helpBoxStyle = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(accentColor).
+			Padding(1, 3)
+	helpKeyStyle = lipgloss.NewStyle().Bold(true).Foreground(accentColor)
 
 	headerStyle   = lipgloss.NewStyle().Bold(true)
 	selectedStyle = lipgloss.NewStyle().Foreground(accentColor).Bold(true)

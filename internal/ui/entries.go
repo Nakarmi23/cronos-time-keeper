@@ -16,6 +16,12 @@ type entriesPane struct {
 	narrowing narrowing
 }
 
+// inputMode is what keys mean in the pane: always commands, as it takes no
+// text.
+func (t entriesPane) inputMode() inputMode {
+	return normalMode
+}
+
 func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd) {
 	if press, ok := msg.(tea.KeyPressMsg); ok && key.Matches(press, keys.clearNarrowing) {
 		t.narrowing = t.narrowing.widen()
@@ -23,8 +29,14 @@ func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd) {
 	return t, nil
 }
 
-// help is the keys that apply to what is on screen.
-func (t entriesPane) help() []key.Binding {
+// shortHelp is the few keys most worth showing in the hint bar.
+func (t entriesPane) shortHelp() []key.Binding {
+	return t.fullHelp()
+}
+
+// fullHelp is every key that applies to what is on screen, for the help
+// popup.
+func (t entriesPane) fullHelp() []key.Binding {
 	switch {
 	case t.narrowing.project != nil:
 		widen := keys.clearNarrowing

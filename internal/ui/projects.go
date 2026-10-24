@@ -59,9 +59,9 @@ func newProjectsPane(svc *service.Service, defaultCurrency string) projectsPane 
 	return t
 }
 
-// capturesKeys is whether keys go into a text field, as on clientsPane.
-func (t projectsPane) capturesKeys() bool {
-	return t.mode == searching || t.mode == editing
+// inputMode is what keys mean in the pane.
+func (t projectsPane) inputMode() inputMode {
+	return t.mode.inputMode()
 }
 
 // editing is whether the add or edit form is open.
@@ -352,14 +352,24 @@ func (t *projectsPane) delete(msg deleteProjectMsg) {
 	t.reload(0)
 }
 
-// help is the keys that apply to what is on screen.
-func (t projectsPane) help() []key.Binding {
+// shortHelp is the few keys most worth showing in the hint bar.
+func (t projectsPane) shortHelp() []key.Binding {
 	switch t.mode {
 	case searching:
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
 	case editing:
 		return t.form.help()
 	}
+	bindings := []key.Binding{keys.narrowEntries, keys.add, keys.edit, keys.search}
+	if t.narrowing.on() {
+		return append(bindings, keys.clearNarrowing)
+	}
+	return append(bindings, keys.showArchived)
+}
+
+// fullHelp is every key that applies to what is on screen, for the help
+// popup.
+func (t projectsPane) fullHelp() []key.Binding {
 	bindings := []key.Binding{keys.up, keys.down, keys.top, keys.halfPageDown, keys.pageDown,
 		keys.add, keys.edit, keys.narrowEntries, keys.archive, keys.restore, keys.del,
 		keys.search, keys.showArchived}

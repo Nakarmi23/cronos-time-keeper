@@ -60,9 +60,10 @@ cronos project list --json
 cronos --help
 ```
 
-In the TUI, `tab` switches between the Clients and Projects tabs, `n` adds an
-item, `e` edits it, `/` searches, and `q` quits. The help line at the bottom
-always shows the keys you can use on the current screen.
+In the TUI, `tab` moves between the Clients, Projects and Entries panes, `n`
+adds an item, `e` edits it, `/` searches, and `q` quits. The hint bar at the
+bottom shows the mode and the most useful keys, and `?` lists every key for
+the focused pane.
 
 For every command, keybinding and setting, see [PRODUCT.md](PRODUCT.md).
 

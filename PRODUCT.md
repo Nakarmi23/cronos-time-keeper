@@ -56,8 +56,8 @@ built once in its final home.
   can only be deleted once it has no Projects, and deleting always asks for
   confirmation (or `--yes` in scripts).
 - **The TUI** opens on the **Track** view: a status bar at the top
-  (`Cronos · Track · No Timer`), two columns of boxed panes, and the help
-  line at the bottom. The left column, a third of the width, has
+  (`Cronos · Track · No Timer`), two columns of boxed panes, and a one-line
+  hint bar at the bottom. The left column, a third of the width, has
   `[1] Clients`, each with its Currency, above `[2] Projects`, which lists
   every Project with its Client or Personal; names too long for it are cut
   off with `…`. The right column gives most of its height to `[3] Entries`,
@@ -76,7 +76,10 @@ built once in its final home.
   it gives a hint, so it is never blank.
   Lists scroll inside their pane with vim motions and show the cursor's
   position. The focused pane has a bright border and the others are dim,
-  in the terminal's own colours. Each pane keeps its search, archived
+  in the terminal's own colours. The hint bar starts with the mode:
+  `NORMAL`, `FILTER` while typing a search, or `INSERT` while a form is
+  open. It then shows a few of the focused pane's keys and `? help`, which
+  opens a popup listing all of them. Each pane keeps its search, archived
   toggle and add and edit forms (which still take over the screen).
   **Narrowing** is explicit: Clients has **All** and **Personal** rows
   pinned above the Clients, and starts on All, with nothing narrowed.
@@ -111,6 +114,7 @@ built once in its final home.
 | TUI lists that scroll, with vim motions        | Done    |
 | TUI Detail pane for Clients and Projects       | Done    |
 | TUI narrowing from the Clients pane            | Done    |
+| TUI hint bar, mode tag and help popup          | Done    |
 | TUI popups                                     | In progress |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
@@ -180,12 +184,18 @@ run only.
 
 ## Keybindings
 
-The help line at the bottom of the TUI shows the keys that apply to the
-focused pane, wrapping onto more lines when they don't fit.
+The hint bar at the bottom of the TUI is one line: the mode, a few of the
+focused pane's keys, and `? help`. The mode is `NORMAL` when keys are
+commands, `FILTER` while typing a search and `INSERT` while a form is open;
+in the last two, keys are text. A confirmation dialog or the help popup
+shows its own keys instead.
 
 | Key            | Action |
 | -------------- | ------ |
-| `q` / `ctrl+c` | Quit (`q` types a letter in a form or search, and does nothing in a confirmation dialog) |
+| `?`            | Show every key for the focused pane in a popup (`?` or `esc` closes it) |
+| `esc`          | Close the innermost layer: the popup or dialog, then the search. It never quits |
+| `q`            | Quit, in `NORMAL` mode only (it types a letter in a form or search, and does nothing in a popup or dialog) |
+| `ctrl+c`       | Quit, always |
 | `1` / `2` / `3` | Focus Clients, Projects or Entries |
 | `tab` / `shift+tab` | Focus the next or previous pane (in a form, `tab` moves between fields instead) |
 | `h` / `l`      | Focus the left or right column, landing on the pane last used there |

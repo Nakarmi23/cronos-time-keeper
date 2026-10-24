@@ -21,6 +21,18 @@ const (
 	editing
 )
 
+// inputMode is what keys mean in this listMode: text while a search is
+// being typed or a form is open, and commands otherwise.
+func (l listMode) inputMode() inputMode {
+	switch l {
+	case searching:
+		return filterMode
+	case editing:
+		return insertMode
+	}
+	return normalMode
+}
+
 // clientsPane lists Clients and adds, edits, archives, restores and deletes
 // them through the service. Calls to the service are quick reads and writes
 // of the local database, so they run inside Update.
@@ -84,10 +96,9 @@ func (t *clientsPane) toFirstClient() {
 	t.scroll.moveTo(pinnedRows)
 }
 
-// capturesKeys is whether keys go into a text field, so letters like q are
-// text rather than commands.
-func (t clientsPane) capturesKeys() bool {
-	return t.mode == searching || t.mode == editing
+// inputMode is what keys mean in the pane.
+func (t clientsPane) inputMode() inputMode {
+	return t.mode.inputMode()
 }
 
 // editing is whether the add or edit form is open.
@@ -353,14 +364,20 @@ func withProjects(n int) string {
 	return fmt.Sprintf(" and %d of its projects", n)
 }
 
-// help is the keys that apply to what is on screen.
-func (t clientsPane) help() []key.Binding {
+// shortHelp is the few keys most worth showing in the hint bar.
+func (t clientsPane) shortHelp() []key.Binding {
 	switch t.mode {
 	case searching:
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
 	case editing:
 		return []key.Binding{keys.save, keys.nextField, keys.prevField, keys.cancel}
 	}
+	return []key.Binding{keys.narrowProjects, keys.add, keys.edit, keys.search, keys.showArchived}
+}
+
+// fullHelp is every key that applies to what is on screen, for the help
+// popup.
+func (t clientsPane) fullHelp() []key.Binding {
 	bindings := []key.Binding{keys.up, keys.down, keys.top, keys.halfPageDown, keys.pageDown,
 		keys.add, keys.edit, keys.narrowProjects, keys.archive,
 		keys.restore, keys.del, keys.search, keys.showArchived}
