@@ -364,17 +364,13 @@ func (t clientsPane) table(width int) string {
 		return dimStyle.Render(wrap(empty, width))
 	}
 
-	header := []string{"NAME", "SLUG", "CURRENCY", "DEFAULT RATE"}
+	header := []string{"NAME", "CURRENCY"}
 	if t.showArchived {
 		header = append(header, "STATUS")
 	}
 	var rows [][]string
 	for _, c := range visible {
-		rate := "—"
-		if c.DefaultRate != nil {
-			rate = c.DefaultRate.String()
-		}
-		row := []string{c.Name, c.Slug, c.Currency, rate}
+		row := []string{c.Name, c.Currency}
 		if t.showArchived {
 			status := "active"
 			if c.Archived() {

@@ -444,8 +444,8 @@ func (t projectsPane) table(width int) string {
 		return dimStyle.Render(wrap(empty, width))
 	}
 
-	const clientColumn = 2 // dimmed, so the Project names stand out
-	header := []string{"NAME", "SLUG", "CLIENT", "RATE", "BILLABLE"}
+	const clientColumn = 1 // dimmed, so the Project names stand out
+	header := []string{"NAME", "CLIENT"}
 	if t.showArchived {
 		header = append(header, "STATUS")
 	}
@@ -455,15 +455,7 @@ func (t projectsPane) table(width int) string {
 		if !p.Personal() {
 			client = p.Client.Name
 		}
-		rate := "not billable yet"
-		if r := p.EffectiveRate(); r != nil {
-			rate = r.String() + " " + p.Currency
-		}
-		billable := "no"
-		if p.Billable {
-			billable = "yes"
-		}
-		row := []string{p.Name, p.Slug, client, rate, billable}
+		row := []string{p.Name, client}
 		if t.showArchived {
 			status := "active"
 			if p.Archived() {

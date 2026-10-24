@@ -182,19 +182,22 @@ func (m Model) body(height int) string {
 		return bodyStyle.Height(height).Render(m.projects.formView())
 	}
 
-	leftWidth := m.width * 3 / 5 // the lists need more room than Entries and Detail
+	// Entries, where time is tracked, takes most of the screen.
+	leftWidth := m.width * 5 / 12
 	rightWidth := m.width - leftWidth
-	topHeight := height / 2
-	bottomHeight := height - topHeight
+	clientsHeight := height / 2
+	projectsHeight := height - clientsHeight
+	entriesHeight := height * 2 / 3
+	detailHeight := height - entriesHeight
 	leftText, rightText := paneTextWidth(leftWidth), paneTextWidth(rightWidth)
 	left := lipgloss.JoinVertical(lipgloss.Left,
-		renderPane("[1] Clients", m.clients.View(leftText), leftWidth, topHeight, m.focus == clientsPaneID),
-		renderPane("[2] Projects", m.projects.View(leftText), leftWidth, bottomHeight, m.focus == projectsPaneID),
+		renderPane("[1] Clients", m.clients.View(leftText), leftWidth, clientsHeight, m.focus == clientsPaneID),
+		renderPane("[2] Projects", m.projects.View(leftText), leftWidth, projectsHeight, m.focus == projectsPaneID),
 	)
 	right := lipgloss.JoinVertical(lipgloss.Left,
-		renderPane("[3] Entries", dimStyle.Render(wrap(entriesPlaceholder, rightText)), rightWidth, topHeight,
+		renderPane("[3] Entries", dimStyle.Render(wrap(entriesPlaceholder, rightText)), rightWidth, entriesHeight,
 			m.focus == entriesPaneID),
-		renderPane("Detail", dimStyle.Render(wrap(detailPlaceholder, rightText)), rightWidth, bottomHeight, false),
+		renderPane("Detail", dimStyle.Render(wrap(detailPlaceholder, rightText)), rightWidth, detailHeight, false),
 	)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
 }
