@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"context"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -40,6 +41,12 @@ type Model struct {
 	clients    clientsPane
 	projects   projectsPane
 	dialog     *confirmDialog // open over the screen, taking every key
+	svc        *service.Service
+	// clientProjects is a few of the selected Client's Projects, for
+	// Detail, fetched for the Client with ID clientProjectsOf: 0 when none
+	// are, or they may be out of date.
+	clientProjects   service.ClientProjectsPreview
+	clientProjectsOf int64
 }
 
 // New returns the root model over svc. cfg fills in defaults for new items.
@@ -48,12 +55,15 @@ func New(svc *service.Service, cfg config.Config) Model {
 	if !ok {
 		layout = dateLayouts["iso"]
 	}
-	return Model{
+	m := Model{
 		dateLayout: layout,
 		help:       help.New(),
 		clients:    newClientsPane(svc, cfg.DefaultCurrency),
 		projects:   newProjectsPane(svc, cfg.DefaultCurrency),
+		svc:        svc,
 	}
+	m.previewClientProjects()
+	return m
 }
 
 func (m Model) Init() tea.Cmd {
@@ -65,7 +75,23 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// What the update changed, from the window size to the notices, can
 	// change how many rows each list has room for.
 	m.fitLists()
+	m.previewClientProjects()
 	return m, cmd
+}
+
+// previewClientProjects fetches a few of the selected Client's Projects
+// for Detail, while it shows that Client, unless they are already fetched.
+func (m *Model) previewClientProjects() {
+	c, ok := m.clients.selected()
+	if m.focus != clientsPaneID || !ok || c.ID == m.clientProjectsOf {
+		return
+	}
+	preview, err := m.svc.PreviewClientProjects(context.Background(), c.ID, maxDetailProjects)
+	if err != nil {
+		m.clients.notices = append(m.clients.notices, notice{err.Error(), noticeError})
+		preview = service.ClientProjectsPreview{}
+	}
+	m.clientProjects, m.clientProjectsOf = preview, c.ID
 }
 
 func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
@@ -143,7 +169,7 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 			m.dialog, m.clients.asking = m.clients.asking, nil
 		}
 		if m.clients.changed {
-			m.clients.changed = false
+			m.clients.changed, m.clientProjectsOf = false, 0
 			p, _ := m.projects.selected()
 			m.projects.reload(p.ID)
 		}
@@ -158,7 +184,7 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 			m.dialog, m.projects.asking = m.projects.asking, nil
 		}
 		if m.projects.changed {
-			m.projects.changed = false
+			m.projects.changed, m.clientProjectsOf = false, 0
 			c, _ := m.clients.selected()
 			m.clients.reload(c.ID)
 		}
