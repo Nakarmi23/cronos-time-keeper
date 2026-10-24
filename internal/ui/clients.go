@@ -62,9 +62,12 @@ func newClientsPane(svc *service.Service, defaultCurrency string) clientsPane {
 	return t
 }
 
-// pinnedRows is how many rows are pinned above the Clients: All, then
-// Personal.
-const pinnedRows = 2
+// The rows pinned above the Clients, and how many there are.
+const (
+	allRow = iota
+	personalRow
+	pinnedRows
+)
 
 // rows is how many rows the pane lists: the pinned ones and the visible
 // Clients.
@@ -76,7 +79,7 @@ func (t clientsPane) rows() int {
 // when there is none.
 func (t *clientsPane) toFirstClient() {
 	if len(t.visible()) == 0 {
-		t.scroll.moveTo(0)
+		t.scroll.moveTo(allRow)
 		return
 	}
 	t.scroll.moveTo(pinnedRows)
@@ -152,9 +155,9 @@ func (t clientsPane) selected() (service.Client, bool) {
 // to: All, Personal or a Client.
 func (t clientsPane) narrowing() narrowing {
 	switch t.scroll.cursor {
-	case 0:
+	case allRow:
 		return narrowing{to: narrowAll}
-	case 1:
+	case personalRow:
 		return narrowToClient(nil)
 	}
 	c, _ := t.selected()
