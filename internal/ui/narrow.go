@@ -13,15 +13,14 @@ type narrowTo int
 
 const (
 	notNarrowed narrowTo = iota
-	narrowAll
 	narrowPersonal
 	narrowClient
 )
 
 // narrowing is a filter on the Projects and Entries lists, picked with
-// enter in the pane to their left: a Client, All or Personal and, for
-// Entries, maybe one of its Projects. The zero value lets everything
-// through and shows no breadcrumb.
+// enter in the pane to their left: a Client or Personal and, for Entries,
+// maybe one of its Projects. The zero value, picked with All, lets
+// everything through and shows no breadcrumb.
 type narrowing struct {
 	to      narrowTo
 	client  service.Client   // when to is narrowClient
@@ -48,11 +47,6 @@ func (n narrowing) on() bool {
 	return n.to != notNarrowed
 }
 
-// narrows is whether n leaves anything out, as All does not.
-func (n narrowing) narrows() bool {
-	return n.on() && n.to != narrowAll
-}
-
 // archived is whether n is to an archived Client, whose Projects are all
 // archived too.
 func (n narrowing) archived() bool {
@@ -77,8 +71,6 @@ func (n narrowing) matches(p service.Project) bool {
 func (n narrowing) label() string {
 	var label string
 	switch n.to {
-	case narrowAll:
-		label = "All"
 	case narrowPersonal:
 		label = "Personal"
 	case narrowClient:

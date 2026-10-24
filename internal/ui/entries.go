@@ -34,7 +34,7 @@ func (t entriesPane) help() []key.Binding {
 // View is the pane's content, width columns wide.
 func (t entriesPane) View(width int) string {
 	text := entriesPlaceholder
-	if t.narrowing.narrows() {
+	if t.narrowing.on() {
 		text = fmt.Sprintf("No Entries for %q yet. Press x to show every Entry.\n\n%s", t.narrowing.label(), text)
 	}
 	return dimStyle.Render(wrap(text, width))

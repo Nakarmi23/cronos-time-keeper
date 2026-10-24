@@ -11,7 +11,7 @@ import (
 // thirtyClients makes Clients "Client 01" to "Client 30" and Personal
 // Projects "Project 01" to "Project 30", more than fit in their panes. The
 // Clients pane lists 32 rows, with All and Personal above the Clients, and
-// starts on the third, Client 01.
+// starts on All.
 func thirtyClients(t *testing.T) *service.Service {
 	t.Helper()
 	svc := newService(t)
@@ -25,9 +25,9 @@ func thirtyClients(t *testing.T) *service.Service {
 func TestListsShowTheirPositionInAFooter(t *testing.T) {
 	u := start(t, thirtyClients(t))
 
-	u.assertShows("3 of 32", "gg/G top/bottom", "ctrl+d/u half page", "ctrl+f/b page")
+	u.assertShows("1 of 32", "gg/G top/bottom", "ctrl+d/u half page", "ctrl+f/b page")
 	u.press("j", "j")
-	u.assertShows("5 of 32")
+	u.assertShows("3 of 32")
 }
 
 func TestALongListScrollsToKeepTheCursorInView(t *testing.T) {
@@ -39,7 +39,7 @@ func TestALongListScrollsToKeepTheCursorInView(t *testing.T) {
 		u.press("j")
 	}
 
-	u.assertShows("23 of 32", "Client 21")
+	u.assertShows("21 of 32", "Client 19")
 	u.assertHides("Client 01")
 }
 
@@ -71,7 +71,7 @@ func TestGFollowedByAnotherKeyIsJustThatKey(t *testing.T) {
 
 	u.press("g", "j")
 
-	u.assertShows("4 of 32")
+	u.assertShows("2 of 32")
 }
 
 func TestPageMotions(t *testing.T) {
@@ -79,12 +79,12 @@ func TestPageMotions(t *testing.T) {
 	page := u.rowsShown("Client ") + 2 // All and Personal
 
 	u.press("ctrl+d")
-	u.assertShows(fmt.Sprintf("%d of 32", 3+page/2))
+	u.assertShows(fmt.Sprintf("%d of 32", 1+page/2))
 	u.press("ctrl+u")
-	u.assertShows("3 of 32")
+	u.assertShows("1 of 32")
 
 	u.press("ctrl+f")
-	u.assertShows(fmt.Sprintf("%d of 32", 3+page), fmt.Sprintf("Client %02d", 1+page))
+	u.assertShows(fmt.Sprintf("%d of 32", 1+page), fmt.Sprintf("Client %02d", page-1))
 	u.press("ctrl+f", "ctrl+f")
 	u.assertShows("32 of 32")
 	u.press("ctrl+b")
@@ -146,7 +146,7 @@ func TestAGLeftPendingIsForgottenWhenFocusMoves(t *testing.T) {
 
 	u.press("j", "j", "j", "g", "tab", "shift+tab", "g")
 
-	u.assertShows("6 of 32")
+	u.assertShows("4 of 32")
 }
 
 func TestColumnsKeepTheirWidthWhileScrolling(t *testing.T) {

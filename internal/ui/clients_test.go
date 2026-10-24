@@ -41,6 +41,13 @@ func start(t *testing.T, svc *service.Service) *tui {
 	return &tui{t: t, svc: svc, m: m}
 }
 
+// startOnFirstClient is start with the cursor moved off All and Personal,
+// where Clients starts, onto the first Client.
+func startOnFirstClient(t *testing.T, svc *service.Service) *tui {
+	t.Helper()
+	return start(t, svc).press("j", "j")
+}
+
 func mustCreateClient(t *testing.T, svc *service.Service, in service.NewClient) service.Client {
 	t.Helper()
 	c, err := svc.CreateClient(context.Background(), in)
@@ -294,7 +301,7 @@ func TestAddClientShowsServiceErrorsInline(t *testing.T) {
 func TestEditClientChangesOnlyWhatChanged(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.press("e")
 	u.assertShows("Edit client", "acme", "USD", "60.00")
@@ -310,7 +317,7 @@ func TestEditClientChangesOnlyWhatChanged(t *testing.T) {
 func TestEditClientCurrencyChangeShowsWarningAfterSaving(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60.50"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.press("e", "tab", "tab").clearField().typeText("JPY").press("enter")
 
@@ -325,7 +332,7 @@ func TestEditClientShowsServiceErrorsInline(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.press("e", "tab").clearField().typeText("Bad Slug").press("enter")
 
@@ -352,7 +359,7 @@ func TestSearchFiltersTheList(t *testing.T) {
 func TestArchivedToggleArchiveAndRestore(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.press("a")
 	if !u.client("acme").Archived() {
@@ -384,7 +391,7 @@ func (u *tui) assertDeleted(ref string) {
 func TestDeleteAsksInADialogWithCancelAndDeleteButtons(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.press("d")
 	u.assertShows(`Delete client "Acme" permanently?`, "Cancel (n)", "Delete (y)", "←/h left", "→/l right", "enter press")
@@ -401,7 +408,7 @@ func TestDeleteAsksInADialogWithCancelAndDeleteButtons(t *testing.T) {
 func TestDeleteDialogMovesBetweenButtons(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.press("d", "right", "left", "enter")
 	u.client("acme")
@@ -413,7 +420,7 @@ func TestDeleteDialogMovesBetweenButtons(t *testing.T) {
 func TestDeleteDialogShortcuts(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	for _, cancel := range []string{"n", "esc"} {
 		u.press("d", "tab", cancel)
@@ -428,7 +435,7 @@ func TestDeleteDialogShortcuts(t *testing.T) {
 func TestDeleteDialogIgnoresOtherKeys(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.press("d", "q", "e", "j")
 	if u.quit() {
@@ -443,7 +450,7 @@ func TestDeleteBlockedShowsWhy(t *testing.T) {
 	svc := newService(t)
 	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: c.ID})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.press("d", "y")
 

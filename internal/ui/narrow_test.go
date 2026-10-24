@@ -25,16 +25,14 @@ func TestClientsShowsAllAndPersonalAboveTheClients(t *testing.T) {
 		t.Errorf("rows All, Personal and Acme on lines %d, %d and %d, want All first, then Personal, then Acme:\n%s",
 			all, personal, acme, u.screen())
 	}
-	u.assertShows("3 of 4")
-
-	u.press("g", "g")
 	u.assertShows("1 of 4")
+	u.assertRow("> All")
 }
 
 func TestEnterOnAClientNarrowsProjectsAndEntries(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
 
-	u.press("j", "enter")
+	u.press("j", "j", "j", "enter")
 
 	u.assertShows("[2] Projects · Globex", "[3] Entries · Globex", "Portal")
 	u.assertHides("Site", "Blog")
@@ -44,26 +42,27 @@ func TestEnterOnAClientNarrowsProjectsAndEntries(t *testing.T) {
 func TestEnterOnPersonalNarrowsToPersonalProjects(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
 
-	u.press("k", "enter")
+	u.press("j", "enter")
 
 	u.assertShows("[2] Projects · Personal", "[3] Entries · Personal", "Blog")
 	u.assertHides("Site", "Portal")
 	u.assertFocus("Projects")
 }
 
-func TestEnterOnAllNarrowsToEveryProject(t *testing.T) {
+func TestEnterOnAllClearsTheNarrowing(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
 
-	u.press("j", "enter", "1", "g", "g", "enter")
+	u.press("j", "j", "enter", "enter", "1", "g", "g", "enter")
 
-	u.assertShows("[2] Projects · All", "[3] Entries · All", "Site", "Portal", "Blog")
+	u.assertShows("[2] Projects ─", "[3] Entries ─", "Site", "Portal", "Blog")
+	u.assertHides("· All", "x clear narrowing")
 	u.assertFocus("Projects")
 }
 
 func TestEnterOnAProjectNarrowsEntries(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
 
-	u.press("enter", "enter")
+	u.press("j", "j", "enter", "enter")
 
 	u.assertShows("[2] Projects · Acme", "[3] Entries · Acme › Site")
 	u.assertFocus("Entries")
@@ -86,7 +85,7 @@ func TestMovingTheCursorChangesNoOtherPane(t *testing.T) {
 func TestXClearsTheFocusedPanesNarrowing(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
 
-	u.press("enter", "enter")
+	u.press("j", "j", "enter", "enter")
 	u.assertShows("x clear narrowing")
 	u.press("x")
 	u.assertShows("[3] Entries ─", "[2] Projects · Acme")
@@ -121,7 +120,7 @@ func TestNarrowingElsewhereAfterAnArchivedClientHidesArchivedProjectsAgain(t *te
 
 	u.press("v", "g", "g", "j", "j", "enter", "1", "g", "g", "enter")
 
-	u.assertShows("[2] Projects · All", "Portal", "Blog")
+	u.assertShows("[2] Projects ─", "Portal", "Blog")
 	u.assertHides("Site")
 }
 
@@ -148,7 +147,7 @@ func TestAnEmptyNarrowedPaneSaysWhatItIsNarrowedTo(t *testing.T) {
 	}
 	u := start(t, svc)
 
-	u.press("enter")
+	u.press("j", "j", "enter")
 	u.assertShows(`No active Projects for "Acme". Press n to add one, or x to show every Project.`)
 
 	u.press("/").typeText("zz").press("enter")
@@ -173,7 +172,7 @@ func TestProjectsAnswerToEOnlyForEditing(t *testing.T) {
 func TestNarrowingFollowsARenamedClientAndForgetsADeletedProject(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
 
-	u.press("j", "enter", "enter", "1", "e").typeText(" Corp").press("enter")
+	u.press("j", "j", "j", "enter", "enter", "1", "e").typeText(" Corp").press("enter")
 	u.assertShows("[2] Projects · Globex Corp", "[3] Entries · Globex Corp › Portal")
 
 	u.press("2", "d", "y")

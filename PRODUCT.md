@@ -79,9 +79,10 @@ built once in its final home.
   in the terminal's own colours. Each pane keeps its search, archived
   toggle and add and edit forms (which still take over the screen).
   **Narrowing** is explicit: Clients has **All** and **Personal** rows
-  pinned above the Clients, and `enter` on one of them, or on a Client,
-  narrows Projects and Entries to it and focuses Projects; `enter` on a
-  Project narrows Entries to it and focuses Entries. Moving the cursor
+  pinned above the Clients, and starts on All, with nothing narrowed.
+  `enter` on Personal or a Client narrows Projects and Entries to it and
+  focuses Projects, and `enter` on All clears the narrowing in both;
+  `enter` on a Project narrows Entries to it and focuses Entries. Moving the cursor
   never changes another pane. The narrowing shows as a breadcrumb in the
   pane's title, as in `[2] Projects · Acme` or `[3] Entries · Acme › Site`,
   and `x` clears it. Narrowing to an archived Client shows its archived
@@ -191,7 +192,7 @@ focused pane, wrapping onto more lines when they don't fit.
 
 Clients and Projects scroll inside their pane, keeping the cursor in view,
 and show its position in the bottom border, such as `12 of 240`. Clients
-counts its All and Personal rows too, and starts on the first Client.
+counts its All and Personal rows too, and starts on All.
 
 | Key                   | Action                                  |
 | --------------------- | --------------------------------------- |
@@ -206,7 +207,7 @@ counts its All and Personal rows too, and starts on the first Client.
 | --------------- | --------------------------------------------- |
 | `n`             | Add a Client                                  |
 | `e`             | Edit the selected Client                      |
-| `enter`         | Narrow Projects and Entries to the selected Client, All or Personal, and focus Projects (an archived Client's archived Projects are shown until the narrowing ends) |
+| `enter`         | Narrow Projects and Entries to the selected Client or Personal, or on All clear their narrowing, and focus Projects (an archived Client's archived Projects are shown until the narrowing ends) |
 | `a`             | Archive the selected Client and its active Projects |
 | `r`             | Restore the selected Client                   |
 | `d`             | Delete the selected Client, after confirming in a dialog |

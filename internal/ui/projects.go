@@ -407,7 +407,7 @@ func (t projectsPane) formView() string {
 func (t projectsPane) table(width int) string {
 	visible := t.visible()
 	query := strings.TrimSpace(t.search.Value())
-	narrowed := t.narrowing.narrows()
+	narrowed := t.narrowing.on()
 	var empty string // what to say instead of an empty list
 	switch {
 	case len(visible) == 0 && narrowed && query == "" && t.showArchived:
