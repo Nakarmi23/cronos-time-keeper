@@ -32,50 +32,33 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 ## Status
 
-Early foundations. `cronos` opens a full-screen TUI with a tab bar, a
-Clients tab and a Projects tab, and the command line exists alongside it. The Clients tab lists
-active Clients with their Currency and Default Rate, searches them, and can
-show archived ones too. Clients can be added, edited, archived, restored and
-deleted there under the same rules as the CLI: a new Client's Slug follows
-its name until you type one, its Currency starts as `default_currency`,
-problems such as a taken name appear beside the field, and warnings such as
-a Currency change appear after saving. The Projects tab lists active
-Projects with their Client (`—` for Personal Projects), Currency, effective
-Rate and Billable, searches them, can show archived ones too, and archives,
-restores and deletes them as the Clients tab does. A Client filter narrows
-it to one Client's Projects or to Personal ones, and `enter` on a Client in
-the Clients tab opens the Projects tab filtered to that Client. Projects can be added and
-edited there, with a Client picker that offers "No client (Personal)": a
-Currency field appears only for a Personal Project, starting as
-`default_currency`, and Billable follows the chosen Client until you set it.
-A new Project starts with the filtered Client, if any.
-Choosing another Client moves the Project, and warnings such as a cleared
-Rate after a Currency change appear after saving. Clients can be added,
-listed, shown and edited from the CLI, with a Currency and an optional
-Default Rate. Changing a Client's Currency keeps the numbers of its Default
-Rate and its Projects' Rates (rounded if the new Currency has fewer decimal
-places) and warns about each one.
-A config file holds preferences, and a new Client's Currency defaults to the
-configured `default_currency` (USD unless changed).
-Projects can be added, listed and shown from the CLI, either for a Client
-(using its Currency, Billable by default) or as Personal Projects with their
-own Currency (not Billable by default). A Project without its own Rate uses
-its Client's Default Rate, and is shown as "not billable yet" when neither
-is set. The same Project name can be used under different Clients.
-Projects can be edited and moved to another Client or to or from Personal.
-A move that changes a Project's Currency clears its own Rate and warns, so
-80 USD never silently becomes 80 EUR.
-Clients and Projects can be archived and restored. Archiving a Client also
-archives its active Projects, and restoring it brings back only those; a
-Project archived on its own stays archived. Archived items are hidden from
-lists unless asked for, keep their names and Slugs, and an archived Client
-takes no new or moved-in Projects.
-Clients and Projects can be deleted for good, which frees their names and
-Slugs. A Client can only be deleted once it has no Projects, active or
-archived. Deleting asks for confirmation, or needs `--yes` when not run
-from a terminal.
-The local database is created automatically on first run. No time-keeping
-features exist yet.
+Clients and Projects are complete, in both the TUI and the CLI. Time
+tracking is next.
+
+- **Clients** have a Currency (starting as `default_currency`), an optional
+  Default Rate and notes. Changing a Client's Currency keeps the numbers of
+  its rates, rounded if the new Currency has fewer decimal places, and warns
+  about each one.
+- **Projects** belong to a Client, using its Currency and Billable by
+  default, or are Personal Projects with their own Currency and not Billable
+  by default. A Project without its own Rate uses its Client's Default Rate,
+  and is shown as "not billable yet" when neither is set. Different Clients
+  can each have a Project with the same name.
+- **Moving** a Project to another Client, or to or from Personal, clears its
+  own Rate with a warning when the Currency changes, so 80 USD never
+  silently becomes 80 EUR.
+- **Archiving** hides an item but keeps it, along with its name and Slug.
+  Archiving a Client also archives its active Projects, and restoring it
+  brings back only those. An archived Client takes no new or moved-in
+  Projects.
+- **Deleting** removes an item for good and frees its name and Slug. A Client
+  can only be deleted once it has no Projects, and deleting always asks for
+  confirmation (or `--yes` in scripts).
+- **The TUI** has a Clients tab and a Projects tab, with search, a Client
+  filter, add and edit forms that show problems beside the field, and
+  warnings after saving. `enter` on a Client opens its Projects.
+- **The database** is created automatically on first run, and a config file
+  holds preferences.
 
 ## Features
 
@@ -83,19 +66,17 @@ features exist yet.
 | ---------------------------------------------- | ------- |
 | CLI alongside the TUI (`cronos --help`)        | Done    |
 | Local SQLite storage, no setup needed          | Done    |
-| Add, list, show and edit Clients (CLI)         | Done    |
-| Archive and restore Clients                    | Done    |
-| Delete Clients                                 | Done    |
-| Add, list, show and edit Projects (CLI)        | Done    |
-| Move Projects between Clients and Personal     | Done    |
-| Archive and restore Projects                   | Done    |
-| Delete Projects                                | Done    |
-| Rates, Default Rates and Currencies            | Started |
-| TUI with a tab bar and a Clients tab           | Done    |
-| Projects tab in the TUI                        | Done    |
-| CLI for Clients and Projects (table or JSON)   | Started |
 | Config file for defaults (e.g. currency)       | Done    |
+| Add, list, show and edit Clients               | Done    |
+| Archive, restore and delete Clients            | Done    |
+| Add, list, show and edit Projects              | Done    |
+| Move Projects between Clients and Personal     | Done    |
+| Archive, restore and delete Projects           | Done    |
+| Rates, Default Rates and Currencies            | Done    |
+| TUI with Clients and Projects tabs             | Done    |
+| Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
+| Rate Snapshots on tracked time                 | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
 | Backup and restore                             | Later   |
@@ -118,7 +99,7 @@ features exist yet.
 | `cronos project add <name>`   | Add a Project for a Client (`--client`) or a Personal Project |
 | `cronos project list`         | List active Projects, optionally for one Client (`--client`); `--archived` includes archived ones |
 | `cronos project show <project>` | Show one Project, by ID, Slug or name (`--client` picks between same-named Projects) |
-| `cronos project edit <project>` | Change a Project's name, Slug, Rate or Billable, or move it (`--to-client`, `--to-personal`) |
+| `cronos project edit <project>` | Change a Project's name, Slug, Rate or Billable, a Personal Project's Currency, or move it (`--to-client`, `--to-personal`) |
 | `cronos project archive <project>` | Archive a Project                          |
 | `cronos project restore <project>` | Restore a Project (its Client must not be archived) |
 | `cronos project delete <project>` | Permanently delete a Project with no tracked time |
@@ -130,7 +111,8 @@ after a Currency change, go to stderr so they never mix into JSON output.
 
 A name used by several Projects (or a Client name that is also another
 Client's Slug) is ambiguous: the command fails and lists the matches with
-their Client, Slug and ID, so you can retry with a Slug, an ID or `--client`.
+their Client, Slug and ID, so you can retry with a Slug, an ID or `--client`
+(which every Project command that takes `<project>` accepts).
 
 `delete` asks for confirmation first. When stdin is not a terminal, as in
 scripts, it asks nothing and needs `--yes` instead.
