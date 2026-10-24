@@ -311,30 +311,34 @@ func (m Model) hintBar() string {
 	if m.width == 0 {
 		width = -1
 	}
-	strip := m.stripStyle()
-	middle := fitHints(bindings, width, strip)
+	strip, keyStyle := m.stripStyles()
+	middle := fitHints(bindings, width, strip, keyStyle)
 	fill := 1 + max(width-lipgloss.Width(middle), 0)
 	return left + strip.Render(" ") + middle + strip.Render(strings.Repeat(" ", fill)) + right
 }
 
-// stripStyle is how the hint bar's strip is drawn: in stripColor, or in
-// reverse video until the terminal says what its background is, as that
-// reads in any theme.
-func (m Model) stripStyle() lipgloss.Style {
+// stripStyles is how the hint bar's strip is drawn, and the keys on it:
+// in stripColor, with the keys in the accent colour, or in reverse video,
+// with the keys in bold, until the terminal says what its background is,
+// as that reads in any theme.
+func (m Model) stripStyles() (strip, keys lipgloss.Style) {
 	if m.stripColor == nil {
-		return lipgloss.NewStyle().Reverse(true)
+		strip = lipgloss.NewStyle().Reverse(true)
+		return strip, strip.Bold(true)
 	}
-	return lipgloss.NewStyle().Background(m.stripColor)
+	strip = lipgloss.NewStyle().Background(m.stripColor)
+	return strip, strip.Bold(true).Foreground(accentColor)
 }
 
 // fitHints lists bindings as "key action" pairs in width columns, in
-// style with the keys in bold: from the first that doesn't fit, they are
-// left out for an ellipsis, if that fits. With a negative width, all fit.
-func fitHints(bindings []key.Binding, width int, style lipgloss.Style) string {
+// style with the keys in keyStyle: from the first that doesn't fit, they
+// are left out for an ellipsis, if that fits. With a negative width, all
+// fit.
+func fitHints(bindings []key.Binding, width int, style, keyStyle lipgloss.Style) string {
 	sep := style.Render(" • ")
 	line := ""
 	for _, b := range bindings {
-		item := style.Bold(true).Render(b.Help().Key) + style.Render(" "+b.Help().Desc)
+		item := keyStyle.Render(b.Help().Key) + style.Render(" "+b.Help().Desc)
 		if line != "" {
 			item = sep + item
 		}
