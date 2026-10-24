@@ -415,7 +415,7 @@ func (t projectsPane) table(width int) string {
 	case len(visible) == 0 && narrowed && query == "":
 		empty = fmt.Sprintf("No active Projects for %q. Press n to add one, or x to show every Project.", t.narrowing.label())
 	case len(visible) == 0 && narrowed && len(t.projects) > 0:
-		empty = fmt.Sprintf("No Projects for %q match %q. Press x to search every Project.", t.narrowing.label(), query)
+		empty = fmt.Sprintf("No Projects for %q match %q. Press esc to clear the search, or x to show every Project.", t.narrowing.label(), query)
 	case len(t.projects) == 0 && (t.showArchived || !t.hasArchived):
 		empty = "No Projects yet. Press n to add one."
 	case len(t.projects) == 0:
