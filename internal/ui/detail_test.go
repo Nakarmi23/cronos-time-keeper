@@ -152,20 +152,49 @@ func TestDetailListsAClientsArchivedProjectsLast(t *testing.T) {
 	}
 }
 
-func TestDetailListsAsManyProjectsAsFit(t *testing.T) {
+// clientWithProjects makes Client Acme with n Projects, "Project 01" up.
+func clientWithProjects(t *testing.T, n int) *service.Service {
+	t.Helper()
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", Notes: "Pays on the 1st"})
-	for i := 1; i <= 80; i++ {
+	for i := 1; i <= n; i++ {
 		mustCreateProject(t, svc, service.NewProject{Name: fmt.Sprintf("Project %02d", i), ClientID: acme.ID})
 	}
-	u := start(t, svc)
+	return svc
+}
+
+func TestDetailListsOnlyAFewProjects(t *testing.T) {
+	u := start(t, clientWithProjects(t, 80))
 
 	u.assertDetail("Projects (80)")
 	u.assertDetail("Project 01", "Project 0") // in columns side by side
+	u.assertDetail("Project 05")
+	u.assertDetailHides("Project 06")
+	u.assertDetail("and 75 more Projects")
 	u.assertDetail("Pays on the 1st")
-	u.assertDetailHides("Project 80")
+}
+
+func TestDetailListsAFewProjectsInFull(t *testing.T) {
+	u := start(t, clientWithProjects(t, 5))
+
+	u.assertDetail("Project 05")
+	u.assertDetailHides("more")
+}
+
+func TestDetailCountsOneMoreProject(t *testing.T) {
+	u := start(t, clientWithProjects(t, 6))
+
+	u.assertDetail("and 1 more Project")
+	u.assertDetailHides("more Projects")
+}
+
+func TestDetailListsFewerProjectsInAShortPane(t *testing.T) {
+	u := start(t, clientWithProjects(t, 80)).resize(120, 36)
+
+	u.assertDetail("Projects (80)")
+	u.assertDetailHides("Project 05")
 	shown := strings.Count(strings.Join(u.detailLines(), "\n"), "Project ")
-	u.assertDetail(fmt.Sprintf("+%d more", 80-shown))
+	u.assertDetail(fmt.Sprintf("and %d more Projects", 80-shown))
 }
 
 func TestDetailDescribesAProjectWithItsOwnRate(t *testing.T) {
