@@ -197,6 +197,10 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 			m = m.focusOn(entriesPaneID)
 			m.entries.narrowing = *n
 		}
+		if m.projects.cleared {
+			m.projects.cleared = false
+			m.entries.narrowing = narrowing{}
+		}
 	case entriesPaneID:
 		m.entries, cmd = m.entries.Update(msg)
 	}

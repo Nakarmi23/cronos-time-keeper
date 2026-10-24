@@ -47,6 +47,16 @@ func (n narrowing) on() bool {
 	return n.to != notNarrowed
 }
 
+// widen is n one level up: its Client or Personal without its Project,
+// or nothing narrowed.
+func (n narrowing) widen() narrowing {
+	if n.project != nil {
+		n.project = nil
+		return n
+	}
+	return narrowing{}
+}
+
 // archived is whether n is to an archived Client, whose Projects are all
 // archived too.
 func (n narrowing) archived() bool {

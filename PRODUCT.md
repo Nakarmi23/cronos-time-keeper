@@ -85,7 +85,9 @@ built once in its final home.
   `enter` on a Project narrows Entries to it and focuses Entries. Moving the cursor
   never changes another pane. The narrowing shows as a breadcrumb in the
   pane's title, as in `[2] Projects · Acme` or `[3] Entries · Acme › Site`,
-  and `x` clears it. Narrowing to an archived Client shows its archived
+  and `x` clears it: in Projects, it clears Entries too, and in Entries
+  it widens one level at a time, from `Acme › Site` to `Acme` to
+  everything. Narrowing to an archived Client shows its archived
   Projects, and ending that narrowing hides them again unless they were
   already shown. A narrowed pane with nothing in it
   says what it is narrowed to and that `x` clears it.
@@ -226,13 +228,13 @@ counts its All and Personal rows too, and starts on All.
 | `d`             | Delete the selected Project, after confirming in a dialog |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `v`             | Show or hide archived Projects                |
-| `x`             | Clear the narrowing                           |
+| `x`             | Clear the narrowing, in Entries too           |
 
 ### Entries pane
 
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
-| `x`             | Clear the narrowing                           |
+| `x`             | Widen the narrowing one level: from a Project to its Client (or Personal), then to everything |
 
 The Entries pane has no other keys until time tracking lands.
 
