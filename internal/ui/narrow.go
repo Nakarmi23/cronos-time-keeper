@@ -48,6 +48,11 @@ func (n narrowing) on() bool {
 	return n.to != notNarrowed
 }
 
+// narrows is whether n leaves anything out, as All does not.
+func (n narrowing) narrows() bool {
+	return n.on() && n.to != narrowAll
+}
+
 // archived is whether n is to an archived Client, whose Projects are all
 // archived too.
 func (n narrowing) archived() bool {

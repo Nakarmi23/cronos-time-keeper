@@ -23,14 +23,14 @@ type projectsPane struct {
 	projects     []service.Project // as loaded, before the narrowing and search
 	narrowing    narrowing
 	showArchived bool
-	// unshowArchived is whether archived Projects were shown only for a
-	// narrowing to an archived Client, so are hidden again when it ends.
-	unshowArchived bool
-	hasArchived    bool // whether any Project is archived, when none are shown
-	search         textinput.Model
-	scroll         scroller // the cursor, an index into visible(), and the rows in view
-	form           projectForm
-	notices        []notice
+	// archivedForNarrowing is whether archived Projects were shown only for
+	// a narrowing to an archived Client, so are hidden again when it ends.
+	archivedForNarrowing bool
+	hasArchived          bool // whether any Project is archived, when none are shown
+	search               textinput.Model
+	scroll               scroller // the cursor, an index into visible(), and the rows in view
+	form                 projectForm
+	notices              []notice
 	// asking is a question for the root model to put to the user, as on
 	// clientsPane.
 	asking *confirmDialog
@@ -130,7 +130,7 @@ func (t *projectsPane) narrowTo(n narrowing) {
 	t.search.SetValue("")
 	t.endNarrowing()
 	if n.archived() && !t.showArchived {
-		t.showArchived, t.unshowArchived = true, true
+		t.showArchived, t.archivedForNarrowing = true, true
 	}
 	t.narrowing = n
 	t.reload(0)
@@ -139,8 +139,8 @@ func (t *projectsPane) narrowTo(n narrowing) {
 // endNarrowing ends the narrowing, hiding archived Projects again if it
 // was what showed them. The caller reloads.
 func (t *projectsPane) endNarrowing() {
-	if t.unshowArchived {
-		t.showArchived, t.unshowArchived = false, false
+	if t.archivedForNarrowing {
+		t.showArchived, t.archivedForNarrowing = false, false
 	}
 	t.narrowing = narrowing{}
 }
@@ -184,7 +184,7 @@ func (t projectsPane) updateBrowse(msg tea.Msg) (projectsPane, tea.Cmd) {
 		t.search.SetValue("")
 		t.reload(p.ID)
 	case key.Matches(press, keys.showArchived):
-		t.showArchived, t.unshowArchived = !t.showArchived, false
+		t.showArchived, t.archivedForNarrowing = !t.showArchived, false
 		t.notices = nil
 		t.reload(p.ID)
 	case key.Matches(press, keys.narrowEntries) && hasSelection:
@@ -407,7 +407,7 @@ func (t projectsPane) formView() string {
 func (t projectsPane) table(width int) string {
 	visible := t.visible()
 	query := strings.TrimSpace(t.search.Value())
-	narrowed := t.narrowing.on() && t.narrowing.to != narrowAll
+	narrowed := t.narrowing.narrows()
 	var empty string // what to say instead of an empty list
 	switch {
 	case len(visible) == 0 && narrowed && query == "" && t.showArchived:
