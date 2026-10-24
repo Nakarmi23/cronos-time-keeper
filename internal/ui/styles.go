@@ -19,14 +19,19 @@ var (
 	bodyStyle = lipgloss.NewStyle().
 			Padding(1, 2)
 
-	hintStyle = lipgloss.NewStyle().
-			Padding(0, 2).
-			Foreground(dimColor)
-	modeStyle = lipgloss.NewStyle().
-			Bold(true).
-			Padding(0, 1).
-			Foreground(lipgloss.BrightWhite).
-			Background(accentColor)
+	// The hint bar: a strip in barColor between blocks in the mode's
+	// colour, as in vim's lualine.
+	barColor      = lipgloss.BrightBlack
+	hintStyle     = lipgloss.NewStyle().Padding(0, 1).Background(barColor)
+	hintKeyStyle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.BrightWhite).Background(barColor)
+	hintDescStyle = lipgloss.NewStyle().Foreground(lipgloss.White).Background(barColor)
+	hintSepStyle  = lipgloss.NewStyle().Foreground(lipgloss.Black).Background(barColor)
+	modeStyle     = lipgloss.NewStyle().Bold(true).Padding(0, 1).Foreground(lipgloss.Black)
+	modeStyles    = [...]lipgloss.Style{
+		normalMode: modeStyle.Background(accentColor),
+		filterMode: modeStyle.Background(lipgloss.Yellow),
+		insertMode: modeStyle.Background(lipgloss.Green),
+	}
 
 	helpBoxStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
