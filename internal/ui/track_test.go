@@ -147,15 +147,26 @@ func TestChangesInOnePaneShowInTheOther(t *testing.T) {
 
 func TestListsFitBesideTheWideEntriesPane(t *testing.T) {
 	svc := newService(t)
-	c := mustCreateClient(t, svc, service.NewClient{Name: "Initech Holdings", Currency: "USD"})
-	mustCreateProject(t, svc, service.NewProject{Name: "Customer Portal", ClientID: c.ID})
+	c := mustCreateClient(t, svc, service.NewClient{Name: "Initech", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Portal", ClientID: c.ID})
 	if _, _, err := svc.ArchiveClient(t.Context(), c.ID); err != nil {
 		t.Fatal(err)
 	}
 	u := start(t, svc)
 
 	u.press("v")
-	u.assertRow("Initech Holdings", "USD", "archived")
+	u.assertRow("Initech", "USD", "archived")
 	u.press("2", "v")
-	u.assertRow("Customer Portal", "Initech Holdings", "archived")
+	u.assertRow("Portal", "Initech", "archived")
+}
+
+func TestLongRowsAreCutOffInsideTheirPane(t *testing.T) {
+	svc := newService(t)
+	c := mustCreateClient(t, svc, service.NewClient{Name: "Initech Holdings International", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Customer Self-Service Portal", ClientID: c.ID})
+	u := start(t, svc)
+
+	u.assertRow("Initech Holdings International", "…", "││")
+	u.press("2")
+	u.assertRow("Customer Self-Service Portal", "…", "││")
 }

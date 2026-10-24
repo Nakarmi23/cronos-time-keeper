@@ -183,7 +183,7 @@ func (m Model) body(height int) string {
 	}
 
 	// Entries, where time is tracked, takes most of the screen.
-	leftWidth := m.width * 5 / 12
+	leftWidth := m.width / 3
 	rightWidth := m.width - leftWidth
 	clientsHeight := height / 2
 	projectsHeight := height - clientsHeight
