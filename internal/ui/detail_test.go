@@ -1,6 +1,7 @@
 package ui_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -86,6 +87,7 @@ func TestDetailDescribesTheFocusedClient(t *testing.T) {
 	u.assertDetail("Default Rate", "60.00")
 	u.assertDetail("Notes", "Pays on the 1st")
 	u.assertDetail("Slug", "acme-corp")
+	u.assertDetail("ID", fmt.Sprint(acme.ID))
 	u.assertDetail("Projects", "2")
 }
 
@@ -114,7 +116,7 @@ func TestDetailCountsAClientsArchivedProjects(t *testing.T) {
 func TestDetailDescribesAProjectWithItsOwnRate(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
-	mustCreateProject(t, svc, service.NewProject{Name: "Site", Slug: "acme-site", ClientID: acme.ID, Rate: "80"})
+	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", Slug: "acme-site", ClientID: acme.ID, Rate: "80"})
 	u := start(t, svc)
 
 	u.press("2")
@@ -125,6 +127,7 @@ func TestDetailDescribesAProjectWithItsOwnRate(t *testing.T) {
 	u.assertDetail("Billable", "yes")
 	u.assertDetail("Currency", "USD")
 	u.assertDetail("Slug", "acme-site")
+	u.assertDetail("ID", fmt.Sprint(site.ID))
 }
 
 func TestDetailOfAProjectUsingItsClientsDefaultRate(t *testing.T) {

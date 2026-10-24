@@ -24,6 +24,7 @@ func (m Model) detail(width int) string {
 				field{"Default Rate", formatRate(c.DefaultRate)},
 				field{"Notes", orNone(c.Notes)},
 				field{"Slug", c.Slug},
+				field{"ID", fmt.Sprint(c.ID)},
 				field{"Projects", m.clients.projectCounts[c.ID].String()},
 			)
 		}
@@ -49,6 +50,7 @@ func (m Model) detail(width int) string {
 				field{"Billable", billable},
 				field{"Currency", p.Currency},
 				field{"Slug", p.Slug},
+				field{"ID", fmt.Sprint(p.ID)},
 			)
 		}
 	case entriesPaneID:
