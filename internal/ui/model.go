@@ -4,6 +4,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"image/color"
 	"strings"
 
@@ -29,18 +30,20 @@ const (
 
 var paneNames = [paneCount]string{"Clients", "Projects", "Entries"}
 
-// inputMode is what a key press means: a command in normalMode, or text
-// typed into the filter or a form in filterMode and insertMode. The hint
-// bar starts with it.
+// inputMode is what a key press means: a command in normalMode and
+// visualMode, where commands act on the rows selected, or text typed into
+// the filter or a form in filterMode and insertMode. The hint bar starts
+// with it.
 type inputMode int
 
 const (
 	normalMode inputMode = iota
+	visualMode
 	filterMode
 	insertMode
 )
 
-var modeNames = [...]string{"NORMAL", "FILTER", "INSERT"}
+var modeNames = [...]string{"NORMAL", "VISUAL", "FILTER", "INSERT"}
 
 // Model is the root Bubble Tea model: the Track view, with a status bar
 // above two columns of panes and a hint bar below them. The left column
@@ -153,6 +156,10 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			m.dialog = nil
 			return m.updateFocused(answer)
 		}
+		if m.mode() == visualMode && key.Matches(msg, keys.help) {
+			m.helpOpen = true
+			return m, nil
+		}
 		if m.mode() == normalMode {
 			switch {
 			case key.Matches(msg, keys.quit):
@@ -202,6 +209,23 @@ func (m Model) focused() keyedPane {
 // mode is what keys mean in the focused pane.
 func (m Model) mode() inputMode {
 	return m.focused().inputMode()
+}
+
+// modeTag is the mode's name for the hint bar, with how many rows are
+// selected in visualMode, as in "VISUAL (3)".
+func (m Model) modeTag() string {
+	mode := m.mode()
+	if mode != visualMode {
+		return modeNames[mode]
+	}
+	n := 0
+	switch m.focus {
+	case clientsPaneID:
+		n = len(m.clients.picked())
+	case projectsPaneID:
+		n = len(m.projects.picked())
+	}
+	return fmt.Sprintf("%s (%d)", modeNames[mode], n)
 }
 
 // focusOn moves focus to p, remembering it if it is in the left column.
@@ -360,9 +384,9 @@ func (m Model) hintBar() string {
 		bindings = m.dialog.help()
 	default:
 		mode := m.mode()
-		left = modeStyles[mode].Render(modeNames[mode])
+		left = modeStyles[mode].Render(m.modeTag())
 		bindings = m.focused().shortHelp()
-		if mode == normalMode {
+		if mode == normalMode || mode == visualMode {
 			right = modeStyles[mode].Render(keys.help.Help().Key + " " + keys.help.Help().Desc)
 		}
 	}

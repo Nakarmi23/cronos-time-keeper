@@ -78,11 +78,18 @@ built once in its final home.
   position. The focused pane has a bright border and the others are dim,
   in the terminal's own colours. The hint bar is laid out like vim's
   lualine. It starts with the mode in a block coloured by it: `NORMAL`,
-  `FILTER` while typing a search, or `INSERT` while a form is open. A
+  `VISUAL (3)` while three rows are selected, `FILTER` while typing a
+  search, or `INSERT` while a form is open. A
   strip, the terminal's background slightly faded, then shows a few of the
   focused pane's keys, and a block at
   the right end shows `? help`, which opens a popup listing all of them. Each pane keeps its search, archived
   toggle and add and edit forms, which open as a popup over the layout.
+  **Visual mode** selects several Clients or Projects at once, a range
+  with `V` or row by row with `space`, filled in so they stand apart from
+  the cursor row, and archives, restores or deletes them all with one key.
+  Delete asks once, naming how many. Each item is changed on its own, so
+  one that can't be, such as a Client that still has Projects, is listed
+  with why in a warning popup and the rest are still changed.
   **Messages:** news of what an action did, such as `Archived client
   "Acme".`, shows at the right of the status bar and clears itself after a
   few seconds. Warnings, such as a rate rounded or cleared by a Currency
@@ -126,6 +133,7 @@ built once in its final home.
 | TUI hint bar, mode tag and help popup          | Done    |
 | TUI popups for forms, warnings and errors      | Done    |
 | TUI status bar messages that clear themselves  | Done    |
+| TUI visual mode for bulk actions               | Done    |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
 | Rate Snapshots on tracked time                 | Later   |
@@ -196,14 +204,15 @@ run only.
 
 The hint bar at the bottom of the TUI is one line: the mode, a few of the
 focused pane's keys, and `? help`. The mode is `NORMAL` when keys are
-commands, `FILTER` while typing a search and `INSERT` while a form is open;
-in the last two, keys are text. A confirmation dialog (including a
+commands, `VISUAL (n)` while `n` rows are selected, when they act on those
+rows, `FILTER` while typing a search and `INSERT` while a form is open; in
+the last two, keys are text. A confirmation dialog (including a
 warning), an error popup, or the help popup shows its own keys instead.
 
 | Key            | Action |
 | -------------- | ------ |
 | `?`            | Show every key for the focused pane in a popup (`?` or `esc` closes it) |
-| `esc`          | Close the innermost layer: the popup, form or dialog, then the search. It never quits |
+| `esc`          | Close the innermost layer: the popup, form or dialog, then the selection, then the search. It never quits |
 | `q`            | Quit, in `NORMAL` mode only (it types a letter in a form or search, and does nothing in a popup or dialog) |
 | `ctrl+c`       | Quit, always |
 | `1` / `2` / `3` | Focus Clients, Projects or Entries |
@@ -223,6 +232,27 @@ counts its All and Personal rows too, and starts on All.
 | `ctrl+d` / `ctrl+u`   | Move down or up half a page             |
 | `ctrl+f` / `ctrl+b`   | Move down or up a full page             |
 
+### Visual mode
+
+In Clients and Projects, `V` or `space` starts selecting rows. Selected
+rows are filled in, with a `+` before them, and the cursor keeps its `>`.
+Only the moves above, `?` and these keys work until the selection is
+acted on or cleared.
+
+| Key             | Action                                        |
+| --------------- | --------------------------------------------- |
+| `V`             | Select from this row to wherever the cursor moves (in `VISUAL`, start a new range here, keeping what is selected) |
+| `space`         | Select or unselect this row, ending any range and keeping its rows |
+| `a`             | Archive every selected item                   |
+| `r`             | Restore every selected item                   |
+| `d`             | Delete every selected item, after confirming once with how many |
+| `esc`           | Clear the selection and go back to `NORMAL`   |
+
+Each item is changed on its own. Those that can't be, such as a Client that
+still has Projects or one already archived, are listed with why in one
+warning popup, and the rest are changed. A cancelled delete keeps the
+selection.
+
 ### Clients pane
 
 | Key             | Action                                        |
@@ -233,6 +263,7 @@ counts its All and Personal rows too, and starts on All.
 | `a`             | Archive the selected Client and its active Projects |
 | `r`             | Restore the selected Client                   |
 | `d`             | Delete the selected Client, after confirming in a dialog |
+| `V` / `space`   | Select rows, in visual mode, to archive, restore or delete together |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `.`             | Show or hide archived Clients                 |
 
@@ -246,6 +277,7 @@ counts its All and Personal rows too, and starts on All.
 | `a`             | Archive the selected Project                  |
 | `r`             | Restore the selected Project (its Client must not be archived) |
 | `d`             | Delete the selected Project, after confirming in a dialog |
+| `V` / `space`   | Select rows, in visual mode, to archive, restore or delete together |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `.`             | Show or hide archived Projects                |
 | `x`             | Clear the narrowing, in Entries too           |
@@ -270,5 +302,5 @@ action, such as Delete or Continue. Each button shows its shortcut. `←`/`h` an
 between them, `tab` toggles, and `enter` or space presses the focused one. `y` presses the
 action button and `n` or `esc` cancels.
 
-An error popup has a Continue button. `y` or `enter` continues (`esc` does
-too), and every other key is ignored until then.
+An error or warning popup has a Continue button. `y` or `enter` continues
+(`esc` does too), and every other key is ignored until then.

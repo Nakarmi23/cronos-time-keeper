@@ -23,6 +23,7 @@ var (
 	modeStyle  = lipgloss.NewStyle().Bold(true).Reverse(true).Padding(0, 1)
 	modeStyles = [...]lipgloss.Style{
 		normalMode: modeStyle.Foreground(accentColor),
+		visualMode: modeStyle.Foreground(lipgloss.Cyan),
 		filterMode: modeStyle.Foreground(lipgloss.Yellow),
 		insertMode: modeStyle.Foreground(lipgloss.Green),
 	}
@@ -36,8 +37,11 @@ var (
 
 	headerStyle   = lipgloss.NewStyle().Bold(true)
 	selectedStyle = lipgloss.NewStyle().Foreground(accentColor).Bold(true)
-	dimStyle      = lipgloss.NewStyle().Foreground(dimColor)
-	labelStyle    = lipgloss.NewStyle().Width(14)
+	// markedStyle fills a row picked in visual mode, in reverse video like
+	// the hint bar's mode blocks, so it stands apart from the cursor row.
+	markedStyle = lipgloss.NewStyle().Reverse(true).Foreground(lipgloss.Cyan)
+	dimStyle    = lipgloss.NewStyle().Foreground(dimColor)
+	labelStyle  = lipgloss.NewStyle().Width(14)
 
 	dialogStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
