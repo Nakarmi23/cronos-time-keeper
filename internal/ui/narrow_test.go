@@ -151,6 +151,9 @@ func TestAnEmptyNarrowedPaneSaysWhatItIsNarrowedTo(t *testing.T) {
 	u.press("enter")
 	u.assertShows(`No active Projects for "Acme". Press n to add one, or x to show every Project.`)
 
+	u.press("/").typeText("zz").press("enter")
+	u.assertShows(`No Projects for "Acme" match "zz". Press esc to clear the search, or x to show every Project.`)
+
 	u.press("1", "j", "enter", "enter")
 	u.assertShows(`No Entries for "Globex › Portal" yet. Press x to show every Entry.`)
 }
