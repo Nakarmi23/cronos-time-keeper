@@ -295,19 +295,22 @@ func (m Model) hintBar() string {
 		}
 	}
 
+	// The strip has a space of padding at each end, and is filled out to
+	// the width, or just padded before the width is known.
+	width := max(m.width-lipgloss.Width(left)-lipgloss.Width(right)-2, 0)
 	if m.width == 0 {
-		return left + hintStyle.Render(fitHints(bindings, -1)) + right
+		width = -1
 	}
-	width := max(m.width-lipgloss.Width(left)-lipgloss.Width(right), 0)
-	middle := fitHints(bindings, width-hintStyle.GetHorizontalFrameSize())
-	return left + hintStyle.Width(width).MaxWidth(width).Render(middle) + right
+	middle := fitHints(bindings, width)
+	fill := 1 + max(width-lipgloss.Width(middle), 0)
+	return left + hintStyle.Render(" ") + middle + hintStyle.Render(strings.Repeat(" ", fill)) + right
 }
 
 // fitHints lists bindings as "key action" pairs in width columns: from the
 // first that doesn't fit, they are left out for an ellipsis, if that fits.
 // With a negative width, all fit.
 func fitHints(bindings []key.Binding, width int) string {
-	sep := hintSepStyle.Render(" • ")
+	sep := hintDescStyle.Render(" • ")
 	line := ""
 	for _, b := range bindings {
 		item := hintKeyStyle.Render(b.Help().Key) + hintDescStyle.Render(" "+b.Help().Desc)
