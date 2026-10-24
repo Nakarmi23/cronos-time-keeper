@@ -4,10 +4,13 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
 )
 
 // detailLines is the text of each line inside the Detail pane, trimmed.
@@ -101,7 +104,8 @@ func TestDetailDescribesTheFocusedClient(t *testing.T) {
 	u := start(t, svc)
 
 	u.assertDetail("Acme", "Client", "acme-corp", fmt.Sprintf("#%d", acme.ID))
-	u.assertDetail("Currency", "USD", "Default Rate", "60.00")
+	u.assertDetail("Currency", "USD", "Status", "active")
+	u.assertDetail("Default Rate", "60.00", "Created")
 	u.assertDetail("Pays on the 1st")
 	u.assertDetail("Projects (2)")
 	u.assertDetail("App")
@@ -173,8 +177,9 @@ func TestDetailDescribesAProjectWithItsOwnRate(t *testing.T) {
 	u.press("2")
 
 	u.assertDetail("Site", "Project", "acme-site", fmt.Sprintf("#%d", site.ID))
-	u.assertDetail("Client", "Acme", "Billable", "yes")
-	u.assertDetail("Rate", "80.00", "Currency", "USD")
+	u.assertDetail("Client", "Acme", "Currency", "USD")
+	u.assertDetail("Billable", "yes", "Status", "active")
+	u.assertDetail("Rate", "80.00", "Created")
 	u.assertDetail("own Rate")
 }
 
@@ -197,8 +202,9 @@ func TestDetailOfAProjectNotBillableYet(t *testing.T) {
 
 	u.press("2")
 
-	u.assertDetail("Client", "Personal", "Billable", "no")
-	u.assertDetail("Rate", "not billable yet", "Currency", "NPR")
+	u.assertDetail("Client", "Personal", "Currency", "NPR")
+	u.assertDetail("Billable", "no")
+	u.assertDetail("Rate", "not billable yet")
 }
 
 func TestDetailUsesOneColumnWhenNarrow(t *testing.T) {
@@ -273,4 +279,68 @@ func TestDetailCutsOffLongProjectNames(t *testing.T) {
 
 	u.assertDetail("Customer Self-Ser", "…")
 	u.assertDetailHides("Rebuild")
+}
+
+// startWith opens the TUI over svc with cfg, as start does with its own.
+func startWith(t *testing.T, svc *service.Service, cfg config.Config) *tui {
+	t.Helper()
+	m, _ := ui.New(svc, cfg).Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	return &tui{t: t, svc: svc, m: m}
+}
+
+func TestDetailShowsWhenAClientOrProjectWasCreated(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+	u := start(t, svc)
+
+	u.assertDetail("Created", acme.CreatedAt.Local().Format("2006-01-02"))
+	u.press("2")
+	u.assertDetail("Created", site.CreatedAt.Local().Format("2006-01-02"))
+}
+
+func TestDetailShowsDatesInTheConfiguredFormat(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+
+	for format, layout := range map[string]string{"iso": "2006-01-02", "dmy": "02/01/2006", "mdy": "01/02/2006"} {
+		u := startWith(t, svc, config.Config{DefaultCurrency: "EUR", DateFormat: format})
+		u.assertDetail("Created", acme.CreatedAt.Local().Format(layout))
+	}
+}
+
+func TestDetailShowsWhetherAClientOrProjectIsArchived(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+	blog := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR"})
+	u := start(t, svc)
+
+	u.assertDetail("Status", "active")
+	u.press("2")
+	u.assertDetail("Status", "active")
+
+	archived, _, err := svc.ArchiveClient(t.Context(), acme.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blog, err = svc.ArchiveProject(t.Context(), blog.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u = start(t, svc)
+	on := func(at *time.Time) string { return "on " + at.Local().Format("2006-01-02") }
+
+	u.press("v")
+	u.assertDetail("Status", "archived")
+	u.assertDetail(on(archived.ArchivedAt))
+	u.press("2", "v")
+	u.assertDetail("Site")
+	u.assertDetail("Status", "archived")
+	u.assertDetail("with Acme " + on(archived.ArchivedAt))
+	u.press("j")
+	u.assertDetail("Blog")
+	u.assertDetail("Status", "archived")
+	u.assertDetail(on(blog.ArchivedAt))
+	u.assertDetailHides("with Acme")
 }
