@@ -32,6 +32,8 @@ type keyMap struct {
 	search         key.Binding
 	clearSearch    key.Binding
 
+	selectRange, toggleSelected, clearSelection key.Binding
+
 	acceptSearch key.Binding
 
 	nextField, prevField key.Binding
@@ -85,6 +87,10 @@ var keys = keyMap{
 	clearSearch:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear search")),
 
 	acceptSearch: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "done")),
+
+	selectRange:    key.NewBinding(key.WithKeys("V"), key.WithHelp("V", "select range")),
+	toggleSelected: key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "select")),
+	clearSelection: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear selection")),
 
 	nextField: key.NewBinding(key.WithKeys("tab", "down"), key.WithHelp("tab", "next field")),
 	prevField: key.NewBinding(key.WithKeys("shift+tab", "up"), key.WithHelp("shift+tab", "previous")),

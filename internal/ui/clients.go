@@ -16,7 +16,8 @@ import (
 type listMode int
 
 const (
-	browsing listMode = iota
+	browsing  listMode = iota
+	selecting          // in visual mode, picking rows to act on together
 	searching
 	editing
 )
@@ -25,6 +26,8 @@ const (
 // being typed or a form is open, and commands otherwise.
 func (l listMode) inputMode() inputMode {
 	switch l {
+	case selecting:
+		return visualMode
 	case searching:
 		return filterMode
 	case editing:
@@ -45,7 +48,8 @@ type clientsPane struct {
 	showArchived bool
 	hasArchived  bool // whether any Client is archived, when none are shown
 	search       textinput.Model
-	scroll       scroller // the cursor, an index into rows(), and the rows in view
+	scroll       scroller  // the cursor, an index into rows(), and the rows in view
+	selection    selection // the rows picked while selecting
 	form         clientForm
 	// notices is what the last update did, for the root model to show.
 	notices []notice
@@ -62,6 +66,13 @@ type clientsPane struct {
 // deleteClientMsg answers the question whether to delete client.
 type deleteClientMsg struct {
 	client    service.Client
+	confirmed bool
+}
+
+// deleteClientsMsg answers the question whether to delete the Clients
+// selected in visual mode.
+type deleteClientsMsg struct {
+	clients   []service.Client
 	confirmed bool
 }
 
@@ -181,10 +192,36 @@ func (t clientsPane) narrowing() narrowing {
 	return narrowToClient(&c)
 }
 
+// rowIDs is the ID of each row's Client, or 0 for the pinned rows, for
+// the selection.
+func (t clientsPane) rowIDs() []int64 {
+	ids := make([]int64, pinnedRows, t.rows())
+	for _, c := range t.visible() {
+		ids = append(ids, c.ID)
+	}
+	return ids
+}
+
+// picked is the Clients selected in visual mode, in list order.
+func (t clientsPane) picked() []service.Client {
+	if t.mode != selecting {
+		return nil
+	}
+	visible := t.visible()
+	var picked []service.Client
+	for _, r := range t.selection.rows(t.rowIDs(), t.scroll.cursor) {
+		picked = append(picked, visible[r-pinnedRows])
+	}
+	return picked
+}
+
 func (t clientsPane) Update(msg tea.Msg) (clientsPane, tea.Cmd) {
 	switch msg := msg.(type) {
 	case deleteClientMsg:
 		t.delete(msg)
+		return t, nil
+	case deleteClientsMsg:
+		t.deleteAll(msg)
 		return t, nil
 	case saveClientMsg:
 		if msg.confirmed {
@@ -197,6 +234,8 @@ func (t clientsPane) Update(msg tea.Msg) (clientsPane, tea.Cmd) {
 		return t.updateSearch(msg)
 	case editing:
 		return t.updateForm(msg)
+	case selecting:
+		return t.updateSelect(msg)
 	}
 	return t.updateBrowse(msg)
 }
@@ -229,6 +268,9 @@ func (t clientsPane) updateBrowse(msg tea.Msg) (clientsPane, tea.Cmd) {
 	case key.Matches(press, keys.narrowProjects):
 		n := t.narrowing()
 		t.narrow = &n
+	case key.Matches(press, keys.selectRange) && hasSelection, key.Matches(press, keys.toggleSelected) && hasSelection:
+		t.mode, t.selection = selecting, newSelection()
+		return t.updateSelect(msg)
 	case key.Matches(press, keys.archive) && hasSelection:
 		t.archive(c)
 	case key.Matches(press, keys.restore) && hasSelection:
@@ -239,6 +281,39 @@ func (t clientsPane) updateBrowse(msg tea.Msg) (clientsPane, tea.Cmd) {
 			action:   "Delete",
 			yes:      deleteClientMsg{client: c, confirmed: true},
 			no:       deleteClientMsg{client: c},
+		}
+	}
+	return t, nil
+}
+
+// updateSelect handles a key in visual mode: moving the cursor, picking
+// rows, or acting on the rows picked.
+func (t clientsPane) updateSelect(msg tea.Msg) (clientsPane, tea.Cmd) {
+	press, ok := msg.(tea.KeyPressMsg)
+	if !ok || t.scroll.update(press, t.rows()) {
+		return t, nil
+	}
+	ids, cursor := t.rowIDs(), t.scroll.cursor
+	picked := t.picked()
+	switch {
+	case key.Matches(press, keys.clearSelection):
+		t.mode = browsing
+	case key.Matches(press, keys.selectRange):
+		t.selection.startRange(ids, cursor)
+	case key.Matches(press, keys.toggleSelected):
+		t.selection.toggle(ids, cursor)
+	case key.Matches(press, keys.archive) && len(picked) > 0:
+		t.mode = browsing
+		t.archiveAll(picked)
+	case key.Matches(press, keys.restore) && len(picked) > 0:
+		t.mode = browsing
+		t.restoreAll(picked)
+	case key.Matches(press, keys.del) && len(picked) > 0:
+		t.asking = &confirmDialog{
+			question: fmt.Sprintf("Delete %s permanently?", count(len(picked), "client")),
+			action:   "Delete",
+			yes:      deleteClientsMsg{clients: picked, confirmed: true},
+			no:       deleteClientsMsg{clients: picked},
 		}
 	}
 	return t, nil
@@ -382,6 +457,87 @@ func (t *clientsPane) delete(msg deleteClientMsg) {
 	t.reload(0)
 }
 
+// archiveAll archives each of cs that isn't archived already, along with
+// their active Projects.
+func (t *clientsPane) archiveAll(cs []service.Client) {
+	var outcome bulkOutcome
+	projects := 0
+	for _, c := range cs {
+		if c.Archived() {
+			outcome.fail("Client %q is already archived.", c.Name)
+			continue
+		}
+		_, n, err := t.svc.ArchiveClient(context.Background(), c.ID)
+		if err != nil {
+			outcome.fail("Can't archive client %q: %v", c.Name, err)
+			continue
+		}
+		outcome.done++
+		projects += n
+	}
+	t.finishAll(outcome, fmt.Sprintf("Archived %s%s.", count(outcome.done, "client"), withTheirProjects(projects)))
+}
+
+// restoreAll restores each of cs that is archived, along with the
+// Projects archived with them.
+func (t *clientsPane) restoreAll(cs []service.Client) {
+	var outcome bulkOutcome
+	projects := 0
+	for _, c := range cs {
+		if !c.Archived() {
+			outcome.fail("Client %q is not archived.", c.Name)
+			continue
+		}
+		_, n, err := t.svc.RestoreClient(context.Background(), c.ID)
+		if err != nil {
+			outcome.fail("Can't restore client %q: %v", c.Name, err)
+			continue
+		}
+		outcome.done++
+		projects += n
+	}
+	t.finishAll(outcome, fmt.Sprintf("Restored %s%s.", count(outcome.done, "client"), withTheirProjects(projects)))
+}
+
+// deleteAll deletes each of the Clients msg asked about, once confirmed,
+// leaving visual mode. Unconfirmed, the selection stays.
+func (t *clientsPane) deleteAll(msg deleteClientsMsg) {
+	if !msg.confirmed {
+		t.notices = []notice{{"Nothing was deleted.", noticeInfo}}
+		return
+	}
+	t.mode = browsing
+	var outcome bulkOutcome
+	for _, c := range msg.clients {
+		if _, err := t.svc.DeleteClient(context.Background(), c.ID); err != nil {
+			outcome.fail("Can't delete client %q: %v", c.Name, err)
+			continue
+		}
+		outcome.done++
+	}
+	t.finishAll(outcome, fmt.Sprintf("Deleted %s.", count(outcome.done, "client")))
+}
+
+// finishAll reports what a bulk action came to, with news of what it did,
+// and reloads if it changed anything.
+func (t *clientsPane) finishAll(outcome bulkOutcome, news string) {
+	t.notices = outcome.notices(news)
+	if outcome.done > 0 {
+		t.changed = true
+		c, _ := t.selected()
+		t.reload(c.ID)
+	}
+}
+
+// withTheirProjects describes the n Projects archived or restored along
+// with several Clients, for notices.
+func withTheirProjects(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" and %d of their projects", n)
+}
+
 // withProjects describes the n Projects archived or restored along with a
 // Client, for notices.
 func withProjects(n int) string {
@@ -398,6 +554,8 @@ func (t clientsPane) shortHelp() []key.Binding {
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
 	case editing:
 		return []key.Binding{keys.save, keys.nextField, keys.prevField, keys.cancel}
+	case selecting:
+		return selectingHelp()
 	}
 	return []key.Binding{keys.narrowProjects, keys.add, keys.edit, keys.search, keys.showArchived}
 }
@@ -405,9 +563,12 @@ func (t clientsPane) shortHelp() []key.Binding {
 // fullHelp is every key that applies to what is on screen, for the help
 // popup.
 func (t clientsPane) fullHelp() []key.Binding {
-	bindings := []key.Binding{keys.up, keys.down, keys.top, keys.halfPageDown, keys.pageDown,
+	if t.mode == selecting {
+		return append(motionHelp(), selectingHelp()...)
+	}
+	bindings := append(motionHelp(),
 		keys.add, keys.edit, keys.narrowProjects, keys.archive,
-		keys.restore, keys.del, keys.search, keys.showArchived}
+		keys.restore, keys.del, keys.selectRange, keys.toggleSelected, keys.search, keys.showArchived)
 	if t.search.Value() != "" {
 		bindings = append(bindings, keys.clearSearch)
 	}
@@ -491,7 +652,9 @@ func (t clientsPane) table() string {
 		cursor = -1
 	}
 	from, to := t.scroll.window(len(rows))
-	return renderTable(header, rows, from, to, cursor, func(r int) bool {
+	ids := t.rowIDs()
+	marked := func(r int) bool { return t.mode == selecting && t.selection.has(ids, r, t.scroll.cursor) }
+	return renderTable(header, rows, from, to, cursor, marked, func(r int) bool {
 		return r >= pinnedRows && visible[r-pinnedRows].Archived()
 	})
 }
