@@ -30,7 +30,7 @@ func (m Model) detail(width, height int) string {
 					{label: "Currency", value: c.Currency},
 					{label: "Default Rate", value: formatRate(c.DefaultRate)},
 					m.status(c.ArchivedAt, ""),
-					{label: "Created", value: m.formatDate(c.CreatedAt)},
+					{label: "Created", value: m.formatTime(c.CreatedAt)},
 				},
 				notes:    c.Notes,
 				projects: m.clients.projectsOf[c.ID],
@@ -66,7 +66,7 @@ func (m Model) detail(width, height int) string {
 					rate,
 					{label: "Currency", value: p.Currency},
 					m.status(p.ArchivedAt, with),
-					{label: "Created", value: m.formatDate(p.CreatedAt)},
+					{label: "Created", value: m.formatTime(p.CreatedAt)},
 				},
 			}.render(width, height)
 		}
@@ -79,21 +79,22 @@ func (m Model) detail(width, height int) string {
 // dateLayouts is the layout of each date_format.
 var dateLayouts = map[string]string{"iso": "2006-01-02", "dmy": "02/01/2006", "mdy": "01/02/2006"}
 
-// formatDate is t's date where the user is, as date_format says.
-func (m Model) formatDate(t time.Time) string {
-	return t.Local().Format(m.dateLayout)
+// formatTime is t where the user is: its date, as date_format says, and
+// its time to the minute on a 24-hour clock.
+func (m Model) formatTime(t time.Time) string {
+	return t.Local().Format(m.dateLayout + " 15:04")
 }
 
 // status is the Status field of an item archived at archivedAt, or not
-// archived when it is nil, noting when and, for a Project archived along
-// with its Client, that Client's name.
+// archived when it is nil, noting when and, on a line of its own for a
+// Project archived along with its Client, that Client's name.
 func (m Model) status(archivedAt *time.Time, withClient string) field {
 	if archivedAt == nil {
 		return field{label: "Status", value: "active"}
 	}
-	note := "on " + m.formatDate(*archivedAt)
+	note := "on " + m.formatTime(*archivedAt)
 	if withClient != "" {
-		note = "with " + withClient + " " + note
+		note += "\nwith " + withClient
 	}
 	return field{label: "Status", value: "archived", note: note}
 }

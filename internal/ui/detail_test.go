@@ -299,11 +299,11 @@ func TestDetailShowsWhenAClientOrProjectWasCreated(t *testing.T) {
 	u.assertDetail("Created", site.CreatedAt.Local().Format("2006-01-02"))
 }
 
-func TestDetailShowsDatesInTheConfiguredFormat(t *testing.T) {
+func TestDetailShowsDatesInTheConfiguredFormatWithTheTime(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 
-	for format, layout := range map[string]string{"iso": "2006-01-02", "dmy": "02/01/2006", "mdy": "01/02/2006"} {
+	for format, layout := range map[string]string{"iso": "2006-01-02 15:04", "dmy": "02/01/2006 15:04", "mdy": "01/02/2006 15:04"} {
 		u := startWith(t, svc, config.Config{DefaultCurrency: "EUR", DateFormat: format})
 		u.assertDetail("Created", acme.CreatedAt.Local().Format(layout))
 	}
@@ -329,7 +329,7 @@ func TestDetailShowsWhetherAClientOrProjectIsArchived(t *testing.T) {
 		t.Fatal(err)
 	}
 	u = start(t, svc)
-	on := func(at *time.Time) string { return "on " + at.Local().Format("2006-01-02") }
+	on := func(at *time.Time) string { return "on " + at.Local().Format("2006-01-02 15:04") }
 
 	u.press("v")
 	u.assertDetail("Status", "archived")
@@ -337,7 +337,8 @@ func TestDetailShowsWhetherAClientOrProjectIsArchived(t *testing.T) {
 	u.press("2", "v")
 	u.assertDetail("Site")
 	u.assertDetail("Status", "archived")
-	u.assertDetail("with Acme " + on(archived.ArchivedAt))
+	u.assertDetail(on(archived.ArchivedAt))
+	u.assertDetail("with Acme")
 	u.press("j")
 	u.assertDetail("Blog")
 	u.assertDetail("Status", "archived")
