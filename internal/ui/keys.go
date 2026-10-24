@@ -13,24 +13,23 @@ type keyMap struct {
 	leftColumn, rightColumn                   key.Binding
 	column                                    key.Binding // help for the two above
 
-	up, down     key.Binding
-	top, bottom  key.Binding // top waits for a second g, as gg
-	halfPageDown key.Binding
-	halfPageUp   key.Binding
-	pageDown     key.Binding
-	pageUp       key.Binding
-	add          key.Binding
-	editProject  key.Binding
-	editClient   key.Binding
-	openProjects key.Binding
-	filterClient key.Binding
-	clearFilter  key.Binding
-	archive      key.Binding
-	restore      key.Binding
-	del          key.Binding
-	showArchived key.Binding
-	search       key.Binding
-	clearSearch  key.Binding
+	up, down       key.Binding
+	top, bottom    key.Binding // top waits for a second g, as gg
+	halfPageDown   key.Binding
+	halfPageUp     key.Binding
+	pageDown       key.Binding
+	pageUp         key.Binding
+	add            key.Binding
+	edit           key.Binding
+	narrowProjects key.Binding
+	narrowEntries  key.Binding
+	clearNarrowing key.Binding
+	archive        key.Binding
+	restore        key.Binding
+	del            key.Binding
+	showArchived   key.Binding
+	search         key.Binding
+	clearSearch    key.Binding
 
 	acceptSearch key.Binding
 
@@ -67,17 +66,18 @@ var keys = keyMap{
 	pageDown:     key.NewBinding(key.WithKeys("ctrl+f"), key.WithHelp("ctrl+f/b", "page")),
 	pageUp:       key.NewBinding(key.WithKeys("ctrl+b")),
 	add:          key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "add")),
-	editProject:  key.NewBinding(key.WithKeys("e", "enter"), key.WithHelp("e/enter", "edit")),
-	editClient:   key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edit")),
-	openProjects: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "projects")),
-	filterClient: key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "client filter")),
-	clearFilter:  key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "clear filter")),
-	archive:      key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "archive")),
-	restore:      key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restore")),
-	del:          key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")),
-	showArchived: key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "show archived")),
-	search:       key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search")),
-	clearSearch:  key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear search")),
+	edit:         key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edit")),
+	// narrowProjects and narrowEntries narrow the next pane to the row the
+	// cursor is on, and focus it.
+	narrowProjects: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "projects")),
+	narrowEntries:  key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "entries")),
+	clearNarrowing: key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "clear narrowing")),
+	archive:        key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "archive")),
+	restore:        key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restore")),
+	del:            key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete")),
+	showArchived:   key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "show archived")),
+	search:         key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "search")),
+	clearSearch:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear search")),
 
 	acceptSearch: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "done")),
 

@@ -9,7 +9,9 @@ import (
 )
 
 // thirtyClients makes Clients "Client 01" to "Client 30" and Personal
-// Projects "Project 01" to "Project 30", more than fit in their panes.
+// Projects "Project 01" to "Project 30", more than fit in their panes. The
+// Clients pane lists 32 rows, with All and Personal above the Clients, and
+// starts on the third, Client 01.
 func thirtyClients(t *testing.T) *service.Service {
 	t.Helper()
 	svc := newService(t)
@@ -23,9 +25,9 @@ func thirtyClients(t *testing.T) *service.Service {
 func TestListsShowTheirPositionInAFooter(t *testing.T) {
 	u := start(t, thirtyClients(t))
 
-	u.assertShows("1 of 30", "gg/G top/bottom", "ctrl+d/u half page", "ctrl+f/b page")
+	u.assertShows("3 of 32", "gg/G top/bottom", "ctrl+d/u half page", "ctrl+f/b page")
 	u.press("j", "j")
-	u.assertShows("3 of 30")
+	u.assertShows("5 of 32")
 }
 
 func TestALongListScrollsToKeepTheCursorInView(t *testing.T) {
@@ -37,18 +39,18 @@ func TestALongListScrollsToKeepTheCursorInView(t *testing.T) {
 		u.press("j")
 	}
 
-	u.assertShows("21 of 30", "Client 21")
+	u.assertShows("23 of 32", "Client 21")
 	u.assertHides("Client 01")
 }
 
 func TestScrollingBackUpKeepsTheWindowUntilTheCursorLeavesIt(t *testing.T) {
 	u := start(t, thirtyClients(t))
-	page := u.rowsShown("Client ")
+	page := u.rowsShown("Client ") + 2 // All and Personal
 
 	u.press("G", "k", "k")
 
 	first := 31 - page // the window still ends at the bottom of the list
-	u.assertShows("28 of 30", fmt.Sprintf("Client %02d", first), "Client 30")
+	u.assertShows("30 of 32", fmt.Sprintf("Client %02d", first), "Client 30")
 	u.assertHides(fmt.Sprintf("Client %02d", first-1))
 }
 
@@ -56,11 +58,11 @@ func TestGgAndGJumpToTheEnds(t *testing.T) {
 	u := start(t, thirtyClients(t))
 
 	u.press("G")
-	u.assertShows("30 of 30", "Client 30")
+	u.assertShows("32 of 32", "Client 30")
 	u.assertHides("Client 01")
 
 	u.press("g", "g")
-	u.assertShows("1 of 30", "Client 01")
+	u.assertShows("1 of 32", "All", "Client 01")
 	u.assertHides("Client 30")
 }
 
@@ -69,26 +71,26 @@ func TestGFollowedByAnotherKeyIsJustThatKey(t *testing.T) {
 
 	u.press("g", "j")
 
-	u.assertShows("2 of 30")
+	u.assertShows("4 of 32")
 }
 
 func TestPageMotions(t *testing.T) {
 	u := start(t, thirtyClients(t))
-	page := u.rowsShown("Client ")
+	page := u.rowsShown("Client ") + 2 // All and Personal
 
 	u.press("ctrl+d")
-	u.assertShows(fmt.Sprintf("%d of 30", 1+page/2))
+	u.assertShows(fmt.Sprintf("%d of 32", 3+page/2))
 	u.press("ctrl+u")
-	u.assertShows("1 of 30")
+	u.assertShows("3 of 32")
 
 	u.press("ctrl+f")
-	u.assertShows(fmt.Sprintf("%d of 30", 1+page), fmt.Sprintf("Client %02d", 1+page))
+	u.assertShows(fmt.Sprintf("%d of 32", 3+page), fmt.Sprintf("Client %02d", 1+page))
 	u.press("ctrl+f", "ctrl+f")
-	u.assertShows("30 of 30")
+	u.assertShows("32 of 32")
 	u.press("ctrl+b")
-	u.assertShows(fmt.Sprintf("%d of 30", 30-page))
+	u.assertShows(fmt.Sprintf("%d of 32", 32-page))
 	u.press("ctrl+b", "ctrl+b")
-	u.assertShows("1 of 30", "Client 01")
+	u.assertShows("1 of 32", "Client 01")
 }
 
 func TestProjectsScrollTheSameWay(t *testing.T) {
@@ -112,7 +114,7 @@ func TestScrollingLeavesTheOtherPaneAlone(t *testing.T) {
 
 	u.press("G")
 
-	u.assertShows("30 of 30", "1 of 30", "Project 01")
+	u.assertShows("32 of 32", "1 of 30", "Project 01")
 }
 
 func TestTheFooterCountsWhatTheSearchMatches(t *testing.T) {
@@ -120,7 +122,7 @@ func TestTheFooterCountsWhatTheSearchMatches(t *testing.T) {
 
 	u.press("/").typeText("client 1").press("enter", "G")
 
-	u.assertShows("10 of 10", "Client 19")
+	u.assertShows("12 of 12", "Client 19")
 }
 
 func TestTheCursorStaysInViewWhenANoticeTakesRoom(t *testing.T) {
@@ -128,7 +130,7 @@ func TestTheCursorStaysInViewWhenANoticeTakesRoom(t *testing.T) {
 
 	u.press("G", "a")
 
-	u.assertShows(`Archived client "Client 30"`, "29 of 29", "Client 29")
+	u.assertShows(`Archived client "Client 30"`, "31 of 31", "Client 29")
 }
 
 func TestDeletingTheLastRowMovesTheCursorUp(t *testing.T) {
@@ -136,7 +138,7 @@ func TestDeletingTheLastRowMovesTheCursorUp(t *testing.T) {
 
 	u.press("G", "d", "y")
 
-	u.assertShows(`Deleted client "Client 30"`, "29 of 29")
+	u.assertShows(`Deleted client "Client 30"`, "31 of 31")
 }
 
 func TestAGLeftPendingIsForgottenWhenFocusMoves(t *testing.T) {
@@ -144,7 +146,7 @@ func TestAGLeftPendingIsForgottenWhenFocusMoves(t *testing.T) {
 
 	u.press("j", "j", "j", "g", "tab", "shift+tab", "g")
 
-	u.assertShows("4 of 30")
+	u.assertShows("6 of 32")
 }
 
 func TestColumnsKeepTheirWidthWhileScrolling(t *testing.T) {

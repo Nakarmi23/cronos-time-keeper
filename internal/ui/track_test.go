@@ -7,11 +7,11 @@ import (
 )
 
 // Which pane has focus shows in the help line: only Clients offers to open
-// a Client's Projects, only Projects has the Client filter, and Entries has
+// a Client's Projects, only Projects offers to narrow Entries, and Entries has
 // nothing to add yet.
 const (
 	clientsFocused  = "enter projects"
-	projectsFocused = "c client filter"
+	projectsFocused = "enter entries"
 )
 
 func (u *tui) assertFocus(pane string) {
