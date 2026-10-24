@@ -3,7 +3,8 @@ package ui
 import "charm.land/lipgloss/v2"
 
 // Every colour is one of the terminal's 16 ANSI colours, so Cronos follows
-// the terminal's theme.
+// the terminal's theme. The one exception, the hint bar's strip, is
+// shaded from the terminal's own background (see Model.stripStyle).
 var (
 	accentColor = lipgloss.Magenta
 	dimColor    = lipgloss.BrightBlack
@@ -19,14 +20,11 @@ var (
 	bodyStyle = lipgloss.NewStyle().
 			Padding(1, 2)
 
-	// The hint bar: a strip between blocks in the mode's colour, as in
-	// vim's lualine. Both are in reverse video, swapping the terminal's own
-	// text and background colours, so they read in any theme.
-	hintStyle     = lipgloss.NewStyle().Reverse(true)
-	hintKeyStyle  = hintStyle.Bold(true)
-	hintDescStyle = hintStyle
-	modeStyle     = lipgloss.NewStyle().Bold(true).Reverse(true).Padding(0, 1)
-	modeStyles    = [...]lipgloss.Style{
+	// The hint bar's mode blocks, in reverse video so the mode's colour
+	// fills them and their text is the terminal's background, which reads
+	// in any theme. Its strip is drawn by Model.stripStyle.
+	modeStyle  = lipgloss.NewStyle().Bold(true).Reverse(true).Padding(0, 1)
+	modeStyles = [...]lipgloss.Style{
 		normalMode: modeStyle.Foreground(accentColor),
 		filterMode: modeStyle.Foreground(lipgloss.Yellow),
 		insertMode: modeStyle.Foreground(lipgloss.Green),

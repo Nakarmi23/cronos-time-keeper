@@ -4,6 +4,7 @@ package ui
 
 import (
 	"context"
+	"image/color"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -54,6 +55,10 @@ type Model struct {
 	entries    entriesPane
 	dialog     *confirmDialog // open over the screen, taking every key
 	helpOpen   bool           // whether the help popup is open, taking every key
+	// stripColor is the hint bar's strip, the terminal's background a
+	// little faded towards its text, once the terminal says what that
+	// background is.
+	stripColor color.Color
 	svc        *service.Service
 	// clientProjects is a few of the selected Client's Projects, for
 	// Detail, fetched for the Client with ID clientProjectsOf: 0 when none
@@ -79,7 +84,7 @@ func New(svc *service.Service, cfg config.Config) Model {
 }
 
 func (m Model) Init() tea.Cmd {
-	return nil
+	return tea.RequestBackgroundColor
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -110,6 +115,11 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+	case tea.BackgroundColorMsg:
+		m.stripColor = lipgloss.Darken(msg.Color, 0.08)
+		if msg.IsDark() {
+			m.stripColor = lipgloss.Lighten(msg.Color, 0.12)
+		}
 	case tea.KeyPressMsg:
 		if key.Matches(msg, keys.forceQuit) {
 			return m, tea.Quit
@@ -301,26 +311,37 @@ func (m Model) hintBar() string {
 	if m.width == 0 {
 		width = -1
 	}
-	middle := fitHints(bindings, width)
+	strip := m.stripStyle()
+	middle := fitHints(bindings, width, strip)
 	fill := 1 + max(width-lipgloss.Width(middle), 0)
-	return left + hintStyle.Render(" ") + middle + hintStyle.Render(strings.Repeat(" ", fill)) + right
+	return left + strip.Render(" ") + middle + strip.Render(strings.Repeat(" ", fill)) + right
 }
 
-// fitHints lists bindings as "key action" pairs in width columns: from the
-// first that doesn't fit, they are left out for an ellipsis, if that fits.
-// With a negative width, all fit.
-func fitHints(bindings []key.Binding, width int) string {
-	sep := hintDescStyle.Render(" • ")
+// stripStyle is how the hint bar's strip is drawn: in stripColor, or in
+// reverse video until the terminal says what its background is, as that
+// reads in any theme.
+func (m Model) stripStyle() lipgloss.Style {
+	if m.stripColor == nil {
+		return lipgloss.NewStyle().Reverse(true)
+	}
+	return lipgloss.NewStyle().Background(m.stripColor)
+}
+
+// fitHints lists bindings as "key action" pairs in width columns, in
+// style with the keys in bold: from the first that doesn't fit, they are
+// left out for an ellipsis, if that fits. With a negative width, all fit.
+func fitHints(bindings []key.Binding, width int, style lipgloss.Style) string {
+	sep := style.Render(" • ")
 	line := ""
 	for _, b := range bindings {
-		item := hintKeyStyle.Render(b.Help().Key) + hintDescStyle.Render(" "+b.Help().Desc)
+		item := style.Bold(true).Render(b.Help().Key) + style.Render(" "+b.Help().Desc)
 		if line != "" {
 			item = sep + item
 		}
 		if width >= 0 && lipgloss.Width(line+item) > width {
-			tail := hintDescStyle.Render("…")
+			tail := style.Render("…")
 			if line != "" {
-				tail = hintDescStyle.Render(" …")
+				tail = style.Render(" …")
 			}
 			if lipgloss.Width(line+tail) <= width {
 				line += tail
