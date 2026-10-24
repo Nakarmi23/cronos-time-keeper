@@ -422,7 +422,7 @@ func (t projectsPane) table(width int) string {
 	case len(t.projects) == 0 && (t.showArchived || !t.hasArchived):
 		empty = "No Projects yet. Press n to add one."
 	case len(t.projects) == 0:
-		empty = "No active Projects. Press n to add one, or v to show archived ones."
+		empty = "No active Projects. Press n to add one, or . to show archived ones."
 	case len(visible) == 0:
 		empty = fmt.Sprintf("No Projects match %q.", query)
 	}

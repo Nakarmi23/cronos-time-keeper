@@ -360,10 +360,10 @@ func TestDetailShowsWhetherAClientOrProjectIsArchived(t *testing.T) {
 	u = startOnFirstClient(t, svc)
 	on := func(at *time.Time) string { return "on " + at.Local().Format("2006-01-02 15:04") }
 
-	u.press("v", "G")
+	u.press(".", "G")
 	u.assertDetail("Status", "archived")
 	u.assertDetail(on(archived.ArchivedAt))
-	u.press("2", "v")
+	u.press("2", ".")
 	u.assertDetail("Site")
 	u.assertDetail("Status", "archived")
 	u.assertDetail(on(archived.ArchivedAt))

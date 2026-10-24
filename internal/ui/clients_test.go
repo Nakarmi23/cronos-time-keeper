@@ -228,7 +228,7 @@ func TestHelpLineWrapsInsteadOfCuttingKeysOff(t *testing.T) {
 
 	u.m, _ = u.m.Update(tea.WindowSizeMsg{Width: 50, Height: 40})
 
-	u.assertShows("↑/k up", "v show archived", "q quit")
+	u.assertShows("↑/k up", ". show archived", "q quit")
 	lines := strings.Split(u.screen(), "\n")
 	for i := len(lines) - 1; i >= 0 && !strings.Contains(lines[i], "╰"); i-- {
 		if strings.Contains(lines[i], "…") {
@@ -368,7 +368,7 @@ func TestArchivedToggleArchiveAndRestore(t *testing.T) {
 	u.assertShows(`Archived client "Acme"`)
 	u.assertHides("USD")
 
-	u.press("v", "G")
+	u.press(".", "G")
 	u.assertShows("Acme", "archived")
 
 	u.press("r")
@@ -377,7 +377,7 @@ func TestArchivedToggleArchiveAndRestore(t *testing.T) {
 	}
 	u.assertShows(`Restored client "Acme"`)
 
-	u.press("v")
+	u.press(".")
 	u.assertShows("Acme")
 }
 
