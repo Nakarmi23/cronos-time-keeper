@@ -58,7 +58,6 @@ func newClientsPane(svc *service.Service, defaultCurrency string) clientsPane {
 	search.Placeholder = "name or slug"
 	t := clientsPane{svc: svc, defaultCurrency: defaultCurrency, search: search}
 	t.reload(0)
-	t.toFirstClient()
 	return t
 }
 
@@ -76,7 +75,7 @@ func (t clientsPane) rows() int {
 }
 
 // toFirstClient puts the cursor on the first visible Client, or on All
-// when there is none.
+// when there is none, for when the search changes.
 func (t *clientsPane) toFirstClient() {
 	if len(t.visible()) == 0 {
 		t.scroll.moveTo(allRow)
@@ -152,11 +151,11 @@ func (t clientsPane) selected() (service.Client, bool) {
 }
 
 // narrowing is what the row the cursor is on narrows Projects and Entries
-// to: All, Personal or a Client.
+// to: Personal or a Client, or nothing on All, which clears the narrowing.
 func (t clientsPane) narrowing() narrowing {
 	switch t.scroll.cursor {
 	case allRow:
-		return narrowing{to: narrowAll}
+		return narrowing{}
 	case personalRow:
 		return narrowToClient(nil)
 	}
@@ -234,7 +233,7 @@ func (t clientsPane) updateSearch(msg tea.Msg) (clientsPane, tea.Cmd) {
 			t.mode = browsing
 			t.search.Blur()
 			t.search.SetValue("")
-			t.toFirstClient()
+			t.scroll.moveTo(allRow)
 			return t, nil
 		}
 	}

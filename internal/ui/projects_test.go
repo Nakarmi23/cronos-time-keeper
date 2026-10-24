@@ -286,7 +286,7 @@ func twoClientsAndPersonal(t *testing.T) *service.Service {
 func TestEnterOnAClientWithoutProjectsSaysSo(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.press("enter")
 
@@ -294,7 +294,7 @@ func TestEnterOnAClientWithoutProjectsSaysSo(t *testing.T) {
 }
 
 func TestAddProjectStartsWithTheFilteredClient(t *testing.T) {
-	u := start(t, twoClientsAndPersonal(t))
+	u := startOnFirstClient(t, twoClientsAndPersonal(t))
 
 	u.press("j", "enter", "n").typeText("Shop").press("enter")
 
@@ -307,7 +307,7 @@ func TestAddProjectStartsWithTheFilteredClient(t *testing.T) {
 func TestClientsPaneEditsOnE(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.assertShows("e edit", "enter projects")
 	u.press("e")

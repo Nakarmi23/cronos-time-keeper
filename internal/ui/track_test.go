@@ -136,7 +136,7 @@ func TestPaneKeysWorkInTheFocusedPaneOnly(t *testing.T) {
 }
 
 func TestChangesInOnePaneShowInTheOther(t *testing.T) {
-	u := start(t, twoClientsAndPersonal(t))
+	u := startOnFirstClient(t, twoClientsAndPersonal(t))
 
 	u.press("a")
 

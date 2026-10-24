@@ -101,7 +101,7 @@ func TestDetailDescribesTheFocusedClient(t *testing.T) {
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
 	mustCreateProject(t, svc, service.NewProject{Name: "App", ClientID: acme.ID})
 	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.assertDetail("Acme", "Client", "acme-corp", fmt.Sprintf("#%d", acme.ID))
 	u.assertDetail("Currency", "USD", "Status", "active")
@@ -116,7 +116,7 @@ func TestDetailDescribesTheFocusedClient(t *testing.T) {
 func TestDetailShowsNotesBelowTheFields(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", Notes: "Pays on the 1st"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	if notes, fields := u.detailLine("Pays on the 1st"), u.detailLine("Default Rate"); notes <= fields {
 		t.Errorf("notes are on line %d, not below the fields on line %d:\n%s",
@@ -127,7 +127,7 @@ func TestDetailShowsNotesBelowTheFields(t *testing.T) {
 func TestDetailOfAClientWithoutADefaultRateOrNotes(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.assertDetail("Default Rate", "none")
 	u.assertDetail("Projects (0)")
@@ -143,7 +143,7 @@ func TestDetailListsAClientsArchivedProjectsLast(t *testing.T) {
 	if _, err := svc.ArchiveProject(t.Context(), old.ID); err != nil {
 		t.Fatal(err)
 	}
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.assertDetail("Projects (2, 1 archived)")
 	text := strings.Join(u.detailLines(), "\n")
@@ -164,7 +164,7 @@ func clientWithProjects(t *testing.T, n int) *service.Service {
 }
 
 func TestDetailListsOnlyAFewProjects(t *testing.T) {
-	u := start(t, clientWithProjects(t, 80))
+	u := startOnFirstClient(t, clientWithProjects(t, 80))
 
 	u.assertDetail("Projects (80)")
 	u.assertDetail("Project 01", "Project 0") // in columns side by side
@@ -175,21 +175,21 @@ func TestDetailListsOnlyAFewProjects(t *testing.T) {
 }
 
 func TestDetailListsAFewProjectsInFull(t *testing.T) {
-	u := start(t, clientWithProjects(t, 5))
+	u := startOnFirstClient(t, clientWithProjects(t, 5))
 
 	u.assertDetail("Project 05")
 	u.assertDetailHides("more")
 }
 
 func TestDetailCountsOneMoreProject(t *testing.T) {
-	u := start(t, clientWithProjects(t, 6))
+	u := startOnFirstClient(t, clientWithProjects(t, 6))
 
 	u.assertDetail("and 1 more Project")
 	u.assertDetailHides("more Projects")
 }
 
 func TestDetailListsFewerProjectsInAShortPane(t *testing.T) {
-	u := start(t, clientWithProjects(t, 80)).resize(120, 36)
+	u := startOnFirstClient(t, clientWithProjects(t, 80)).resize(120, 36)
 
 	u.assertDetail("Projects (80)")
 	u.assertDetailHides("Project 05")
@@ -240,7 +240,7 @@ func TestDetailUsesOneColumnWhenNarrow(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
-	u := start(t, svc).resize(70, 40)
+	u := startOnFirstClient(t, svc).resize(70, 40)
 
 	u.assertDetail("Currency", "USD")
 	u.assertDetail("Default Rate", "60.00")
@@ -250,7 +250,7 @@ func TestDetailUsesOneColumnWhenNarrow(t *testing.T) {
 }
 
 func TestDetailFollowsTheCursorAndTheFocusedPane(t *testing.T) {
-	u := start(t, twoClientsAndPersonal(t))
+	u := startOnFirstClient(t, twoClientsAndPersonal(t))
 
 	u.assertDetail("Currency", "USD")
 	u.press("j")
@@ -285,7 +285,7 @@ func TestDetailIsNeverBlank(t *testing.T) {
 }
 
 func TestDetailProjectsFollowChangesInProjects(t *testing.T) {
-	u := start(t, twoClientsAndPersonal(t))
+	u := startOnFirstClient(t, twoClientsAndPersonal(t))
 
 	u.press("2", "a", "1")
 
@@ -304,7 +304,7 @@ func TestDetailCutsOffLongProjectNames(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Customer Self-Service Portal Rebuild", ClientID: acme.ID})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.assertDetail("Customer Self-Ser", "…")
 	u.assertDetailHides("Rebuild")
@@ -321,7 +321,7 @@ func TestDetailShowsWhenAClientOrProjectWasCreated(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.assertDetail("Created", acme.CreatedAt.Local().Format("2006-01-02"))
 	u.press("2")
@@ -333,7 +333,7 @@ func TestDetailShowsDatesInTheConfiguredFormatWithTheTime(t *testing.T) {
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 
 	for format, layout := range map[string]string{"iso": "2006-01-02 15:04", "dmy": "02/01/2006 15:04", "mdy": "01/02/2006 15:04"} {
-		u := startWith(t, svc, config.Config{DefaultCurrency: "EUR", DateFormat: format})
+		u := startWith(t, svc, config.Config{DefaultCurrency: "EUR", DateFormat: format}).press("j", "j")
 		u.assertDetail("Created", acme.CreatedAt.Local().Format(layout))
 	}
 }
@@ -343,7 +343,7 @@ func TestDetailShowsWhetherAClientOrProjectIsArchived(t *testing.T) {
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
 	blog := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR"})
-	u := start(t, svc)
+	u := startOnFirstClient(t, svc)
 
 	u.assertDetail("Status", "active")
 	u.press("2")
@@ -357,7 +357,7 @@ func TestDetailShowsWhetherAClientOrProjectIsArchived(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u = start(t, svc)
+	u = startOnFirstClient(t, svc)
 	on := func(at *time.Time) string { return "on " + at.Local().Format("2006-01-02 15:04") }
 
 	u.press("v", "G")
