@@ -10,6 +10,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
@@ -43,8 +44,8 @@ var modeNames = [...]string{"NORMAL", "FILTER", "INSERT"}
 
 // Model is the root Bubble Tea model: the Track view, with a status bar
 // above two columns of panes and a hint bar below them. The left column
-// holds Clients above Projects, the right one Entries above Detail. Forms
-// and dialogs open as popups over it.
+// holds Clients above Projects, the right one Entries above Detail. Forms,
+// dialogs and alerts open as popups over it.
 type Model struct {
 	width      int
 	height     int
@@ -56,6 +57,8 @@ type Model struct {
 	entries    entriesPane
 	dialog     *confirmDialog // open over the screen, taking every key
 	helpOpen   bool           // whether the help popup is open, taking every key
+	alert      *alert         // open over everything, taking every key
+	message    statusMessage  // news in the status bar, until its timer clears it
 	// stripColor is the hint bar's strip, the terminal's background a
 	// little faded towards its text, once the terminal says what that
 	// background is.
@@ -90,11 +93,11 @@ func (m Model) Init() tea.Cmd {
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m, cmd := m.update(msg)
-	// What the update changed, from the window size to the notices, can
+	// What the update changed, from the window size to a search, can
 	// change how many rows each list has room for.
 	m.fitLists()
 	m.previewClientProjects()
-	return m, cmd
+	return m, tea.Batch(cmd, m.deliverNotices())
 }
 
 // previewClientProjects fetches a few of the selected Client's Projects
@@ -121,9 +124,21 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		if msg.IsDark() {
 			m.stripColor = lipgloss.Lighten(msg.Color, 0.12)
 		}
+	case statusExpiredMsg:
+		if msg.id == m.message.id {
+			// The id stays, so the next message's is new.
+			m.message.text = ""
+		}
+		return m, nil
 	case tea.KeyPressMsg:
 		if key.Matches(msg, keys.forceQuit) {
 			return m, tea.Quit
+		}
+		if m.alert != nil {
+			if key.Matches(msg, keys.dismiss) {
+				m.alert = nil
+			}
+			return m, nil
 		}
 		if m.helpOpen {
 			m.helpOpen = !key.Matches(msg, keys.closeHelp)
@@ -261,7 +276,7 @@ func (m *Model) refreshEntries() {
 func (m *Model) fitLists() {
 	l := m.layout()
 	m.clients.fit(paneTextWidth(l.leftWidth), paneTextHeight(l.clientsHeight))
-	m.projects.fit(paneTextWidth(l.leftWidth), paneTextHeight(l.projectsHeight))
+	m.projects.fit(paneTextHeight(l.projectsHeight))
 }
 
 func (m Model) View() tea.View {
@@ -270,6 +285,8 @@ func (m Model) View() tea.View {
 		content = overlay(content, form, m.width, m.height)
 	}
 	switch {
+	case m.alert != nil:
+		content = overlay(content, m.alert.View(m.alertWidth()), m.width, m.height)
 	case m.dialog != nil:
 		content = overlay(content, m.dialog.View(), m.width, m.height)
 	case m.helpOpen:
@@ -279,6 +296,18 @@ func (m Model) View() tea.View {
 	v := tea.NewView(content)
 	v.AltScreen = true
 	return v
+}
+
+// maxAlertWidth is the widest an alert's text gets, a comfortable line.
+const maxAlertWidth = 60
+
+// alertWidth is how wide an alert's text can be: maxAlertWidth, or less in
+// a narrow terminal.
+func (m Model) alertWidth() int {
+	if m.width == 0 {
+		return maxAlertWidth
+	}
+	return max(min(maxAlertWidth, m.width-12), 10)
 }
 
 // form is the focused pane's add or edit form in a popup, or "" when none
@@ -293,10 +322,24 @@ func (m Model) form() string {
 	return ""
 }
 
-// statusBar names the app and the view, with a slot for the running Timer.
+// statusBar names the app and the view, with a slot for the running Timer,
+// and any news at the right end, cut off where it doesn't fit.
 func (m Model) statusBar() string {
 	sep := dimStyle.Render(" · ")
-	return statusStyle.Render(appNameStyle.Render("Cronos") + sep + "Track" + sep + dimStyle.Render("No Timer"))
+	bar := appNameStyle.Render("Cronos") + sep + "Track" + sep + dimStyle.Render("No Timer")
+	if text := m.message.text; text != "" {
+		const gap = 3
+		fill := gap
+		if m.width > 0 {
+			room := m.width - statusStyle.GetHorizontalPadding() - lipgloss.Width(bar) - gap
+			text = ansi.Truncate(text, max(room, 0), "…")
+			fill += max(room-lipgloss.Width(text), 0)
+		}
+		if text != "" {
+			bar += strings.Repeat(" ", fill) + successStyle.Render(text)
+		}
+	}
+	return statusStyle.Render(bar)
 }
 
 // hintBar is one line laid out like vim's lualine: a block naming the
@@ -308,6 +351,8 @@ func (m Model) hintBar() string {
 	var left, right string
 	var bindings []key.Binding
 	switch {
+	case m.alert != nil:
+		bindings = m.alert.help()
 	case m.helpOpen:
 		bindings = []key.Binding{keys.closeHelp}
 	case m.dialog != nil:
