@@ -51,6 +51,12 @@ type deleteProjectMsg struct {
 	confirmed bool
 }
 
+// saveProjectMsg answers the question whether to save the edit form, as
+// saveClientMsg does.
+type saveProjectMsg struct {
+	confirmed bool
+}
+
 func newProjectsPane(svc *service.Service, defaultCurrency string) projectsPane {
 	search := textinput.New()
 	search.Prompt = "/"
@@ -158,8 +164,14 @@ func (t projectsPane) selected() (service.Project, bool) {
 }
 
 func (t projectsPane) Update(msg tea.Msg) (projectsPane, tea.Cmd) {
-	if msg, ok := msg.(deleteProjectMsg); ok {
+	switch msg := msg.(type) {
+	case deleteProjectMsg:
 		t.delete(msg)
+		return t, nil
+	case saveProjectMsg:
+		if msg.confirmed {
+			return t.commit()
+		}
 		return t, nil
 	}
 	switch t.mode {
@@ -269,26 +281,43 @@ func (t projectsPane) updateForm(msg tea.Msg) (projectsPane, tea.Cmd) {
 	return t, cmd
 }
 
-// save sends the form to the service, as clientsPane.save does.
+// save saves the form, as clientsPane.save does.
 func (t projectsPane) save() (projectsPane, tea.Cmd) {
-	ctx := context.Background()
-	var (
-		p        service.Project
-		warnings []service.Warning
-		err      error
-		done     string
-	)
-	if t.form.editing == nil {
-		p, err = t.svc.CreateProject(ctx, t.form.newProject())
-		done = "Added"
-	} else {
+	if t.form.editing != nil {
 		ch := t.form.changes()
 		if ch == (service.ProjectChanges{}) {
 			t.mode = browsing
 			t.notices = []notice{{"No changes.", noticeInfo}}
 			return t, nil
 		}
-		p, warnings, err = t.svc.UpdateProject(ctx, t.form.editing.ID, ch)
+		warnings, err := t.svc.CheckUpdateProject(context.Background(), t.form.editing.ID, ch)
+		if err != nil {
+			var cmd tea.Cmd
+			t.form, cmd = t.form.showError(err)
+			return t, cmd
+		}
+		if len(warnings) > 0 {
+			t.asking = warningsDialog(warnings, saveProjectMsg{confirmed: true}, saveProjectMsg{})
+			return t, nil
+		}
+	}
+	return t.commit()
+}
+
+// commit sends the form to the service, as clientsPane.commit does.
+func (t projectsPane) commit() (projectsPane, tea.Cmd) {
+	ctx := context.Background()
+	var (
+		p    service.Project
+		err  error
+		done string
+	)
+	if t.form.editing == nil {
+		p, err = t.svc.CreateProject(ctx, t.form.newProject())
+		done = "Added"
+	} else {
+		// Any warnings were confirmed before saving.
+		p, _, err = t.svc.UpdateProject(ctx, t.form.editing.ID, t.form.changes())
 		done = "Updated"
 	}
 	if err != nil {
@@ -299,9 +328,6 @@ func (t projectsPane) save() (projectsPane, tea.Cmd) {
 
 	t.mode, t.changed = browsing, true
 	t.notices = []notice{{fmt.Sprintf("%s project %q with slug %s.", done, p.Name, p.Slug), noticeInfo}}
-	for _, w := range warnings {
-		t.notices = append(t.notices, notice{w.Message, noticeWarning})
-	}
 	t.reload(p.ID)
 	return t, nil
 }

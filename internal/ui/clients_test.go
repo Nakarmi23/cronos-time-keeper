@@ -300,20 +300,6 @@ func TestEditClientChangesOnlyWhatChanged(t *testing.T) {
 	u.assertShows(`Updated client "Acme Inc"`)
 }
 
-func TestEditClientCurrencyChangeShowsWarningAfterSaving(t *testing.T) {
-	svc := newService(t)
-	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60.50"})
-	u := startOnFirstClient(t, svc)
-
-	u.press("e", "tab", "tab").clearField().typeText("JPY").press("enter")
-
-	if c := u.client("acme"); c.DefaultRate.String() != "61" {
-		t.Errorf("rate = %s, want 61", c.DefaultRate)
-	}
-	u.assertShows("Currency changed from USD to JPY")
-	u.assertHides("Edit client")
-}
-
 func TestEditClientShowsServiceErrorsInline(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})

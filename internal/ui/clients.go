@@ -65,6 +65,12 @@ type deleteClientMsg struct {
 	confirmed bool
 }
 
+// saveClientMsg answers the question whether to save the edit form despite
+// the warnings saving it brings.
+type saveClientMsg struct {
+	confirmed bool
+}
+
 func newClientsPane(svc *service.Service, defaultCurrency string) clientsPane {
 	search := textinput.New()
 	search.Prompt = "/"
@@ -176,8 +182,14 @@ func (t clientsPane) narrowing() narrowing {
 }
 
 func (t clientsPane) Update(msg tea.Msg) (clientsPane, tea.Cmd) {
-	if msg, ok := msg.(deleteClientMsg); ok {
+	switch msg := msg.(type) {
+	case deleteClientMsg:
 		t.delete(msg)
+		return t, nil
+	case saveClientMsg:
+		if msg.confirmed {
+			return t.commit()
+		}
 		return t, nil
 	}
 	switch t.mode {
@@ -271,28 +283,46 @@ func (t clientsPane) updateForm(msg tea.Msg) (clientsPane, tea.Cmd) {
 	return t, cmd
 }
 
-// save sends the form to the service. On success the form closes with the
-// result and any warnings as notices; on failure it stays open with the
-// error shown in it.
+// save saves the form, unless it changes nothing, first asking whether to
+// go ahead if saving an edit brings warnings. An error saving would fail
+// with is shown in the form, which stays open.
 func (t clientsPane) save() (clientsPane, tea.Cmd) {
-	ctx := context.Background()
-	var (
-		c        service.Client
-		warnings []service.Warning
-		err      error
-		done     string
-	)
-	if t.form.editing == nil {
-		c, err = t.svc.CreateClient(ctx, t.form.newClient())
-		done = "Added"
-	} else {
+	if t.form.editing != nil {
 		ch := t.form.changes()
 		if ch == (service.ClientChanges{}) {
 			t.mode = browsing
 			t.notices = []notice{{"No changes.", noticeInfo}}
 			return t, nil
 		}
-		c, warnings, err = t.svc.UpdateClient(ctx, t.form.editing.ID, ch)
+		warnings, err := t.svc.CheckUpdateClient(context.Background(), t.form.editing.ID, ch)
+		if err != nil {
+			var cmd tea.Cmd
+			t.form, cmd = t.form.showError(err)
+			return t, cmd
+		}
+		if len(warnings) > 0 {
+			t.asking = warningsDialog(warnings, saveClientMsg{confirmed: true}, saveClientMsg{})
+			return t, nil
+		}
+	}
+	return t.commit()
+}
+
+// commit sends the form to the service. On success the form closes with
+// the result; on failure it stays open with the error shown in it.
+func (t clientsPane) commit() (clientsPane, tea.Cmd) {
+	ctx := context.Background()
+	var (
+		c    service.Client
+		err  error
+		done string
+	)
+	if t.form.editing == nil {
+		c, err = t.svc.CreateClient(ctx, t.form.newClient())
+		done = "Added"
+	} else {
+		// Any warnings were confirmed before saving.
+		c, _, err = t.svc.UpdateClient(ctx, t.form.editing.ID, t.form.changes())
 		done = "Updated"
 	}
 	if err != nil {
@@ -303,9 +333,6 @@ func (t clientsPane) save() (clientsPane, tea.Cmd) {
 
 	t.mode, t.changed = browsing, true
 	t.notices = []notice{{fmt.Sprintf("%s client %q with slug %s.", done, c.Name, c.Slug), noticeInfo}}
-	for _, w := range warnings {
-		t.notices = append(t.notices, notice{w.Message, noticeWarning})
-	}
 	t.reload(c.ID)
 	return t, nil
 }
