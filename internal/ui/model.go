@@ -288,7 +288,7 @@ func (m Model) View() tea.View {
 	case m.alert != nil:
 		content = overlay(content, m.alert.View(m.popupTextWidth()), m.width, m.height)
 	case m.dialog != nil:
-		content = overlay(content, m.dialog.View(m.popupTextWidth()), m.width, m.height)
+		content = overlay(content, m.dialog.View(m.popupTextWidth(), m.buttonStyle()), m.width, m.height)
 	case m.helpOpen:
 		content = overlay(content, m.helpPopup(), m.width, m.height)
 	}
@@ -390,6 +390,16 @@ func (m Model) stripStyles() (strip, keys lipgloss.Style) {
 	}
 	strip = lipgloss.NewStyle().Background(m.stripColor)
 	return strip, strip.Bold(true).Foreground(accentColor)
+}
+
+// buttonStyle is how a button without focus is drawn: filled with
+// stripColor, which is faint but reads in any theme, once the terminal
+// says what its background is, and as plain text until then.
+func (m Model) buttonStyle() lipgloss.Style {
+	if m.stripColor == nil {
+		return buttonStyle
+	}
+	return buttonStyle.Background(m.stripColor)
 }
 
 // fitHints lists bindings as "key action" pairs in width columns, in

@@ -56,9 +56,10 @@ func (d confirmDialog) help() []key.Binding {
 	return []key.Binding{keys.leftButton, keys.rightButton, keys.pressButton, yes, keys.cancelConfirm}
 }
 
-// View is the dialog's box, with its question wrapped to textWidth.
-func (d confirmDialog) View(textWidth int) string {
-	cancel, action := buttonStyle, buttonStyle
+// View is the dialog's box, with its question wrapped to textWidth and
+// the button without focus drawn in button.
+func (d confirmDialog) View(textWidth int, button lipgloss.Style) string {
+	cancel, action := button, button
 	if d.focusAction {
 		action = dangerButtonStyle
 	} else {
