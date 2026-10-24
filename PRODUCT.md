@@ -79,7 +79,8 @@ built once in its final home.
   in the terminal's own colours. The hint bar is laid out like vim's
   lualine. It starts with the mode in a block coloured by it: `NORMAL`,
   `FILTER` while typing a search, or `INSERT` while a form is open. A
-  shaded strip then shows a few of the focused pane's keys, and a block at
+  strip, the terminal's background slightly faded, then shows a few of the
+  focused pane's keys, and a block at
   the right end shows `? help`, which opens a popup listing all of them. Each pane keeps its search, archived
   toggle and add and edit forms (which still take over the screen).
   **Narrowing** is explicit: Clients has **All** and **Personal** rows
