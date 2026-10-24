@@ -3,9 +3,10 @@ package ui
 import "charm.land/bubbles/v2/key"
 
 // keyMap is every key the TUI answers to. Which ones apply, and appear in
-// the help line, depends on what is on screen.
+// the hint bar and the help popup, depends on what is on screen.
 type keyMap struct {
 	quit, forceQuit key.Binding
+	help, closeHelp key.Binding
 
 	nextPane, prevPane                        key.Binding
 	focusClients, focusProjects, focusEntries key.Binding
@@ -45,10 +46,12 @@ type keyMap struct {
 
 var keys = keyMap{
 	quit:      key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit")),
-	forceQuit: key.NewBinding(key.WithKeys("ctrl+c")),
+	forceQuit: key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "quit, even while typing")),
+	help:      key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
+	closeHelp: key.NewBinding(key.WithKeys("esc", "?"), key.WithHelp("esc", "close")),
 
 	nextPane:      key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next pane")),
-	prevPane:      key.NewBinding(key.WithKeys("shift+tab")),
+	prevPane:      key.NewBinding(key.WithKeys("shift+tab"), key.WithHelp("shift+tab", "previous pane")),
 	focusClients:  key.NewBinding(key.WithKeys("1")),
 	focusProjects: key.NewBinding(key.WithKeys("2")),
 	focusEntries:  key.NewBinding(key.WithKeys("3")),

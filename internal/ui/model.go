@@ -28,8 +28,21 @@ const (
 
 var paneNames = [paneCount]string{"Clients", "Projects", "Entries"}
 
+// inputMode is what a key press means: a command in normalMode, or text
+// typed into the filter or a form in filterMode and insertMode. The hint
+// bar starts with it.
+type inputMode int
+
+const (
+	normalMode inputMode = iota
+	filterMode
+	insertMode
+)
+
+var modeNames = [...]string{"NORMAL", "FILTER", "INSERT"}
+
 // Model is the root Bubble Tea model: the Track view, with a status bar
-// above two columns of panes and a help line below them. The left column
+// above two columns of panes and a hint bar below them. The left column
 // holds Clients above Projects, the right one Entries above Detail.
 type Model struct {
 	width      int
@@ -42,6 +55,7 @@ type Model struct {
 	projects   projectsPane
 	entries    entriesPane
 	dialog     *confirmDialog // open over the screen, taking every key
+	helpOpen   bool           // whether the help popup is open, taking every key
 	svc        *service.Service
 	// clientProjects is a few of the selected Client's Projects, for
 	// Detail, fetched for the Client with ID clientProjectsOf: 0 when none
@@ -99,10 +113,13 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.help.SetWidth(msg.Width)
 	case tea.KeyPressMsg:
 		if key.Matches(msg, keys.forceQuit) {
 			return m, tea.Quit
+		}
+		if m.helpOpen {
+			m.helpOpen = !key.Matches(msg, keys.closeHelp)
+			return m, nil
 		}
 		if m.dialog != nil {
 			dialog, answer, done := m.dialog.Update(msg)
@@ -113,10 +130,13 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			m.dialog = nil
 			return m.updateFocused(answer)
 		}
-		if !m.capturesKeys() {
+		if m.mode() == normalMode {
 			switch {
 			case key.Matches(msg, keys.quit):
 				return m, tea.Quit
+			case key.Matches(msg, keys.help):
+				m.helpOpen = true
+				return m, nil
 			case key.Matches(msg, keys.focusClients):
 				return m.focusOn(clientsPaneID), nil
 			case key.Matches(msg, keys.focusProjects):
@@ -137,15 +157,28 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	return m.updateFocused(msg)
 }
 
-// capturesKeys is whether the focused pane takes keys as text.
-func (m Model) capturesKeys() bool {
+// keyedPane is what every pane declares about its keys: what they mean
+// now, and its short and full lists of them.
+type keyedPane interface {
+	inputMode() inputMode
+	shortHelp() []key.Binding
+	fullHelp() []key.Binding
+}
+
+// focused is the focused pane, for what it declares about its keys.
+func (m Model) focused() keyedPane {
 	switch m.focus {
 	case clientsPaneID:
-		return m.clients.capturesKeys()
+		return m.clients
 	case projectsPaneID:
-		return m.projects.capturesKeys()
+		return m.projects
 	}
-	return false
+	return m.entries
+}
+
+// mode is what keys mean in the focused pane.
+func (m Model) mode() inputMode {
+	return m.focused().inputMode()
 }
 
 // focusOn moves focus to p, remembering it if it is in the left column.
@@ -224,9 +257,12 @@ func (m *Model) fitLists() {
 }
 
 func (m Model) View() tea.View {
-	content := lipgloss.JoinVertical(lipgloss.Left, m.statusBar(), m.body(), m.helpLine())
-	if m.dialog != nil {
+	content := lipgloss.JoinVertical(lipgloss.Left, m.statusBar(), m.body(), m.hintBar())
+	switch {
+	case m.dialog != nil:
 		content = overlay(content, m.dialog.View(), m.width, m.height)
+	case m.helpOpen:
+		content = overlay(content, m.helpPopup(), m.width, m.height)
 	}
 
 	v := tea.NewView(content)
@@ -240,8 +276,82 @@ func (m Model) statusBar() string {
 	return statusStyle.Render(appNameStyle.Render("Cronos") + sep + "Track" + sep + dimStyle.Render("No Timer"))
 }
 
-func (m Model) helpLine() string {
-	return helpStyle.Render(m.helpView(m.bindings()))
+// hintBar is one line: the mode, the few keys most worth knowing in the
+// focused pane, and, where ? isn't text, how to see the rest. Keys that
+// don't fit the width are cut off, but never ? help. An open popup has no
+// mode and shows its own keys instead.
+func (m Model) hintBar() string {
+	var tag, helpHint string
+	var bindings []key.Binding
+	switch {
+	case m.helpOpen:
+		bindings = []key.Binding{keys.closeHelp}
+	case m.dialog != nil:
+		bindings = m.dialog.help()
+	default:
+		mode := m.mode()
+		tag = modeStyle.Render(modeNames[mode]) + " "
+		bindings = m.focused().shortHelp()
+		if mode == normalMode {
+			helpHint = m.help.ShortHelpView([]key.Binding{keys.help})
+		}
+	}
+
+	sep := m.help.Styles.ShortSeparator.Render(m.help.ShortSeparator)
+	width := m.width - hintStyle.GetHorizontalFrameSize() - lipgloss.Width(tag)
+	if helpHint != "" {
+		width -= lipgloss.Width(sep + helpHint)
+	}
+	line := m.fitHints(bindings, width)
+	if line != "" && helpHint != "" {
+		helpHint = sep + helpHint
+	}
+	return hintStyle.Render(tag + line + helpHint)
+}
+
+// fitHints lists bindings like the help model's short help, in width
+// columns: from the first that doesn't fit, they are left out for an
+// ellipsis, if that fits. Before the window size is known, all fit.
+func (m Model) fitHints(bindings []key.Binding, width int) string {
+	sep := m.help.Styles.ShortSeparator.Render(m.help.ShortSeparator)
+	line := ""
+	for _, b := range bindings {
+		item := m.help.ShortHelpView([]key.Binding{b})
+		if line != "" {
+			item = sep + item
+		}
+		if m.width > 0 && lipgloss.Width(line+item) > width {
+			tail := m.help.Styles.Ellipsis.Render(m.help.Ellipsis)
+			if line != "" {
+				tail = " " + tail
+			}
+			if lipgloss.Width(line+tail) <= width {
+				line += tail
+			}
+			break
+		}
+		line += item
+	}
+	return line
+}
+
+// helpPopup is the help popup: every key for the focused pane, then the
+// keys that work in every pane, one per line.
+func (m Model) helpPopup() string {
+	next := keys.nextPane
+	next.SetHelp("tab", strings.ToLower(paneNames[(m.focus+1)%paneCount]))
+	bindings := append(m.focused().fullHelp(), keys.focusPane, next, keys.prevPane, keys.column, keys.quit, keys.forceQuit)
+
+	keyWidth := 0
+	for _, b := range bindings {
+		keyWidth = max(keyWidth, lipgloss.Width(b.Help().Key))
+	}
+	lines := []string{headerStyle.Render(paneNames[m.focus] + " keys"), ""}
+	for _, b := range bindings {
+		k := b.Help().Key
+		lines = append(lines, helpKeyStyle.Render(k)+strings.Repeat(" ", keyWidth-lipgloss.Width(k)+2)+b.Help().Desc)
+	}
+	return helpBoxStyle.Render(strings.Join(lines, "\n"))
 }
 
 // layout is the size of the body and of each pane in it.
@@ -253,10 +363,10 @@ type layout struct {
 }
 
 // layout sizes the body to fill the screen between the status bar and the
-// help line, keeping the help line at the bottom, and splits it into
+// hint bar, keeping the hint bar at the bottom, and splits it into
 // panes. Entries, where time is tracked, takes most of it.
 func (m Model) layout() layout {
-	height := max(m.height-lipgloss.Height(m.statusBar())-lipgloss.Height(m.helpLine()), 0)
+	height := max(m.height-lipgloss.Height(m.statusBar())-lipgloss.Height(m.hintBar()), 0)
 	l := layout{height: height, leftWidth: m.width / 3}
 	l.rightWidth = m.width - l.leftWidth
 	l.clientsHeight = height / 2
@@ -291,48 +401,4 @@ func (m Model) body() string {
 			l.rightWidth, l.detailHeight, false),
 	)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
-}
-
-// bindings is the keys that apply to what is on screen, for the help line.
-func (m Model) bindings() []key.Binding {
-	var paneHelp []key.Binding
-	switch m.focus {
-	case clientsPaneID:
-		paneHelp = m.clients.help()
-	case projectsPaneID:
-		paneHelp = m.projects.help()
-	case entriesPaneID:
-		paneHelp = m.entries.help()
-	}
-	switch {
-	case m.dialog != nil:
-		return m.dialog.help()
-	case m.capturesKeys():
-		return paneHelp
-	}
-	next := keys.nextPane
-	next.SetHelp("tab", strings.ToLower(paneNames[(m.focus+1)%paneCount]))
-	return append(paneHelp, keys.focusPane, next, keys.column, keys.quit)
-}
-
-// helpView lists bindings like the help model's short help, but wraps onto
-// more lines instead of cutting off keys that don't fit the width.
-func (m Model) helpView(bindings []key.Binding) string {
-	width := m.width - helpStyle.GetHorizontalFrameSize()
-	sep := m.help.Styles.ShortSeparator.Render(m.help.ShortSeparator)
-	var lines []string
-	line := ""
-	for _, b := range bindings {
-		item := m.help.ShortHelpView([]key.Binding{b})
-		switch {
-		case item == "":
-		case line == "":
-			line = item
-		case m.width > 0 && lipgloss.Width(line+sep+item) > width:
-			lines, line = append(lines, line), item
-		default:
-			line += sep + item
-		}
-	}
-	return strings.Join(append(lines, line), "\n")
 }

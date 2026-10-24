@@ -6,7 +6,7 @@ import (
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
-// Which pane has focus shows in the help line: only Clients offers to open
+// Which pane has focus shows in the hint bar: only Clients offers to open
 // a Client's Projects, only Projects offers to narrow Entries, and Entries has
 // nothing to add yet.
 const (
@@ -33,7 +33,7 @@ func (u *tui) assertFocus(pane string) {
 func TestOpensOnTheTrackView(t *testing.T) {
 	u := start(t, newService(t))
 
-	u.assertShows("Cronos · Track · No Timer", "[1] Clients", "[2] Projects", "[3] Entries", "Detail", "q quit")
+	u.assertShows("Cronos · Track · No Timer", "[1] Clients", "[2] Projects", "[3] Entries", "Detail", "NORMAL", "? help")
 	u.assertFocus("Clients")
 }
 
@@ -78,7 +78,6 @@ func TestNumberKeysFocusPanes(t *testing.T) {
 func TestTabCyclesPanes(t *testing.T) {
 	u := start(t, newService(t))
 
-	u.assertShows("tab projects")
 	u.press("tab")
 	u.assertFocus("Projects")
 	u.press("tab")

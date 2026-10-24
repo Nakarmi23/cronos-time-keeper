@@ -25,7 +25,7 @@ func thirtyClients(t *testing.T) *service.Service {
 func TestListsShowTheirPositionInAFooter(t *testing.T) {
 	u := start(t, thirtyClients(t))
 
-	u.assertShows("1 of 32", "gg/G top/bottom", "ctrl+d/u half page", "ctrl+f/b page")
+	u.assertShows("1 of 32")
 	u.press("j", "j")
 	u.assertShows("3 of 32")
 }

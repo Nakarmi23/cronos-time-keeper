@@ -223,20 +223,6 @@ func TestQuitKeys(t *testing.T) {
 	}
 }
 
-func TestHelpLineWrapsInsteadOfCuttingKeysOff(t *testing.T) {
-	u := start(t, newService(t))
-
-	u.m, _ = u.m.Update(tea.WindowSizeMsg{Width: 50, Height: 40})
-
-	u.assertShows("↑/k up", ". show archived", "q quit")
-	lines := strings.Split(u.screen(), "\n")
-	for i := len(lines) - 1; i >= 0 && !strings.Contains(lines[i], "╰"); i-- {
-		if strings.Contains(lines[i], "…") {
-			t.Errorf("help line cut off: %q", lines[i])
-		}
-	}
-}
-
 func TestAddClientPrefillsSlugAndCurrency(t *testing.T) {
 	u := start(t, newService(t))
 
