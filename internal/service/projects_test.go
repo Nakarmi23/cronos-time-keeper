@@ -1108,3 +1108,54 @@ func TestDeleteProjectUnknownID(t *testing.T) {
 		t.Errorf("err = %v, want ErrNotFound", err)
 	}
 }
+
+func TestPreviewClientProjectsListsAFewActiveOnesFirst(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "USD"})
+	for _, name := range []string{"site", "App", "Docs", "Blog"} {
+		mustCreateProject(t, svc, service.NewProject{Name: name, ClientID: acme.ID})
+	}
+	old := mustCreateProject(t, svc, service.NewProject{Name: "Archive me", ClientID: acme.ID})
+	if _, err := svc.ArchiveProject(ctx, old.ID); err != nil {
+		t.Fatal(err)
+	}
+	mustCreateProject(t, svc, service.NewProject{Name: "Portal", ClientID: globex.ID})
+	mustCreateProject(t, svc, service.NewProject{Name: "Personal", Currency: "USD"})
+
+	got, err := svc.PreviewClientProjects(ctx, acme.ID, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := service.ClientProjectsPreview{
+		Projects: []service.ProjectPreview{{Name: "App"}, {Name: "Blog"}, {Name: "Docs"}},
+		Total:    5,
+		Archived: 1,
+	}
+	if !slices.Equal(got.Projects, want.Projects) || got.Total != want.Total || got.Archived != want.Archived {
+		t.Errorf("PreviewClientProjects = %+v, want %+v", got, want)
+	}
+
+	got, err = svc.PreviewClientProjects(ctx, acme.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(got.Projects); n != 5 || got.Projects[4] != (service.ProjectPreview{Name: "Archive me", Archived: true}) {
+		t.Errorf("PreviewClientProjects(limit 10) = %+v, want all 5 with the archived one last", got.Projects)
+	}
+}
+
+func TestPreviewClientProjectsOfAClientWithNone(t *testing.T) {
+	svc := newService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+
+	got, err := svc.PreviewClientProjects(context.Background(), acme.ID, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Projects) != 0 || got.Total != 0 || got.Archived != 0 {
+		t.Errorf("PreviewClientProjects = %+v, want nothing", got)
+	}
+}
