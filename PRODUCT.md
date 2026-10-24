@@ -76,10 +76,11 @@ built once in its final home.
   it gives a hint, so it is never blank.
   Lists scroll inside their pane with vim motions and show the cursor's
   position. The focused pane has a bright border and the others are dim,
-  in the terminal's own colours. The hint bar starts with the mode:
-  `NORMAL`, `FILTER` while typing a search, or `INSERT` while a form is
-  open. It then shows a few of the focused pane's keys and `? help`, which
-  opens a popup listing all of them. Each pane keeps its search, archived
+  in the terminal's own colours. The hint bar is laid out like vim's
+  lualine. It starts with the mode in a block coloured by it: `NORMAL`,
+  `FILTER` while typing a search, or `INSERT` while a form is open. A
+  shaded strip then shows a few of the focused pane's keys, and a block at
+  the right end shows `? help`, which opens a popup listing all of them. Each pane keeps its search, archived
   toggle and add and edit forms (which still take over the screen).
   **Narrowing** is explicit: Clients has **All** and **Personal** rows
   pinned above the Clients, and starts on All, with nothing narrowed.

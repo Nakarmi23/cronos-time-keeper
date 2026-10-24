@@ -6,7 +6,6 @@ import (
 	"context"
 	"strings"
 
-	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -48,7 +47,6 @@ type Model struct {
 	width      int
 	height     int
 	dateLayout string // how dates are shown, from date_format
-	help       help.Model
 	focus      pane
 	lastLeft   pane // the left column's pane last focused, for h
 	clients    clientsPane
@@ -72,7 +70,6 @@ func New(svc *service.Service, cfg config.Config) Model {
 	}
 	m := Model{
 		dateLayout: layout,
-		help:       help.New(),
 		clients:    newClientsPane(svc, cfg.DefaultCurrency),
 		projects:   newProjectsPane(svc, cfg.DefaultCurrency),
 		svc:        svc,
@@ -276,12 +273,13 @@ func (m Model) statusBar() string {
 	return statusStyle.Render(appNameStyle.Render("Cronos") + sep + "Track" + sep + dimStyle.Render("No Timer"))
 }
 
-// hintBar is one line: the mode, the few keys most worth knowing in the
-// focused pane, and, where ? isn't text, how to see the rest. Keys that
-// don't fit the width are cut off, but never ? help. An open popup has no
-// mode and shows its own keys instead.
+// hintBar is one line laid out like vim's lualine: a block naming the
+// mode, coloured by it, the few keys most worth knowing in the focused
+// pane on a strip filling the width, and, where ? isn't text, a block for
+// ? help. Keys that don't fit are cut off, but never ? help. An open popup
+// has no mode and shows only its own keys.
 func (m Model) hintBar() string {
-	var tag, helpHint string
+	var left, right string
 	var bindings []key.Binding
 	switch {
 	case m.helpOpen:
@@ -290,40 +288,36 @@ func (m Model) hintBar() string {
 		bindings = m.dialog.help()
 	default:
 		mode := m.mode()
-		tag = modeStyle.Render(modeNames[mode]) + " "
+		left = modeStyles[mode].Render(modeNames[mode])
 		bindings = m.focused().shortHelp()
 		if mode == normalMode {
-			helpHint = m.help.ShortHelpView([]key.Binding{keys.help})
+			right = modeStyles[mode].Render(keys.help.Help().Key + " " + keys.help.Help().Desc)
 		}
 	}
 
-	sep := m.help.Styles.ShortSeparator.Render(m.help.ShortSeparator)
-	width := m.width - hintStyle.GetHorizontalFrameSize() - lipgloss.Width(tag)
-	if helpHint != "" {
-		width -= lipgloss.Width(sep + helpHint)
+	if m.width == 0 {
+		return left + hintStyle.Render(fitHints(bindings, -1)) + right
 	}
-	line := m.fitHints(bindings, width)
-	if line != "" && helpHint != "" {
-		helpHint = sep + helpHint
-	}
-	return hintStyle.Render(tag + line + helpHint)
+	width := max(m.width-lipgloss.Width(left)-lipgloss.Width(right), 0)
+	middle := fitHints(bindings, width-hintStyle.GetHorizontalFrameSize())
+	return left + hintStyle.Width(width).MaxWidth(width).Render(middle) + right
 }
 
-// fitHints lists bindings like the help model's short help, in width
-// columns: from the first that doesn't fit, they are left out for an
-// ellipsis, if that fits. Before the window size is known, all fit.
-func (m Model) fitHints(bindings []key.Binding, width int) string {
-	sep := m.help.Styles.ShortSeparator.Render(m.help.ShortSeparator)
+// fitHints lists bindings as "key action" pairs in width columns: from the
+// first that doesn't fit, they are left out for an ellipsis, if that fits.
+// With a negative width, all fit.
+func fitHints(bindings []key.Binding, width int) string {
+	sep := hintSepStyle.Render(" • ")
 	line := ""
 	for _, b := range bindings {
-		item := m.help.ShortHelpView([]key.Binding{b})
+		item := hintKeyStyle.Render(b.Help().Key) + hintDescStyle.Render(" "+b.Help().Desc)
 		if line != "" {
 			item = sep + item
 		}
-		if m.width > 0 && lipgloss.Width(line+item) > width {
-			tail := m.help.Styles.Ellipsis.Render(m.help.Ellipsis)
+		if width >= 0 && lipgloss.Width(line+item) > width {
+			tail := hintDescStyle.Render("…")
 			if line != "" {
-				tail = " " + tail
+				tail = hintDescStyle.Render(" …")
 			}
 			if lipgloss.Width(line+tail) <= width {
 				line += tail
