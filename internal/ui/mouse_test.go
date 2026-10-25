@@ -201,3 +201,37 @@ func TestInVisualModeClicksMoveTheCursorButNotFocus(t *testing.T) {
 	u.assertShows("VISUAL (2)", "4 of 4")
 	u.assertMarked("Acme", "Globex")
 }
+
+func TestClickingARowBelowTheSearchLineMovesTheCursorToIt(t *testing.T) {
+	u := start(t, thirtyClients(t))
+
+	u.press("/").typeText("Client 1").press("enter")
+	u.click("Client 15")
+	u.assertRow("> Client 15")
+	u.assertFocus("Clients")
+
+	u.press("2", "/").typeText("Project 2").press("enter")
+	u.click("Project 24")
+	u.assertRow("> Project 24")
+	u.assertFocus("Projects")
+}
+
+func TestTheWheelScrollsClientsWhileAnotherPaneHasFocus(t *testing.T) {
+	u := start(t, thirtyClients(t)).press("2")
+
+	u.wheel("Client 01", 2)
+
+	u.assertFocus("Projects")
+	u.assertHides("Client 04 ")
+	u.assertShows("> Client 05", "7 of 32", "1 of 30")
+}
+
+func TestTheWheelOverACollapsedPaneDoesNothing(t *testing.T) {
+	u := start(t, thirtyClients(t)).resize(80, 30).press("2")
+
+	u.wheel("[1] Clients", 3)
+
+	u.assertFocus("Projects")
+	u.press("1")
+	u.assertShows("Client 01", "1 of 32")
+}
