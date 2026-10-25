@@ -22,6 +22,8 @@ type tui struct {
 	svc *service.Service
 	m   tea.Model
 	cmd tea.Cmd // the command returned by the last update
+	// configPath is the config file the TUI saves settings to.
+	configPath string
 }
 
 func newService(t *testing.T) *service.Service {
@@ -37,8 +39,16 @@ func newService(t *testing.T) *service.Service {
 // start opens the TUI over svc, configured with EUR as default_currency.
 func start(t *testing.T, svc *service.Service) *tui {
 	t.Helper()
-	m, _ := ui.New(svc, config.Config{DefaultCurrency: "EUR"}).Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	return &tui{t: t, svc: svc, m: m}
+	return startWith(t, svc, config.Config{DefaultCurrency: "EUR"})
+}
+
+// startWith opens the TUI over svc with cfg, as start does with its own,
+// saving settings to a config file of its own.
+func startWith(t *testing.T, svc *service.Service, cfg config.Config) *tui {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "config.toml")
+	m, _ := ui.New(svc, cfg, path).Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	return &tui{t: t, svc: svc, m: m, configPath: path}
 }
 
 // startOnFirstClient is start with the cursor moved off All and Personal,

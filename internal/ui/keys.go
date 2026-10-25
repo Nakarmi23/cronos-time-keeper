@@ -8,6 +8,8 @@ type keyMap struct {
 	quit, forceQuit key.Binding
 	help, closeHelp key.Binding
 
+	openCommand, runCommand, cancelCommand key.Binding
+
 	nextPane, prevPane                        key.Binding
 	focusClients, focusProjects, focusEntries key.Binding
 	focusPane                                 key.Binding // help for the three above
@@ -53,6 +55,10 @@ var keys = keyMap{
 	forceQuit: key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "quit, even while typing")),
 	help:      key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
 	closeHelp: key.NewBinding(key.WithKeys("esc", "?"), key.WithHelp("esc", "close")),
+
+	openCommand:   key.NewBinding(key.WithKeys(":"), key.WithHelp(":", "command line (:q, :set <key> <value>)")),
+	runCommand:    key.NewBinding(key.WithKeys("enter")),
+	cancelCommand: key.NewBinding(key.WithKeys("esc")),
 
 	nextPane:      key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "next pane")),
 	prevPane:      key.NewBinding(key.WithKeys("shift+tab"), key.WithHelp("shift+tab", "previous pane")),

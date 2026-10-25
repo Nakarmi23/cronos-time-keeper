@@ -32,8 +32,8 @@ var paneNames = [paneCount]string{"Clients", "Projects", "Entries"}
 
 // inputMode is what a key press means: a command in normalMode and
 // visualMode, where commands act on the rows selected, or text typed into
-// the filter or a form in filterMode and insertMode. The hint bar starts
-// with it.
+// the filter, a form or the command line in filterMode, insertMode and
+// commandMode. The hint bar starts with it.
 type inputMode int
 
 const (
@@ -41,9 +41,10 @@ const (
 	visualMode
 	filterMode
 	insertMode
+	commandMode
 )
 
-var modeNames = [...]string{"NORMAL", "VISUAL", "FILTER", "INSERT"}
+var modeNames = [...]string{"NORMAL", "VISUAL", "FILTER", "INSERT", "COMMAND"}
 
 // Model is the root Bubble Tea model: the Track view, with a status bar
 // above two columns of panes and a hint bar below them. The left column
@@ -52,7 +53,9 @@ var modeNames = [...]string{"NORMAL", "VISUAL", "FILTER", "INSERT"}
 type Model struct {
 	width      int
 	height     int
-	dateLayout string // how dates are shown, from date_format
+	cfg        config.Config // the settings in use, which :set changes
+	configPath string        // the config file :set saves to
+	dateLayout string        // how dates are shown, from date_format
 	focus      pane
 	lastLeft   pane // the left column's pane last focused, for h
 	clients    clientsPane
@@ -61,6 +64,8 @@ type Model struct {
 	dialog     *confirmDialog // open over the screen, taking every key
 	helpOpen   bool           // whether the help popup is open, taking every key
 	alert      *alert         // open over everything, taking every key
+	command    *commandLine   // open in the hint bar, taking every key
+	notices    []notice       // the root model's own, delivered with the panes'
 	message    statusMessage  // news in the status bar, until its timer clears it
 	// stripColor is the hint bar's strip, the terminal's background a
 	// little faded towards its text, once the terminal says what that
@@ -74,20 +79,31 @@ type Model struct {
 	clientProjectsOf int64
 }
 
-// New returns the root model over svc. cfg fills in defaults for new items.
-func New(svc *service.Service, cfg config.Config) Model {
-	layout, ok := dateLayouts[cfg.DateFormat]
+// New returns the root model over svc. cfg, loaded from the config file
+// at configPath, fills in defaults for new items.
+func New(svc *service.Service, cfg config.Config, configPath string) Model {
+	m := Model{
+		cfg:        cfg,
+		configPath: configPath,
+		clients:    newClientsPane(svc),
+		projects:   newProjectsPane(svc),
+		svc:        svc,
+	}
+	m.applyConfig()
+	m.previewClientProjects()
+	return m
+}
+
+// applyConfig puts the settings in cfg to use, for the items added and
+// the dates shown from now on.
+func (m *Model) applyConfig() {
+	layout, ok := dateLayouts[m.cfg.DateFormat]
 	if !ok {
 		layout = dateLayouts["iso"]
 	}
-	m := Model{
-		dateLayout: layout,
-		clients:    newClientsPane(svc, cfg.DefaultCurrency),
-		projects:   newProjectsPane(svc, cfg.DefaultCurrency),
-		svc:        svc,
-	}
-	m.previewClientProjects()
-	return m
+	m.dateLayout = layout
+	m.clients.defaultCurrency = m.cfg.DefaultCurrency
+	m.projects.defaultCurrency = m.cfg.DefaultCurrency
 }
 
 func (m Model) Init() tea.Cmd {
@@ -156,6 +172,9 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			m.dialog = nil
 			return m.updateFocused(answer)
 		}
+		if m.command != nil {
+			return m.updateCommand(msg)
+		}
 		if m.mode() == visualMode && key.Matches(msg, keys.help) {
 			m.helpOpen = true
 			return m, nil
@@ -167,6 +186,10 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			case key.Matches(msg, keys.help):
 				m.helpOpen = true
 				return m, nil
+			case key.Matches(msg, keys.openCommand):
+				c, cmd := newCommandLine()
+				m.command = &c
+				return m, cmd
 			case key.Matches(msg, keys.focusClients):
 				return m.focusOn(clientsPaneID), nil
 			case key.Matches(msg, keys.focusProjects):
@@ -183,6 +206,15 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 				return m.focusOn(entriesPaneID), nil
 			}
 		}
+	}
+	if m.command != nil {
+		// Such as the cursor blinking.
+		c := *m.command
+		var inputCmd, cmd tea.Cmd
+		c.input, inputCmd = c.input.Update(msg)
+		m.command = &c
+		m, cmd = m.updateFocused(msg)
+		return m, tea.Batch(inputCmd, cmd)
 	}
 	return m.updateFocused(msg)
 }
@@ -206,8 +238,12 @@ func (m Model) focused() keyedPane {
 	return m.entries
 }
 
-// mode is what keys mean in the focused pane.
+// mode is what keys mean: on the command line while it is open, and in
+// the focused pane otherwise.
 func (m Model) mode() inputMode {
+	if m.command != nil {
+		return commandMode
+	}
 	return m.focused().inputMode()
 }
 
@@ -371,11 +407,18 @@ func (m Model) statusBar() string {
 // mode, coloured by it, the few keys most worth knowing in the focused
 // pane on a strip filling the width, and, where ? isn't text, a block for
 // ? help. Keys that don't fit are cut off, but never ? help. An open popup
-// has no mode and shows only its own keys.
+// has no mode and shows only its own keys. The command line, like vim's,
+// is on the terminal's own background, after its mode block.
 func (m Model) hintBar() string {
 	var left, right string
 	var bindings []key.Binding
 	switch {
+	case m.command != nil:
+		bar := modeStyles[commandMode].Render(modeNames[commandMode]) + " " + m.command.View()
+		if m.width > 0 {
+			bar = ansi.Truncate(bar, m.width, "…")
+		}
+		return bar
 	case m.alert != nil:
 		bindings = m.alert.help()
 	case m.helpOpen:
@@ -458,7 +501,7 @@ func fitHints(bindings []key.Binding, width int, style, keyStyle lipgloss.Style)
 func (m Model) helpPopup() string {
 	next := keys.nextPane
 	next.SetHelp("tab", strings.ToLower(paneNames[(m.focus+1)%paneCount]))
-	bindings := append(m.focused().fullHelp(), keys.focusPane, next, keys.prevPane, keys.column, keys.quit, keys.forceQuit)
+	bindings := append(m.focused().fullHelp(), keys.focusPane, next, keys.prevPane, keys.column, keys.openCommand, keys.quit, keys.forceQuit)
 
 	keyWidth := 0
 	for _, b := range bindings {
