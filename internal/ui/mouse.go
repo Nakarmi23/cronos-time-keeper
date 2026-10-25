@@ -2,7 +2,6 @@ package ui
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 )
 
 // wheelRows is how many rows a notch of the mouse wheel scrolls a list.
@@ -27,44 +26,19 @@ func (m *Model) mousePane(p pane) (mouseList, bool) {
 	return nil, false
 }
 
-// placedPane is a pane that can take focus, where it is on screen.
+// placedPane is a pane that can take focus, and where it is on screen.
 type placedPane struct {
-	id   pane
-	x, y int
-	box  box
-}
-
-// contains reports whether the cell at x, y is in the pane.
-func (p placedPane) contains(x, y int) bool {
-	return x >= p.x && x < p.x+p.box.width && y >= p.y && y < p.y+p.box.height
-}
-
-// contentLine is the line of the pane's content at screen line y, if it
-// is inside the pane's borders: never in a collapsed pane.
-func (p placedPane) contentLine(y int) (int, bool) {
-	line := y - p.y - 1
-	return line, line >= 0 && line < paneTextHeight(p.box.height)
+	id  pane
+	box box
 }
 
 // paneAt is the pane that can take focus at the cell x, y, if any: not
 // Detail, the bars or a popup's place.
 func (m Model) paneAt(x, y int) (placedPane, bool) {
 	l := m.layout()
-	top := lipgloss.Height(m.statusBar())
-	// The right column starts where the left one ends, or at the left
-	// edge when the left one is empty.
-	right := max(l.clients.width, l.projects.width)
-	if l.clients.height < 1 && l.projects.height < 1 {
-		right = 0
-	}
-	placed := []placedPane{
-		{clientsPaneID, 0, top, l.clients},
-		{projectsPaneID, 0, top + max(l.clients.height, 0), l.projects},
-		{entriesPaneID, right, top, l.entries},
-	}
-	for _, p := range placed {
-		if p.box.height >= 1 && p.contains(x, y) {
-			return p, true
+	for _, id := range []pane{clientsPaneID, projectsPaneID, entriesPaneID} {
+		if b := l.box(id); b.contains(x, y) {
+			return placedPane{id, b}, true
 		}
 	}
 	return placedPane{}, false
@@ -92,7 +66,7 @@ func (m Model) click(mouse tea.Mouse) Model {
 		return m
 	}
 	m = m.focusOn(p.id)
-	line, onContent := p.contentLine(mouse.Y)
+	line, onContent := p.box.contentLine(mouse.Y)
 	if list, ok := m.mousePane(p.id); ok && onContent {
 		list.click(paneTextWidth(p.box.width), line)
 	}
