@@ -8,6 +8,25 @@ import (
 // wheelRows is how many rows a notch of the mouse wheel scrolls a list.
 const wheelRows = 3
 
+// mouseList is a list pane that handles the mouse itself: a click on a
+// line of its content, width columns wide, and the wheel scrolling it by
+// n rows.
+type mouseList interface {
+	click(width, line int)
+	wheel(n int)
+}
+
+// mousePane is the list pane p, if it handles the mouse itself.
+func (m *Model) mousePane(p pane) (mouseList, bool) {
+	switch p {
+	case clientsPaneID:
+		return &m.clients, true
+	case projectsPaneID:
+		return &m.projects, true
+	}
+	return nil, false
+}
+
 // placedPane is a pane that can take focus, where it is on screen.
 type placedPane struct {
 	id   pane
@@ -73,17 +92,9 @@ func (m Model) click(mouse tea.Mouse) Model {
 		return m
 	}
 	m = m.focusOn(p.id)
-	if line, ok := p.contentLine(mouse.Y); ok {
-		switch p.id {
-		case clientsPaneID:
-			if r, ok := m.clients.rowAt(paneTextWidth(p.box.width), line); ok {
-				m.clients.scroll.moveTo(r)
-			}
-		case projectsPaneID:
-			if r, ok := m.projects.rowAt(line); ok {
-				m.projects.scroll.moveTo(r)
-			}
-		}
+	line, onContent := p.contentLine(mouse.Y)
+	if list, ok := m.mousePane(p.id); ok && onContent {
+		list.click(paneTextWidth(p.box.width), line)
 	}
 	return m
 }
@@ -105,11 +116,8 @@ func (m Model) wheel(mouse tea.Mouse) Model {
 	if !ok || p.box.height <= 1 { // collapsed
 		return m
 	}
-	switch p.id {
-	case clientsPaneID:
-		m.clients.scroll.scrollBy(rows, m.clients.rows())
-	case projectsPaneID:
-		m.projects.scroll.scrollBy(rows, len(m.projects.visible()))
+	if list, ok := m.mousePane(p.id); ok {
+		list.wheel(rows)
 	}
 	return m
 }
