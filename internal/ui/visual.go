@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 
 	"charm.land/bubbles/v2/key"
 )
@@ -52,6 +53,25 @@ func (s *selection) freeze(ids []int64, cursor int) {
 func (s *selection) startRange(ids []int64, cursor int) {
 	s.freeze(ids, cursor)
 	s.anchor = cursor
+}
+
+// anchorID is the ID of the row the range started on, or 0 for no range
+// or a pinned row, so reanchor can find it after the rows are reloaded.
+func (s selection) anchorID(ids []int64) int64 {
+	if s.anchor < 0 || s.anchor >= len(ids) {
+		return 0
+	}
+	return ids[s.anchor]
+}
+
+// reanchor moves the range's start to the row of ids listing id, as
+// anchorID gave it before the rows were reloaded, or ends the range when
+// none does. A range started on a pinned row stays, as those never move.
+func (s *selection) reanchor(ids []int64, id int64) {
+	if s.anchor < 0 || id == 0 {
+		return
+	}
+	s.anchor = slices.Index(ids, id)
 }
 
 // toggle selects the cursor's row, or unselects it if it is selected,

@@ -127,6 +127,7 @@ func (t clientsPane) editing() bool {
 // reload fetches the Clients again and keeps the
 // one with id selected, if it is still listed.
 func (t *clientsPane) reload(id int64) {
+	anchor := t.selection.anchorID(t.rowIDs())
 	clients, err := t.svc.ListClients(context.Background(), service.ClientFilter{IncludeArchived: t.showArchived})
 	if err != nil {
 		t.notices = append(t.notices, notice{err.Error(), noticeError})
@@ -148,6 +149,7 @@ func (t *clientsPane) reload(id int64) {
 			break
 		}
 	}
+	t.selection.reanchor(t.rowIDs(), anchor)
 	// Keep the cursor on a row, as selected depends on it, until the
 	// next fit.
 	t.scroll.fit(t.rows(), t.scroll.height)

@@ -99,6 +99,7 @@ func (t *projectsPane) reload(id int64) {
 	} else {
 		t.narrowing = n
 	}
+	anchor := t.selection.anchorID(t.rowIDs())
 	projects, err := t.svc.ListProjects(ctx, service.ProjectFilter{IncludeArchived: t.showArchived})
 	if err != nil {
 		t.notices = append(t.notices, notice{err.Error(), noticeError})
@@ -120,6 +121,7 @@ func (t *projectsPane) reload(id int64) {
 			break
 		}
 	}
+	t.selection.reanchor(t.rowIDs(), anchor)
 	// Keep the cursor on a row, as selected depends on it, until the
 	// next fit.
 	t.scroll.fit(len(t.visible()), t.scroll.height)
