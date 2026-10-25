@@ -414,7 +414,7 @@ func (t clientsPane) commit() (clientsPane, tea.Cmd) {
 
 func (t *clientsPane) archive(c service.Client) {
 	if c.Archived() {
-		t.notices = []notice{{fmt.Sprintf("Client %q is already archived.", c.Name), noticeInfo}}
+		t.notices = []notice{{fmt.Sprintf("Client %q is already archived.", c.Name), noticeWarning}}
 		return
 	}
 	c, n, err := t.svc.ArchiveClient(context.Background(), c.ID)
@@ -429,7 +429,7 @@ func (t *clientsPane) archive(c service.Client) {
 
 func (t *clientsPane) restore(c service.Client) {
 	if !c.Archived() {
-		t.notices = []notice{{fmt.Sprintf("Client %q is not archived.", c.Name), noticeInfo}}
+		t.notices = []notice{{fmt.Sprintf("Client %q is not archived.", c.Name), noticeWarning}}
 		return
 	}
 	c, n, err := t.svc.RestoreClient(context.Background(), c.ID)

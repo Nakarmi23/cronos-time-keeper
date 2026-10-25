@@ -1,6 +1,7 @@
 package ui_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -143,4 +144,24 @@ func TestErrorsOpenAPopupThatStaysUntilContinued(t *testing.T) {
 		u.assertHides("has 1 project")
 		u.assertHintBar("NORMAL")
 	}
+}
+
+func TestArchivingOrRestoringOneRowThatNeedsNoChangeWarns(t *testing.T) {
+	svc := newService(t)
+	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	if _, _, err := svc.ArchiveClient(context.Background(), c.ID); err != nil {
+		t.Fatal(err)
+	}
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", Currency: "USD"})
+	u := start(t, svc).press(".", "j", "j")
+
+	u.press("a")
+	u.assertShows("Warning", `Client "Acme" is already archived.`, "Continue (y)")
+	u.assertStatusBarHides("already archived")
+	u.press("enter")
+	u.assertHides("Warning")
+
+	u.press("2", "r")
+	u.assertShows("Warning", `Project "Site" is not archived.`)
+	u.assertStatusBarHides("not archived")
 }

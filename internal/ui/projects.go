@@ -405,7 +405,7 @@ func (t projectsPane) commit() (projectsPane, tea.Cmd) {
 
 func (t *projectsPane) archive(p service.Project) {
 	if p.Archived() {
-		t.notices = []notice{{fmt.Sprintf("Project %q is already archived.", p.Name), noticeInfo}}
+		t.notices = []notice{{fmt.Sprintf("Project %q is already archived.", p.Name), noticeWarning}}
 		return
 	}
 	p, err := t.svc.ArchiveProject(context.Background(), p.ID)
@@ -420,7 +420,7 @@ func (t *projectsPane) archive(p service.Project) {
 
 func (t *projectsPane) restore(p service.Project) {
 	if !p.Archived() {
-		t.notices = []notice{{fmt.Sprintf("Project %q is not archived.", p.Name), noticeInfo}}
+		t.notices = []notice{{fmt.Sprintf("Project %q is not archived.", p.Name), noticeWarning}}
 		return
 	}
 	p, err := t.svc.RestoreProject(context.Background(), p.ID)
