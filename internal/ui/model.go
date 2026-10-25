@@ -48,8 +48,9 @@ var modeNames = [...]string{"NORMAL", "VISUAL", "FILTER", "INSERT", "COMMAND"}
 
 // Model is the root Bubble Tea model: the Track view, with a status bar
 // above two columns of panes and a hint bar below them. The left column
-// holds Clients above Projects, the right one Entries above Detail. Forms,
-// dialogs and alerts open as popups over it.
+// holds Clients above Projects, the right one Entries above Detail, and a
+// smaller terminal shows fewer of them (see tier). Forms, dialogs and
+// alerts open as popups over it.
 type Model struct {
 	width      int
 	height     int
@@ -152,6 +153,10 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		if key.Matches(msg, keys.forceQuit) {
 			return m, tea.Quit
+		}
+		if m.tier() == tooSmall {
+			// Nothing a key does could be seen.
+			return m, nil
 		}
 		if m.alert != nil {
 			if key.Matches(msg, keys.acknowledge) {
@@ -332,19 +337,14 @@ func (m *Model) refreshEntries() {
 	m.entries.narrowing = n
 }
 
-// fitLists scrolls each list to fit its pane.
-func (m *Model) fitLists() {
-	l := m.layout()
-	m.clients.fit(paneTextWidth(l.leftWidth), paneTextHeight(l.clientsHeight))
-	m.projects.fit(paneTextHeight(l.projectsHeight))
-}
-
 func (m Model) View() tea.View {
 	content := lipgloss.JoinVertical(lipgloss.Left, m.statusBar(), m.body(), m.hintBar())
 	if form := m.form(); form != "" {
 		content = overlay(content, form, m.width, m.height)
 	}
 	switch {
+	case m.tier() == tooSmall:
+		content = m.tooSmallView()
 	case m.alert != nil:
 		content = overlay(content, m.alert.View(m.popupTextWidth()), m.width, m.height)
 	case m.dialog != nil:
@@ -513,45 +513,4 @@ func (m Model) helpPopup() string {
 		lines = append(lines, helpKeyStyle.Render(k)+strings.Repeat(" ", keyWidth-lipgloss.Width(k)+2)+b.Help().Desc)
 	}
 	return popupStyle.Render(strings.Join(lines, "\n"))
-}
-
-// layout is the size of the body and of each pane in it.
-type layout struct {
-	height                        int
-	leftWidth, rightWidth         int
-	clientsHeight, projectsHeight int
-	entriesHeight, detailHeight   int
-}
-
-// layout sizes the body to fill the screen between the status bar and the
-// hint bar, keeping the hint bar at the bottom, and splits it into
-// panes. Entries, where time is tracked, takes most of it.
-func (m Model) layout() layout {
-	height := max(m.height-lipgloss.Height(m.statusBar())-lipgloss.Height(m.hintBar()), 0)
-	l := layout{height: height, leftWidth: m.width / 3}
-	l.rightWidth = m.width - l.leftWidth
-	l.clientsHeight = height / 2
-	l.projectsHeight = height - l.clientsHeight
-	l.entriesHeight = height * 2 / 3
-	l.detailHeight = height - l.entriesHeight
-	return l
-}
-
-// body lays out the panes in two columns.
-func (m Model) body() string {
-	l := m.layout()
-	leftText, rightText := paneTextWidth(l.leftWidth), paneTextWidth(l.rightWidth)
-	left := lipgloss.JoinVertical(lipgloss.Left,
-		renderPane("[1] Clients", m.clients.position(), m.clients.View(leftText),
-			l.leftWidth, l.clientsHeight, m.focus == clientsPaneID),
-		renderPane(m.projects.narrowing.breadcrumb("[2] Projects"), m.projects.position(), m.projects.View(leftText),
-			l.leftWidth, l.projectsHeight, m.focus == projectsPaneID),
-	)
-	right := lipgloss.JoinVertical(lipgloss.Left,
-		renderPane(m.entries.narrowing.breadcrumb("[3] Entries"), "", m.entries.View(rightText),
-			l.rightWidth, l.entriesHeight, m.focus == entriesPaneID),
-		renderPane("Detail", "", m.detail(rightText, paneTextHeight(l.detailHeight)),
-			l.rightWidth, l.detailHeight, false),
-	)
-	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
 }

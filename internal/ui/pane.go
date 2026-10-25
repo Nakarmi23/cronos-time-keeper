@@ -8,13 +8,14 @@ import (
 )
 
 // renderPane draws content in a rounded box of the given size, with title
-// set into the top border and footer, if any, into the bottom one. The
+// set into the top border and footer, if any, into the bottom one, or, one
+// line tall, collapses it to a rule with the title set into it. The
 // focused pane's border is in the accent colour and the others are dim.
 // Lines too wide for the box are cut off with an ellipsis, so prose should
 // be wrapped to paneTextWidth first, and content too tall for the box is
 // cut off at the bottom.
 func renderPane(title, footer, content string, width, height int, focused bool) string {
-	if width < 4 || height < 2 {
+	if width < 4 || height < 1 {
 		return ""
 	}
 	border, borderStyle, titleStyle := lipgloss.RoundedBorder(), paneBorderStyle, paneTitleStyle
@@ -34,6 +35,9 @@ func renderPane(title, footer, content string, width, height int, focused bool) 
 			return borderStyle.Render(leftCorner+rest) + titleStyle.Render(label) + borderStyle.Render(fill+rightCorner)
 		}
 		return borderStyle.Render(leftCorner+fill) + titleStyle.Render(label) + borderStyle.Render(rest+rightCorner)
+	}
+	if height == 1 {
+		return edge(border.Top, border.Top, border.Top, title, false)
 	}
 	top := edge(border.TopLeft, border.Top, border.TopRight, title, false)
 	bottom := edge(border.BottomLeft, border.Bottom, border.BottomRight, footer, true)
