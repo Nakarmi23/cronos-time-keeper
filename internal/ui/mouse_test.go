@@ -1,6 +1,7 @@
 package ui_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -234,4 +235,47 @@ func TestTheWheelOverACollapsedPaneDoesNothing(t *testing.T) {
 	u.assertFocus("Projects")
 	u.press("1")
 	u.assertShows("Client 01", "1 of 32")
+}
+
+func TestClickingAPaneTitleFocusesItInEveryTier(t *testing.T) {
+	panes := []struct{ key, title, name string }{
+		{"1", "[1] Clients", "Clients"},
+		{"2", "[2] Projects", "Projects"},
+		{"3", "[3] Entries", "Entries"},
+	}
+	for _, width := range []int{120, 80, 50} {
+		t.Run(fmt.Sprintf("%d columns", width), func(t *testing.T) {
+			clicked := map[string]bool{}
+			for _, from := range panes {
+				for _, to := range panes {
+					u := start(t, twoClientsAndPersonal(t)).resize(width, 30).press(from.key)
+					if !strings.Contains(u.screen(), to.title) {
+						continue
+					}
+					u.click(to.title)
+					u.assertFocus(to.name)
+					clicked[to.name] = true
+				}
+			}
+			for _, p := range panes {
+				if !clicked[p.name] {
+					t.Errorf("%s was never shown to click", p.name)
+				}
+			}
+		})
+	}
+}
+
+func TestClicksDoNothingInATooSmallTerminal(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t)).press("2").resize(30, 8)
+
+	for y := range 8 {
+		for x := range 30 {
+			u.m, u.cmd = u.m.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+		}
+	}
+
+	u.resize(120, 40)
+	u.assertFocus("Projects")
+	u.assertShows("1 of 3")
 }
