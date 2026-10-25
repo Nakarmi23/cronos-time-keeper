@@ -44,28 +44,64 @@ func (m Model) tier() tier {
 	return full
 }
 
-// box is the size of a pane on screen: collapsed to its title when it is
-// one line tall, and not shown when it is no lines tall.
+// box is where a pane is on screen, from the cell at its top left, and
+// how big: collapsed to its title when it is one line tall, and not shown
+// when it is no lines tall.
 type box struct {
-	width, height int
+	x, y, width, height int
 }
 
-// layout is the size of each pane in the body.
+// contains reports whether the cell at x, y is in b.
+func (b box) contains(x, y int) bool {
+	return x >= b.x && x < b.x+b.width && y >= b.y && y < b.y+b.height
+}
+
+// contentLine is the line of b's content at screen line y, if it is
+// inside b's borders: never in a collapsed pane.
+func (b box) contentLine(y int) (int, bool) {
+	line := y - b.y - 1
+	return line, line >= 0 && line < paneTextHeight(b.height)
+}
+
+// stack is boxes width wide stacked down from the cell at x, y, as tall
+// as heights.
+func stack(x, y, width int, heights ...int) []box {
+	boxes := make([]box, len(heights))
+	for i, h := range heights {
+		boxes[i] = box{x, y, width, h}
+		y += h
+	}
+	return boxes
+}
+
+// layout is where each pane is on the screen, and the line the hint bar
+// starts on.
 type layout struct {
 	clients, projects, entries, detail box
+	hintBar                            int
 }
 
-// layout sizes the body to fill the screen between the status bar and the
-// hint bar, keeping the hint bar at the bottom, and splits it into panes
-// as the tier allows. Entries, where time is tracked, takes most of it.
+// layout fills the screen between the status bar and the hint bar,
+// keeping the hint bar at the bottom, with panes as the tier allows: a
+// left column of Clients over Projects, and a right one of Entries over
+// Detail. Entries, where time is tracked, takes most of it.
 func (m Model) layout() layout {
-	height := max(m.height-lipgloss.Height(m.statusBar())-lipgloss.Height(m.hintBar()), 0)
+	top := lipgloss.Height(m.statusBar())
+	height := max(m.height-top-lipgloss.Height(m.hintBar()), 0)
 	leftWidth := m.width / 3
 	rightWidth := m.width - leftWidth
-	var l layout
+	l := layout{hintBar: top + height}
+	placeLeft := func(clients, projects int) {
+		b := stack(0, top, leftWidth, clients, projects)
+		l.clients, l.projects = b[0], b[1]
+	}
+	placeRight := func(entries, detail int) {
+		b := stack(leftWidth, top, rightWidth, entries, detail)
+		l.entries, l.detail = b[0], b[1]
+	}
 	switch m.tier() {
 	case focusedOnly:
-		all := box{m.width, height}
+		all := box{0, top, m.width, height}
 		switch m.focus {
 		case clientsPaneID:
 			l.clients = all
@@ -75,21 +111,32 @@ func (m Model) layout() layout {
 			l.entries = all
 		}
 	case accordion:
-		l.clients, l.projects = box{leftWidth, height - 1}, box{leftWidth, 1}
 		if m.lastLeft == projectsPaneID {
-			l.clients, l.projects = l.projects, l.clients
+			placeLeft(1, height-1)
+		} else {
+			placeLeft(height-1, 1)
 		}
-		l.entries = box{rightWidth, height}
-		if m.focus != entriesPaneID {
-			l.entries, l.detail = box{rightWidth, 1}, box{rightWidth, height - 1}
+		if m.focus == entriesPaneID {
+			placeRight(height, 0)
+		} else {
+			placeRight(1, height-1)
 		}
 	case full:
-		l.clients = box{leftWidth, height / 2}
-		l.projects = box{leftWidth, height - l.clients.height}
-		l.entries = box{rightWidth, height * 2 / 3}
-		l.detail = box{rightWidth, height - l.entries.height}
+		placeLeft(height/2, height-height/2)
+		placeRight(height*2/3, height-height*2/3)
 	}
 	return l
+}
+
+// box is where the pane p is on the screen.
+func (l layout) box(p pane) box {
+	switch p {
+	case clientsPaneID:
+		return l.clients
+	case projectsPaneID:
+		return l.projects
+	}
+	return l.entries
 }
 
 // fitLists scrolls each list to fit its pane, or the pane it would have
@@ -102,32 +149,39 @@ func (m *Model) fitLists() {
 	m.projects.fit(paneTextHeight(projects.height))
 }
 
-// body lays out the panes in two columns, either of which may be empty.
-func (m Model) body() string {
+// screen draws the status bar, the panes where the layout puts them, and
+// the hint bar.
+func (m Model) screen() string {
 	l := m.layout()
-	left := column(
-		l.clients.render("[1] Clients", m.clients.position(), m.focus == clientsPaneID,
-			func(width, _ int) string { return m.clients.View(width) }),
-		l.projects.render(m.projects.narrowing.breadcrumb("[2] Projects"), m.projects.position(), m.focus == projectsPaneID,
-			func(width, _ int) string { return m.projects.View(width) }),
-	)
-	right := column(
-		l.entries.render(m.entries.narrowing.breadcrumb("[3] Entries"), "", m.focus == entriesPaneID,
-			func(width, _ int) string { return m.entries.View(width) }),
-		l.detail.render("Detail", "", false, m.detail),
-	)
-	switch {
-	case left == "":
-		return right
-	case right == "":
-		return left
+	layers := []*lipgloss.Layer{
+		lipgloss.NewLayer(m.statusBar()),
+		lipgloss.NewLayer(m.hintBar()).Y(l.hintBar),
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+	for _, p := range []struct {
+		box     box
+		title   string
+		footer  string
+		focused bool
+		content func(width, height int) string
+	}{
+		{l.clients, "[1] Clients", m.clients.position(), m.focus == clientsPaneID,
+			func(width, _ int) string { return m.clients.View(width) }},
+		{l.projects, m.projects.narrowing.breadcrumb("[2] Projects"), m.projects.position(), m.focus == projectsPaneID,
+			func(width, _ int) string { return m.projects.View(width) }},
+		{l.entries, m.entries.narrowing.breadcrumb("[3] Entries"), "", m.focus == entriesPaneID,
+			func(width, _ int) string { return m.entries.View(width) }},
+		{l.detail, "Detail", "", false, m.detail},
+	} {
+		if pane := p.box.render(p.title, p.footer, p.focused, p.content); pane != "" {
+			layers = append(layers, lipgloss.NewLayer(pane).X(p.box.x).Y(p.box.y))
+		}
+	}
+	return lipgloss.NewCompositor(layers...).Render()
 }
 
-// render draws a pane of size b with content, which is only asked for
-// when the pane is tall enough to show it, as wide and tall as its text
-// can be. It is "" when b is not shown.
+// render draws a pane in b with content, which is only asked for when the
+// pane is tall enough to show it, as wide and tall as its text can be. It
+// is "" when b is not shown.
 func (b box) render(title, footer string, focused bool, content func(width, height int) string) string {
 	if b.height < 1 {
 		return ""
@@ -137,17 +191,6 @@ func (b box) render(title, footer string, focused bool, content func(width, heig
 		text = content(paneTextWidth(b.width), paneTextHeight(b.height))
 	}
 	return renderPane(title, footer, text, b.width, b.height, focused)
-}
-
-// column stacks panes, leaving out those not shown.
-func column(panes ...string) string {
-	var shown []string
-	for _, p := range panes {
-		if p != "" {
-			shown = append(shown, p)
-		}
-	}
-	return lipgloss.JoinVertical(lipgloss.Left, shown...)
 }
 
 // tooSmallView is the whole screen while the terminal is too small for

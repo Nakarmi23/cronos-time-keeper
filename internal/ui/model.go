@@ -348,7 +348,7 @@ func (m *Model) refreshEntries() {
 }
 
 func (m Model) View() tea.View {
-	content := lipgloss.JoinVertical(lipgloss.Left, m.statusBar(), m.body(), m.hintBar())
+	content := m.screen()
 	if form := m.form(); form != "" {
 		content = overlay(content, form, m.width, m.height)
 	}
