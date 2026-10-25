@@ -615,11 +615,18 @@ func (t *clientsPane) fit(width, height int) {
 	t.scroll.fit(t.rows(), tableRows(height, above, below))
 }
 
-// rowAt is the row on line of the pane's content, width columns wide, if
-// a row is on that line.
-func (t clientsPane) rowAt(width, line int) (int, bool) {
+// click moves the cursor to the row on line of the pane's content, width
+// columns wide, if a row is on that line.
+func (t *clientsPane) click(width, line int) {
 	above, _ := t.sections(width)
-	return tableRowAt(line, above, t.scroll, t.rows())
+	if r, ok := tableRowAt(line, above, t.scroll, t.rows()); ok {
+		t.scroll.moveTo(r)
+	}
+}
+
+// wheel scrolls the list n rows down, or up when n is negative.
+func (t *clientsPane) wheel(n int) {
+	t.scroll.scrollBy(n, t.rows())
 }
 
 // position is the footer for the pane, such as "12 of 240".

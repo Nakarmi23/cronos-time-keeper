@@ -568,10 +568,17 @@ func (t *projectsPane) fit(height int) {
 	t.scroll.fit(len(t.visible()), tableRows(height, t.above(), nil))
 }
 
-// rowAt is the row on line of the pane's content, if a row is on that
-// line.
-func (t projectsPane) rowAt(line int) (int, bool) {
-	return tableRowAt(line, t.above(), t.scroll, len(t.visible()))
+// click moves the cursor to the row on line of the pane's content, if a
+// row is on that line. Its sections don't depend on the pane's width.
+func (t *projectsPane) click(_, line int) {
+	if r, ok := tableRowAt(line, t.above(), t.scroll, len(t.visible())); ok {
+		t.scroll.moveTo(r)
+	}
+}
+
+// wheel scrolls the list n rows down, or up when n is negative.
+func (t *projectsPane) wheel(n int) {
+	t.scroll.scrollBy(n, len(t.visible()))
 }
 
 // position is the footer for the pane, such as "12 of 240".
