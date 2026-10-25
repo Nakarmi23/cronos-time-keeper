@@ -173,6 +173,15 @@ func TestDetailListsOnlyAFewProjects(t *testing.T) {
 	u.assertDetail("Pays on the 1st")
 }
 
+func TestDetailFitsTheCountOfTheRestInAWidePane(t *testing.T) {
+	u := startOnFirstClient(t, clientWithProjects(t, 80))
+
+	for width := 100; width <= 200; width += 5 {
+		u.resize(width, 40)
+		u.assertDetail("and 75 more Projects")
+	}
+}
+
 func TestDetailListsAFewProjectsInFull(t *testing.T) {
 	u := startOnFirstClient(t, clientWithProjects(t, 5))
 

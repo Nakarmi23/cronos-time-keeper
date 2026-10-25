@@ -191,6 +191,12 @@ func renderProjects(preview service.ClientProjectsPreview, width, room int) stri
 	}
 	const indent = "  "
 	cols := max((width-len(indent)+projectsColumnGap)/colWidth, 1)
+	// The count of the rest, if there is one, may be wider than a column,
+	// so leave the last column room for it, measured with every Project.
+	rest := lipgloss.Width("and " + plural(preview.Total, "more Project"))
+	for cols > 1 && preview.Total > min(max(room, 1)*cols, len(items)) && len(indent)+(cols-1)*colWidth+rest > width {
+		cols--
+	}
 	if slots := max(room, 1) * cols; preview.Total > min(slots, len(items)) {
 		keep := min(slots-1, len(items))
 		items = append(items[:keep], dimStyle.Render("and "+plural(preview.Total-keep, "more Project")))
