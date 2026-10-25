@@ -57,9 +57,10 @@ built once in its final home.
   confirmation (or `--yes` in scripts).
 - **The TUI** opens on the **Track** view: a status bar at the top
   (`Cronos · Track · No Timer`), two columns of boxed panes, and a one-line
-  hint bar at the bottom. The left column, a third of the width, has
-  `[1] Clients` above `[2] Projects`, laid out as sidebar lists with no
-  header row. Clients lists just names, leaving their Currency to Detail,
+  hint bar at the bottom. The left column, a quarter of the width (at
+  least 24 columns and at most 40, so a wide terminal gives the rest to
+  Entries), has `[1] Clients` above `[2] Projects`, laid out as sidebar
+  lists with no header row. Clients lists just names, leaving their Currency to Detail,
   and Projects has each name on the left and its Client (or Personal) dim
   on the pane's right edge, either cut off with `…` when they don't both
   fit. Clients sets its

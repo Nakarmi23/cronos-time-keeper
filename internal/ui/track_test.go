@@ -167,7 +167,7 @@ func TestLongRowsAreCutOffInsideTheirPane(t *testing.T) {
 
 	u.assertRow("Initech Holdings Inter", "…", "││")
 	u.press("2")
-	u.assertRow("Customer Self-", "…", "Initech Hold…", "││")
+	u.assertRow("Customer Self", "…", "Initech ", "…", "││")
 }
 
 func TestDotTogglesArchivedItemsAndVDoesNot(t *testing.T) {

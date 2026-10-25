@@ -72,14 +72,14 @@ func TestTickKeepsNarrowingAndFollowsItsRename(t *testing.T) {
 	u.press("enter")
 	u.assertShows("[2] Projects · Acme")
 
-	name := "Acme Industries"
+	name := "Acme Inc"
 	if _, _, err := u.svc.UpdateClient(t.Context(), u.client("acme").ID, service.ClientChanges{Name: &name}); err != nil {
 		t.Fatal(err)
 	}
 	mustCreateProject(t, u.svc, service.NewProject{Name: "Portal Two", ClientID: u.client("globex").ID})
 	u.tick()
 
-	u.assertShows("[2] Projects · Acme Industries")
+	u.assertShows("[2] Projects · Acme Inc")
 	u.assertHides("Portal Two")
 }
 
