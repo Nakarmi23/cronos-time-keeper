@@ -236,7 +236,8 @@ counts its All and Personal rows too, and starts on All.
 ### Visual mode
 
 In Clients and Projects, `V` or `space` starts selecting rows. Selected
-rows are filled in, with a `+` before them, and the cursor keeps its `>`.
+rows, archived or not, are filled in, with a `+` before them, and the cursor
+keeps its `>`.
 Only the moves above, `?` and these keys work until the selection is
 acted on or cleared.
 
