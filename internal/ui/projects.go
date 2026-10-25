@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"image/color"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -550,8 +551,8 @@ func (t projectsPane) fullHelp() []key.Binding {
 }
 
 // View is the pane's content, as on clientsPane.
-func (t projectsPane) View(width int) string {
-	return stackList(t.above(), t.table(width), nil)
+func (t projectsPane) View(width int, fill color.Color) string {
+	return stackList(t.above(), t.list(width, fill), nil)
 }
 
 // above is what the pane shows above its list.
@@ -565,13 +566,13 @@ func (t projectsPane) above() []string {
 // fit scrolls the list to fit a pane with room for content height lines
 // tall.
 func (t *projectsPane) fit(height int) {
-	t.scroll.fit(len(t.visible()), tableRows(height, t.above(), nil))
+	t.scroll.fit(len(t.visible()), listRows(height, t.above(), nil, false))
 }
 
 // click moves the cursor to the row on line of the pane's content, if a
 // row is on that line. Its sections don't depend on the pane's width.
 func (t *projectsPane) click(_, line int) {
-	if r, ok := tableRowAt(line, t.above(), t.scroll, len(t.visible())); ok {
+	if r, ok := listRowAt(line, t.above(), t.scroll, len(t.visible()), 0); ok {
 		t.scroll.moveTo(r)
 	}
 }
@@ -590,9 +591,9 @@ func (t projectsPane) formView() string {
 	return t.form.View()
 }
 
-// table renders the visible Projects, one per row, with the selected one
-// marked and archived ones dimmed.
-func (t projectsPane) table(width int) string {
+// list renders the visible Projects with their Client (or Personal), one
+// per row, with the selected one marked and archived ones dimmed.
+func (t projectsPane) list(width int, fill color.Color) string {
 	visible := t.visible()
 	query := strings.TrimSpace(t.search.Value())
 	narrowed := t.narrowing.on()
@@ -615,26 +616,13 @@ func (t projectsPane) table(width int) string {
 		return dimStyle.Render(wrap(empty, width))
 	}
 
-	const clientColumn = 1 // dimmed, so the Project names stand out
-	header := []string{"NAME", "CLIENT"}
-	if t.showArchived {
-		header = append(header, "STATUS")
-	}
-	var rows [][]string
+	var rows []listRow
 	for _, p := range visible {
 		client := "Personal"
 		if !p.Personal() {
 			client = p.Client.Name
 		}
-		row := []string{p.Name, client}
-		if t.showArchived {
-			status := "active"
-			if p.Archived() {
-				status = "archived"
-			}
-			row = append(row, status)
-		}
-		rows = append(rows, row)
+		rows = append(rows, listRow{name: p.Name, meta: client, archived: p.Archived()})
 	}
 	cursor := t.scroll.cursor
 	if t.mode == searching {
@@ -643,5 +631,5 @@ func (t projectsPane) table(width int) string {
 	from, to := t.scroll.window(len(visible))
 	ids := t.rowIDs()
 	marked := func(r int) bool { return t.mode == selecting && t.selection.has(ids, r, t.scroll.cursor) }
-	return renderTable(header, rows, from, to, cursor, marked, func(r int) bool { return visible[r].Archived() }, clientColumn)
+	return renderList(rows, from, to, width, cursor, 0, marked, fill)
 }

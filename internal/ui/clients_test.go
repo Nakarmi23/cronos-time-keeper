@@ -208,7 +208,7 @@ func (u *tui) quit() bool {
 	return ok
 }
 
-func TestListShowsActiveClientsWithTheirCurrency(t *testing.T) {
+func TestListShowsActiveClientsByNameOnly(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD"})
 	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "JPY"})
@@ -219,9 +219,9 @@ func TestListShowsActiveClientsWithTheirCurrency(t *testing.T) {
 
 	u := start(t, svc)
 
-	u.assertRow("Acme Corp", "USD")
-	u.assertRow("Globex", "JPY")
-	u.assertHides("Initech")
+	u.assertRow("Acme Corp")
+	u.assertRow("Globex")
+	u.assertHides("Initech", "USD", "JPY")
 }
 
 func TestQuitKeys(t *testing.T) {
@@ -351,7 +351,7 @@ func TestArchivedToggleArchiveAndRestore(t *testing.T) {
 	u.assertHides("USD")
 
 	u.press(".", "G")
-	u.assertShows("Acme", "archived")
+	u.assertShows("◌ Acme")
 
 	u.press("r")
 	if u.client("acme").Archived() {

@@ -103,7 +103,7 @@ func TestSelectedRowsLookDifferentFromTheCursorRow(t *testing.T) {
 	u := startOnFirstClient(t, threeClients(t))
 
 	u.press("V", "j")
-	u.assertShows("+Acme", ">+Globex", "  Initech")
+	u.assertShows("+Acme", "▌+Globex", "  Initech")
 }
 
 func TestEscClearsTheSelectionBeforeTheSearch(t *testing.T) {

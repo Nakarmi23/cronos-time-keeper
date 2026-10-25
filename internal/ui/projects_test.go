@@ -86,7 +86,7 @@ func TestProjectsArchivedToggleArchiveAndRestore(t *testing.T) {
 	u.assertHides("USD")
 
 	u.press(".")
-	u.assertRow("Site", "archived")
+	u.assertRow("◌ Site")
 
 	u.press("r")
 	if u.project("site").Archived() {

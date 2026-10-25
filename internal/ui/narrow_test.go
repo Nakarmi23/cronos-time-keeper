@@ -10,7 +10,7 @@ import (
 // whose first cell is name, or -1.
 func (u *tui) rowLine(name string) int {
 	for i, line := range strings.Split(u.screen(), "\n") {
-		if strings.Contains(line, "│   "+name+" ") || strings.Contains(line, "│ > "+name+" ") {
+		if strings.Contains(line, "│   "+name+" ") || strings.Contains(line, "│ ▌ "+name+" ") {
 			return i
 		}
 	}
@@ -26,7 +26,7 @@ func TestClientsShowsAllAndPersonalAboveTheClients(t *testing.T) {
 			all, personal, acme, u.screen())
 	}
 	u.assertShows("1 of 4")
-	u.assertRow("> All")
+	u.assertRow("▌ All")
 }
 
 func TestEnterOnAClientNarrowsProjectsAndEntriesAndKeepsFocus(t *testing.T) {
@@ -116,7 +116,7 @@ func TestNarrowingToAnArchivedClientShowsItsArchivedProjects(t *testing.T) {
 
 	u.press(".", "g", "g", "j", "j", "enter", "2")
 	u.assertShows("[2] Projects · Acme")
-	u.assertRow("Site", "Acme", "archived")
+	u.assertRow("◌ Site", "Acme")
 
 	u.press("x")
 	u.assertHides("Site")
@@ -145,7 +145,7 @@ func TestClearingKeepsArchivedProjectsShownIfTheyWereAlready(t *testing.T) {
 
 	u.press("2", ".", "1", ".", "g", "g", "j", "j", "enter", "2", "x")
 
-	u.assertRow("Site", "Acme", "archived")
+	u.assertRow("◌ Site", "Acme")
 }
 
 func TestAnEmptyNarrowedPaneSaysWhatItIsNarrowedTo(t *testing.T) {

@@ -58,9 +58,13 @@ built once in its final home.
 - **The TUI** opens on the **Track** view: a status bar at the top
   (`Cronos · Track · No Timer`), two columns of boxed panes, and a one-line
   hint bar at the bottom. The left column, a third of the width, has
-  `[1] Clients`, each with its Currency, above `[2] Projects`, which lists
-  every Project with its Client or Personal; names too long for it are cut
-  off with `…`. The right column gives most of its height to `[3] Entries`,
+  `[1] Clients` above `[2] Projects`, laid out as sidebar lists with no
+  header row. Clients lists just names, leaving their Currency to Detail,
+  and Projects has each name on the left and its Client (or Personal) dim
+  on the pane's right edge, either cut off with `…` when they don't both
+  fit. Clients sets its
+  All and Personal rows apart from the Clients with a rule, and an
+  archived row is dimmed with a `◌` before its name. The right column gives most of its height to `[3] Entries`,
   a placeholder until time tracking lands, above **Detail**, which follows
   the cursor in the focused pane. It heads with the name, whether it is a
   Client or Project, its Slug and ID, then lists its fields in two columns
@@ -75,7 +79,8 @@ built once in its final home.
   With no row selected it sums up what is listed, and with Entries focused
   it gives a hint, so it is never blank.
   Lists scroll inside their pane with vim motions and show the cursor's
-  position. The focused pane has a bright border and the others are dim,
+  position, and the cursor's row has a bar beside it and is faintly
+  filled. The focused pane has a bright border and the others are dim,
   in the terminal's own colours. The hint bar is laid out like vim's
   lualine. It starts with the mode in a block coloured by it: `NORMAL`,
   `VISUAL (3)` while three rows are selected, `FILTER` while typing a
@@ -291,7 +296,7 @@ counts its All and Personal rows too, and starts on All.
 
 In Clients and Projects, `V` or `space` starts selecting rows. Selected
 rows, archived or not, are filled in, with a `+` before them, and the cursor
-keeps its `>`.
+keeps its bar.
 Only the moves above, `?` and these keys work until the selection is
 acted on or cleared.
 

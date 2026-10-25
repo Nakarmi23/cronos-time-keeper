@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"image/color"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -577,11 +578,12 @@ func (t clientsPane) fullHelp() []key.Binding {
 	return bindings
 }
 
-// View is the pane's content: the search, the list and what to say when it
-// lists no Clients. The form, while open, is shown in a popup by formView.
-func (t clientsPane) View(width int) string {
+// View is the pane's content, width columns wide: the search, the list
+// and what to say when it lists no Clients, with the cursor's row filled
+// with fill. The form, while open, is shown in a popup by formView.
+func (t clientsPane) View(width int, fill color.Color) string {
 	above, below := t.sections(width)
-	return stackList(above, t.table(), below)
+	return stackList(above, t.list(width, fill), below)
 }
 
 // sections is what the pane shows above and below its list.
@@ -612,14 +614,14 @@ func (t clientsPane) empty() string {
 // wide and height lines tall.
 func (t *clientsPane) fit(width, height int) {
 	above, below := t.sections(width)
-	t.scroll.fit(t.rows(), tableRows(height, above, below))
+	t.scroll.fit(t.rows(), listRows(height, above, below, t.ruleAt() > 0))
 }
 
 // click moves the cursor to the row on line of the pane's content, width
 // columns wide, if a row is on that line.
 func (t *clientsPane) click(width, line int) {
 	above, _ := t.sections(width)
-	if r, ok := tableRowAt(line, above, t.scroll, t.rows()); ok {
+	if r, ok := listRowAt(line, above, t.scroll, t.rows(), t.ruleAt()); ok {
 		t.scroll.moveTo(r)
 	}
 }
@@ -638,30 +640,21 @@ func (t clientsPane) formView() string {
 	return t.form.View()
 }
 
-// table renders the pinned rows, then the visible Clients, one per row,
-// with the selected one marked and archived ones dimmed.
-func (t clientsPane) table() string {
-	visible := t.visible()
-	header := []string{"NAME", "CURRENCY"}
-	if t.showArchived {
-		header = append(header, "STATUS")
+// ruleAt is the row the rule setting the pinned rows apart is drawn
+// above: the first Client, or none (0) when no Clients are listed.
+func (t clientsPane) ruleAt() int {
+	if len(t.visible()) == 0 {
+		return 0
 	}
-	rows := [][]string{{"All", ""}, {"Personal", ""}}
-	if t.showArchived {
-		for i := range rows {
-			rows[i] = append(rows[i], "")
-		}
-	}
-	for _, c := range visible {
-		row := []string{c.Name, c.Currency}
-		if t.showArchived {
-			status := "active"
-			if c.Archived() {
-				status = "archived"
-			}
-			row = append(row, status)
-		}
-		rows = append(rows, row)
+	return pinnedRows
+}
+
+// list renders the pinned rows, then the visible Clients, one per row, with the selected one marked and archived ones
+// dimmed.
+func (t clientsPane) list(width int, fill color.Color) string {
+	rows := []listRow{{name: "All"}, {name: "Personal"}}
+	for _, c := range t.visible() {
+		rows = append(rows, listRow{name: c.Name, archived: c.Archived()})
 	}
 	cursor := t.scroll.cursor
 	if t.mode == searching {
@@ -670,7 +663,5 @@ func (t clientsPane) table() string {
 	from, to := t.scroll.window(len(rows))
 	ids := t.rowIDs()
 	marked := func(r int) bool { return t.mode == selecting && t.selection.has(ids, r, t.scroll.cursor) }
-	return renderTable(header, rows, from, to, cursor, marked, func(r int) bool {
-		return r >= pinnedRows && visible[r-pinnedRows].Archived()
-	})
+	return renderList(rows, from, to, width, cursor, t.ruleAt(), marked, fill)
 }
