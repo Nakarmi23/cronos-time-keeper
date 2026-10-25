@@ -566,6 +566,12 @@ func (t *projectsPane) fit(height int) {
 	t.scroll.fit(len(t.visible()), tableRows(height, t.above(), nil))
 }
 
+// rowAt is the row on line of the pane's content, if a row is on that
+// line.
+func (t projectsPane) rowAt(line int) (int, bool) {
+	return tableRowAt(line, t.above(), t.scroll, len(t.visible()))
+}
+
 // position is the footer for the pane, such as "12 of 240".
 func (t projectsPane) position() string {
 	return t.scroll.position(len(t.visible()))

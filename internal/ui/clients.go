@@ -613,6 +613,13 @@ func (t *clientsPane) fit(width, height int) {
 	t.scroll.fit(t.rows(), tableRows(height, above, below))
 }
 
+// rowAt is the row on line of the pane's content, width columns wide, if
+// a row is on that line.
+func (t clientsPane) rowAt(width, line int) (int, bool) {
+	above, _ := t.sections(width)
+	return tableRowAt(line, above, t.scroll, t.rows())
+}
+
 // position is the footer for the pane, such as "12 of 240".
 func (t clientsPane) position() string {
 	return t.scroll.position(t.rows())
