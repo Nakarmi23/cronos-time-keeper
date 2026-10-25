@@ -93,3 +93,34 @@ func TestClientsSurviveReopeningTheDatabase(t *testing.T) {
 		t.Errorf("client lost after reopening: %v", err)
 	}
 }
+
+func TestDataChangedReportsWritesThroughAnotherConnection(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cronos.db")
+	ctx := context.Background()
+
+	svc, err := service.Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer svc.Close()
+
+	if changed, err := svc.DataChanged(ctx); err != nil || changed {
+		t.Fatalf("DataChanged while idle = %v, %v; want false, nil", changed, err)
+	}
+
+	other, err := service.Open(path)
+	if err != nil {
+		t.Fatalf("second Open: %v", err)
+	}
+	defer other.Close()
+	if _, err := other.CreateClient(ctx, service.NewClient{Name: "Acme Corp", Currency: "USD"}); err != nil {
+		t.Fatalf("CreateClient: %v", err)
+	}
+
+	if changed, err := svc.DataChanged(ctx); err != nil || !changed {
+		t.Fatalf("DataChanged after a write elsewhere = %v, %v; want true, nil", changed, err)
+	}
+	if changed, err := svc.DataChanged(ctx); err != nil || changed {
+		t.Fatalf("DataChanged asked again = %v, %v; want false, nil", changed, err)
+	}
+}

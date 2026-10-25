@@ -3,10 +3,12 @@
 package service
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	_ "modernc.org/sqlite"
 )
@@ -15,6 +17,13 @@ import (
 // Close.
 type Service struct {
 	db *sql.DB
+
+	// watch is a connection of its own for DataChanged, as SQLite's
+	// data_version counts only the commits of other connections.
+	watch *sql.Conn
+	// mu guards version, the data_version DataChanged last saw.
+	mu      sync.Mutex
+	version int64
 }
 
 // DefaultPath returns the fixed location of the database,
@@ -48,10 +57,40 @@ func Open(path string) (*Service, error) {
 		return nil, fmt.Errorf("migrate database: %w", err)
 	}
 
-	return &Service{db: db}, nil
+	s := &Service{db: db}
+	if s.watch, err = db.Conn(context.Background()); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	if s.version, err = s.dataVersion(context.Background()); err != nil {
+		s.Close()
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	return s, nil
 }
 
 // Close releases the database.
 func (s *Service) Close() error {
+	s.watch.Close()
 	return s.db.Close()
+}
+
+// DataChanged reports whether the data has changed since it was last
+// asked, or since Open, by this or any other process.
+func (s *Service) DataChanged(ctx context.Context) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, err := s.dataVersion(ctx)
+	if err != nil {
+		return false, fmt.Errorf("check for changes: %w", err)
+	}
+	changed := v != s.version
+	s.version = v
+	return changed, nil
+}
+
+func (s *Service) dataVersion(ctx context.Context) (int64, error) {
+	var v int64
+	err := s.watch.QueryRowContext(ctx, `PRAGMA data_version`).Scan(&v)
+	return v, err
 }
