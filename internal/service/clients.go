@@ -375,35 +375,56 @@ func scanClients(rows *sql.Rows) ([]Client, error) {
 	defer rows.Close()
 	var clients []Client
 	for rows.Next() {
-		var (
-			c                Client
-			rate             sql.NullInt64
-			archived         sql.NullString
-			created, updated string
-		)
-		if err := rows.Scan(&c.ID, &c.Name, &c.Slug, &c.Currency, &rate, &c.Notes, &archived, &created, &updated); err != nil {
+		var f clientFields
+		if err := rows.Scan(f.dest()...); err != nil {
 			return nil, err
 		}
-		if rate.Valid {
-			c.DefaultRate = &Money{Minor: rate.Int64, Currency: c.Currency}
-		}
-		if archived.Valid {
-			t, err := parseTime(archived.String)
-			if err != nil {
-				return nil, err
-			}
-			c.ArchivedAt = &t
-		}
-		var err error
-		if c.CreatedAt, err = parseTime(created); err != nil {
+		c, err := f.client()
+		if err != nil {
 			return nil, err
 		}
-		if c.UpdatedAt, err = parseTime(updated); err != nil {
-			return nil, err
-		}
-		clients = append(clients, c)
+		clients = append(clients, *c)
 	}
 	return clients, rows.Err()
+}
+
+// clientFields are what clientColumns scan into. Each may be NULL, as they
+// all are for a Personal Project read with its Client.
+type clientFields struct {
+	id                          sql.NullInt64
+	name, slug, currency, notes sql.NullString
+	rate                        sql.NullInt64
+	archived, created, updated  sql.NullString
+}
+
+func (f *clientFields) dest() []any {
+	return []any{&f.id, &f.name, &f.slug, &f.currency, &f.rate, &f.notes, &f.archived, &f.created, &f.updated}
+}
+
+// client is the Client the fields hold, or nil when they are NULL.
+func (f clientFields) client() (*Client, error) {
+	if !f.id.Valid {
+		return nil, nil
+	}
+	c := Client{ID: f.id.Int64, Name: f.name.String, Slug: f.slug.String, Currency: f.currency.String, Notes: f.notes.String}
+	if f.rate.Valid {
+		c.DefaultRate = &Money{Minor: f.rate.Int64, Currency: c.Currency}
+	}
+	if f.archived.Valid {
+		t, err := parseTime(f.archived.String)
+		if err != nil {
+			return nil, err
+		}
+		c.ArchivedAt = &t
+	}
+	var err error
+	if c.CreatedAt, err = parseTime(f.created.String); err != nil {
+		return nil, err
+	}
+	if c.UpdatedAt, err = parseTime(f.updated.String); err != nil {
+		return nil, err
+	}
+	return &c, nil
 }
 
 // nameKey is the form names are compared in for uniqueness: case-folded, so

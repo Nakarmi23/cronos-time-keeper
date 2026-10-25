@@ -306,11 +306,11 @@ func (s *Service) updateProject(ctx context.Context, id int64, ch ProjectChanges
 }
 
 func projectByID(ctx context.Context, q queryer, id int64) (Project, error) {
-	rows, err := q.QueryContext(ctx, `SELECT `+projectColumns+` FROM projects WHERE id = ?`, id)
+	rows, err := q.QueryContext(ctx, projectSelect+` WHERE p.id = ?`, id)
 	if err != nil {
 		return Project{}, fmt.Errorf("find project: %w", err)
 	}
-	matches, err := scanProjects(ctx, q, rows)
+	matches, err := scanProjects(rows)
 	if err != nil {
 		return Project{}, fmt.Errorf("find project: %w", err)
 	}
@@ -329,20 +329,20 @@ func projectByID(ctx context.Context, q queryer, id int64) (Project, error) {
 func (s *Service) ResolveProject(ctx context.Context, ref string, clientID int64) (Project, error) {
 	ref = strings.TrimSpace(ref)
 
-	query, args := `SELECT `+projectColumns+` FROM projects WHERE `, []any{}
+	query, args := projectSelect+` WHERE `, []any{}
 	if allDigits(ref) {
-		query, args = query+`id = ?`, append(args, ref)
+		query, args = query+`p.id = ?`, append(args, ref)
 	} else {
-		query, args = query+`(slug = ? OR name_key = ?)`, append(args, strings.ToLower(ref), nameKey(ref))
+		query, args = query+`(p.slug = ? OR p.name_key = ?)`, append(args, strings.ToLower(ref), nameKey(ref))
 	}
 	if clientID != 0 {
-		query, args = query+` AND client_id = ?`, append(args, clientID)
+		query, args = query+` AND p.client_id = ?`, append(args, clientID)
 	}
-	rows, err := s.db.QueryContext(ctx, query+` ORDER BY id`, args...)
+	rows, err := s.db.QueryContext(ctx, query+` ORDER BY p.id`, args...)
 	if err != nil {
 		return Project{}, fmt.Errorf("resolve project: %w", err)
 	}
-	matches, err := scanProjects(ctx, s.db, rows)
+	matches, err := scanProjects(rows)
 	if err != nil {
 		return Project{}, fmt.Errorf("resolve project: %w", err)
 	}
@@ -375,8 +375,7 @@ func (s *Service) ListProjects(ctx context.Context, f ProjectFilter) ([]Project,
 	if f.ClientID != 0 {
 		where, args = append(where, `p.client_id = ?`), append(args, f.ClientID)
 	}
-	query := `SELECT ` + prefixed("p.", projectColumns) + ` FROM projects p
-		LEFT JOIN clients c ON c.id = p.client_id`
+	query := projectSelect
 	if len(where) > 0 {
 		query += ` WHERE ` + strings.Join(where, ` AND `)
 	}
@@ -384,7 +383,7 @@ func (s *Service) ListProjects(ctx context.Context, f ProjectFilter) ([]Project,
 	if err != nil {
 		return nil, fmt.Errorf("list projects: %w", err)
 	}
-	projects, err := scanProjects(ctx, s.db, rows)
+	projects, err := scanProjects(rows)
 	if err != nil {
 		return nil, fmt.Errorf("list projects: %w", err)
 	}
@@ -440,73 +439,60 @@ func prefixed(prefix, columns string) string {
 	return prefix + strings.ReplaceAll(columns, ", ", ", "+prefix)
 }
 
-// scanProjects reads Project rows and loads the Client of each Client
-// Project, from which it takes its Currency.
-func scanProjects(ctx context.Context, q queryer, rows *sql.Rows) ([]Project, error) {
-	type row struct {
-		p        Project
-		clientID sql.NullInt64
-		currency sql.NullString
-		rate     sql.NullInt64
-	}
-	var scanned []row
-	err := func() error {
-		defer rows.Close()
-		for rows.Next() {
-			var (
-				r                row
-				archived         sql.NullString
-				created, updated string
-			)
-			if err := rows.Scan(&r.p.ID, &r.p.Name, &r.p.Slug, &r.clientID, &r.currency, &r.rate,
-				&r.p.Billable, &archived, &r.p.ArchivedWithClient, &created, &updated); err != nil {
-				return err
-			}
-			if archived.Valid {
-				t, err := parseTime(archived.String)
-				if err != nil {
-					return err
-				}
-				r.p.ArchivedAt = &t
-			}
-			var err error
-			if r.p.CreatedAt, err = parseTime(created); err != nil {
-				return err
-			}
-			if r.p.UpdatedAt, err = parseTime(updated); err != nil {
-				return err
-			}
-			scanned = append(scanned, r)
-		}
-		return rows.Err()
-	}()
-	if err != nil {
-		return nil, err
-	}
+// projectSelect reads Projects as p, each with its Client as c alongside,
+// whose columns are all NULL for a Personal Project. Read through it, a
+// Project and its Client take one query.
+var projectSelect = `SELECT ` + prefixed("p.", projectColumns) + `, ` + prefixed("c.", clientColumns) + `
+	FROM projects p LEFT JOIN clients c ON c.id = p.client_id`
 
-	clients := map[int64]Client{}
-	projects := make([]Project, 0, len(scanned))
-	for _, r := range scanned {
-		p := r.p
-		if r.clientID.Valid {
-			client, ok := clients[r.clientID.Int64]
-			if !ok {
-				var err error
-				if client, err = clientByID(ctx, q, r.clientID.Int64); err != nil {
-					return nil, err
-				}
-				clients[client.ID] = client
-			}
-			p.Client, p.Currency = &client, client.Currency
-		} else {
-			p.Currency = r.currency.String
+// scanProjects reads the rows of projectSelect. A Client Project takes its
+// Client's Currency.
+func scanProjects(rows *sql.Rows) ([]Project, error) {
+	defer rows.Close()
+	var projects []Project
+	for rows.Next() {
+		var (
+			p                Project
+			clientID         sql.NullInt64
+			currency         sql.NullString
+			rate             sql.NullInt64
+			archived         sql.NullString
+			created, updated string
+			joined           clientFields
+		)
+		dest := []any{&p.ID, &p.Name, &p.Slug, &clientID, &currency, &rate,
+			&p.Billable, &archived, &p.ArchivedWithClient, &created, &updated}
+		if err := rows.Scan(append(dest, joined.dest()...)...); err != nil {
+			return nil, err
 		}
-		if r.rate.Valid {
-			p.Rate = &Money{Minor: r.rate.Int64, Currency: p.Currency}
+		if archived.Valid {
+			t, err := parseTime(archived.String)
+			if err != nil {
+				return nil, err
+			}
+			p.ArchivedAt = &t
+		}
+		var err error
+		if p.CreatedAt, err = parseTime(created); err != nil {
+			return nil, err
+		}
+		if p.UpdatedAt, err = parseTime(updated); err != nil {
+			return nil, err
+		}
+		if p.Client, err = joined.client(); err != nil {
+			return nil, err
+		}
+		if p.Client != nil {
+			p.Currency = p.Client.Currency
+		} else {
+			p.Currency = currency.String
+		}
+		if rate.Valid {
+			p.Rate = &Money{Minor: rate.Int64, Currency: p.Currency}
 		}
 		projects = append(projects, p)
 	}
-	return projects, nil
+	return projects, rows.Err()
 }
 
 // ArchiveProject archives the Project with the given ID on its own, so
