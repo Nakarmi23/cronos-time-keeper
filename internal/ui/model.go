@@ -78,6 +78,9 @@ type Model struct {
 	// are, or they may be out of date.
 	clientProjects   service.ClientProjectsPreview
 	clientProjectsOf int64
+	// tickErr is the error the last tick met checking for changes, so it
+	// is shown once.
+	tickErr string
 }
 
 // New returns the root model over svc. cfg, loaded from the config file
@@ -108,7 +111,7 @@ func (m *Model) applyConfig() {
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.RequestBackgroundColor
+	return tea.Batch(tea.RequestBackgroundColor, tick())
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -150,6 +153,9 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			m.message.text = ""
 		}
 		return m, nil
+	case TickMsg:
+		m.reloadIfChanged()
+		return m, tick()
 	case tea.MouseClickMsg:
 		return m.click(msg.Mouse()), nil
 	case tea.MouseWheelMsg:

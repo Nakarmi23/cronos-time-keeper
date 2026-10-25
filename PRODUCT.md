@@ -130,6 +130,10 @@ built once in its final home.
   mouse action has a key: clicking a pane focuses it, clicking a row moves
   the cursor to it, and the wheel scrolls the list under the pointer, even
   when it isn't focused.
+  **Changes made elsewhere**, with the CLI or in another TUI, show up
+  within a second, without restarting: each pane reloads, keeping its
+  cursor on the same item where it is still listed, and the narrowing
+  follows a renamed Client or Project.
 - **The database** is created automatically on first run, and a config file
   holds preferences.
 
@@ -157,6 +161,7 @@ built once in its final home.
 | TUI command line (`:q`, `:set`)                | Done    |
 | TUI layout for narrow and small terminals      | Done    |
 | TUI mouse support (click to focus, wheel)      | Done    |
+| TUI picks up changes made elsewhere            | Done    |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
 | Rate Snapshots on tracked time                 | Later   |
