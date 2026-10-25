@@ -1,0 +1,203 @@
+package ui_test
+
+import (
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+)
+
+// locate is the column and line of the first place on screen that shows
+// text, failing the test when none does.
+func (u *tui) locate(text string) (x, y int) {
+	u.t.Helper()
+	for y, line := range strings.Split(u.screen(), "\n") {
+		if i := strings.Index(line, text); i >= 0 {
+			return ansi.StringWidth(line[:i]), y
+		}
+	}
+	u.t.Fatalf("screen does not show %q:\n%s", text, u.screen())
+	return 0, 0
+}
+
+// click clicks the left button on the first place on screen showing text.
+func (u *tui) click(text string) *tui {
+	u.t.Helper()
+	x, y := u.locate(text)
+	u.m, u.cmd = u.m.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	return u
+}
+
+// wheel turns the wheel n notches, down or, for a negative n, up, with the
+// pointer over the first place on screen showing text.
+func (u *tui) wheel(text string, n int) *tui {
+	u.t.Helper()
+	x, y := u.locate(text)
+	button := tea.MouseWheelDown
+	if n < 0 {
+		button, n = tea.MouseWheelUp, -n
+	}
+	for range n {
+		u.m, u.cmd = u.m.Update(tea.MouseWheelMsg{X: x, Y: y, Button: button})
+	}
+	return u
+}
+
+func TestTheTUITurnsOnTheMouse(t *testing.T) {
+	u := start(t, newService(t))
+
+	if got := u.m.View().MouseMode; got != tea.MouseModeCellMotion {
+		t.Errorf("MouseMode = %v, want MouseModeCellMotion", got)
+	}
+}
+
+func TestClickingAPaneFocusesIt(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.click("[2] Projects")
+	u.assertFocus("Projects")
+	u.click("Time tracking is coming")
+	u.assertFocus("Entries")
+	u.click("[1] Clients")
+	u.assertFocus("Clients")
+}
+
+func TestClickingDetailKeepsFocus(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t)).press("2")
+
+	u.click("Detail")
+
+	u.assertFocus("Projects")
+}
+
+func TestClickingARowMovesTheCursorToIt(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.click("Globex")
+
+	u.assertRow("> Globex")
+	u.assertShows("4 of 4")
+	u.assertFocus("Clients")
+}
+
+func TestClickingARowInAnotherPaneFocusesItAndMovesTheCursor(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.click("Portal")
+
+	u.assertFocus("Projects")
+	u.assertRow("> Portal")
+	u.assertShows("1 of 4", "2 of 3")
+}
+
+func TestClickingAHeaderOrBelowTheRowsKeepsTheCursor(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t)).press("2", "j")
+
+	u.click("NAME")
+	u.assertShows("2 of 3")
+
+	_, y := u.locate("> Portal")
+	u.m, u.cmd = u.m.Update(tea.MouseClickMsg{X: 3, Y: y + 3, Button: tea.MouseLeft})
+	u.assertShows("2 of 3")
+	u.assertFocus("Projects")
+}
+
+func TestClickingARowOfAScrolledListMovesTheCursorToThatRow(t *testing.T) {
+	u := start(t, thirtyClients(t)).press("G")
+
+	u.click("Client 25")
+
+	u.assertRow("> Client 25")
+	u.assertShows("27 of 32")
+}
+
+func TestTheWheelScrollsTheListUnderThePointerWithoutFocusingIt(t *testing.T) {
+	u := start(t, thirtyClients(t))
+
+	u.wheel("Project 01", 2)
+
+	u.assertFocus("Clients")
+	u.assertShows("1 of 32")
+	u.assertHides("Project 06 ")
+	u.assertShows("Project 07", "7 of 30")
+}
+
+func TestTheWheelMovesTheCursorOnlyWhenItWouldLeaveTheView(t *testing.T) {
+	u := start(t, thirtyClients(t)).press("j", "j", "j", "j", "j", "j", "j", "j", "j", "j")
+	u.assertShows("11 of 32")
+
+	u.wheel("Client 05", 1)
+	u.assertShows("11 of 32")
+	u.assertHides("Client 01 ")
+
+	u.wheel("Client 05", -1)
+	u.assertShows("11 of 32", "All")
+}
+
+func TestTheWheelStopsAtTheEndsOfTheList(t *testing.T) {
+	u := start(t, thirtyClients(t))
+
+	u.wheel("Client 01", -3)
+	u.assertShows("1 of 32", "All")
+
+	u.wheel("Client 01", 20)
+	u.assertShows("Client 30")
+	u.wheel("Client 30", 5)
+	u.assertShows("Client 30")
+}
+
+func TestClickingACollapsedPaneExpandsAndFocusesIt(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t)).resize(80, 30)
+
+	u.click("[2] Projects")
+
+	u.assertFocus("Projects")
+	u.assertShows("Portal")
+}
+
+func TestClicksLandOnTheOnlyPaneShownInANarrowTerminal(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t)).resize(50, 30).press("2")
+
+	u.click("Portal")
+
+	u.assertFocus("Projects")
+	u.assertRow("> Portal")
+}
+
+func TestTheMouseDoesNothingWhileKeysAreText(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+
+	u.press("n")
+	u.click("Name")
+	u.assertShows("INSERT")
+	u.press("esc", "/")
+	u.click("[2] Projects")
+	u.assertShows("FILTER")
+	u.press("esc", ":")
+	u.click("[2] Projects")
+	u.assertShows("COMMAND")
+	u.press("esc")
+	u.assertFocus("Clients")
+}
+
+func TestTheMouseDoesNothingUnderAPopup(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t)).press("?")
+
+	u.click("[2] Projects")
+
+	u.assertShows("Clients keys")
+	u.press("esc")
+	u.assertFocus("Clients")
+}
+
+func TestInVisualModeClicksMoveTheCursorButNotFocus(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t)).press("j", "j", "V")
+
+	u.click("Portal")
+	u.assertShows("VISUAL (1)", "3 of 4")
+	u.click("Globex")
+
+	u.assertShows("VISUAL (2)", "4 of 4")
+	u.assertMarked("Acme", "Globex")
+}

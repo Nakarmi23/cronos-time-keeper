@@ -67,6 +67,19 @@ func stackList(above []string, table string, below []string) string {
 	return strings.Join(append(append(above, table), below...), "\n\n")
 }
 
+// tableRowAt is the row on line of a list pane's content, stacked as
+// stackList does with the sections above its table, while s shows the
+// rows in view out of count, if a row is on that line.
+func tableRowAt(line int, above []string, s scroller, count int) (int, bool) {
+	first := 1 // the header
+	for _, section := range above {
+		first += lipgloss.Height(section) + 1
+	}
+	from, to := s.window(count)
+	r := from + line - first
+	return r, line >= first && r < to
+}
+
 // tableRows is how many rows of a table fit in height lines, under its
 // header, beside the sections stacked above and below it.
 func tableRows(height int, above, below []string) int {

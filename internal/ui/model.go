@@ -150,6 +150,10 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			m.message.text = ""
 		}
 		return m, nil
+	case tea.MouseClickMsg:
+		return m.click(msg.Mouse()), nil
+	case tea.MouseWheelMsg:
+		return m.wheel(msg.Mouse()), nil
 	case tea.KeyPressMsg:
 		if key.Matches(msg, keys.forceQuit) {
 			return m, tea.Quit
@@ -355,6 +359,7 @@ func (m Model) View() tea.View {
 
 	v := tea.NewView(content)
 	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
 	return v
 }
 

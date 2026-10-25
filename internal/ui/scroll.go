@@ -70,6 +70,15 @@ func (s *scroller) update(press tea.KeyPressMsg, count int) bool {
 	return true
 }
 
+// scrollBy moves the window n rows down through count rows, or up when n
+// is negative, as far as the ends of the list, taking the cursor along
+// only when it would leave the window.
+func (s *scroller) scrollBy(n, count int) {
+	s.offset = min(max(s.offset+n, 0), max(count-s.height, 0))
+	s.cursor = min(max(s.cursor, s.offset), s.offset+s.height-1)
+	s.fit(count, s.height)
+}
+
 // moveTo puts the cursor on row i. The next fit brings it into view.
 func (s *scroller) moveTo(i int) {
 	s.cursor = i

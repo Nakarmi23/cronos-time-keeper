@@ -126,6 +126,10 @@ built once in its final home.
   Entries has focus. Below 60 columns only the focused pane is shown, between the
   status and hint bars. Below 40×10 Cronos only says the terminal is too
   small, and what size it needs, and ignores every key but `ctrl+c`.
+  **The mouse** works too, though the keyboard stays primary and every
+  mouse action has a key: clicking a pane focuses it, clicking a row moves
+  the cursor to it, and the wheel scrolls the list under the pointer, even
+  when it isn't focused.
 - **The database** is created automatically on first run, and a config file
   holds preferences.
 
@@ -152,6 +156,7 @@ built once in its final home.
 | TUI visual mode for bulk actions               | Done    |
 | TUI command line (`:q`, `:set`)                | Done    |
 | TUI layout for narrow and small terminals      | Done    |
+| TUI mouse support (click to focus, wheel)      | Done    |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
 | Rate Snapshots on tracked time                 | Later   |
@@ -237,6 +242,21 @@ warning), an error popup, or the help popup shows its own keys instead.
 | `1` / `2` / `3` | Focus Clients, Projects or Entries |
 | `tab` / `shift+tab` | Focus the next or previous pane (in a form, `tab` moves between fields instead) |
 | `h` / `l`      | Focus the left or right column, landing on the pane last used there |
+
+### Mouse
+
+The mouse works where keys are commands, in `NORMAL` and `VISUAL` mode,
+and does nothing while a popup, form, search or the command line is open.
+Each action has a key that does the same.
+
+| Mouse                  | Action | Key |
+| ---------------------- | ------ | --- |
+| Click a pane           | Focus it, in `NORMAL` mode only | `1` / `2` / `3` |
+| Click a row            | Move the cursor to it, focusing its pane in `NORMAL` mode | `↑`/`k`, `↓`/`j` |
+| Wheel over a list      | Scroll it three rows a notch, focused or not; its cursor moves only to stay in view | `↑`/`k`, `↓`/`j` |
+
+While Cronos has the mouse, most terminals still select text with `shift`
+(or `option` in some macOS terminals) held.
 
 ### Command line
 
