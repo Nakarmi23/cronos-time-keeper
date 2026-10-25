@@ -95,7 +95,8 @@ built once in its final home.
   few seconds. Warnings, such as a rate rounded or cleared by a Currency
   change, are shown before anything is saved, in a popup that asks whether
   to go ahead: Cancel goes back to the form with the edits kept, and
-  Continue saves. Errors, such as a Client that can't be deleted, open a
+  Continue saves. Archiving something already archived, or restoring
+  something that isn't, changes nothing and says so in a warning popup. Errors, such as a Client that can't be deleted, open a
   popup that stays until continued past.
   **Narrowing** is explicit: Clients has **All** and **Personal** rows
   pinned above the Clients, and starts on All, with nothing narrowed.
