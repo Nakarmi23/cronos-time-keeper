@@ -29,6 +29,15 @@ const (
 	fullWidth           = 100
 )
 
+// The left column takes a quarter of the width, which is plenty for the
+// names it lists, but no less than minLeftWidth and no more than
+// maxLeftWidth, so a wide terminal gives the room to Entries. It never
+// takes more than a third.
+const (
+	minLeftWidth = 24
+	maxLeftWidth = 40
+)
+
 // tier is the tier for the terminal's size, or full until it is known.
 func (m Model) tier() tier {
 	switch {
@@ -88,7 +97,7 @@ type layout struct {
 func (m Model) layout() layout {
 	top := lipgloss.Height(m.statusBar())
 	height := max(m.height-top-lipgloss.Height(m.hintBar()), 0)
-	leftWidth := m.width / 3
+	leftWidth := min(max(m.width/4, minLeftWidth), maxLeftWidth, m.width/3)
 	rightWidth := m.width - leftWidth
 	l := layout{hintBar: top + height}
 	placeLeft := func(clients, projects int) {
