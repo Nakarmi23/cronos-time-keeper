@@ -39,12 +39,16 @@ func DefaultPath() (string, error) {
 
 // Open opens the database at path, creating its directory and the database
 // itself on first use.
-func Open(path string) (*Service, error) {
+func Open(path string) (*Service, error) { return open("sqlite", path) }
+
+// open is Open through the named database/sql driver, so tests can wrap
+// SQLite's.
+func open(driver, path string) (*Service, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("create data directory: %w", err)
 	}
 
-	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+	db, err := sql.Open(driver, path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
