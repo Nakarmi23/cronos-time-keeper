@@ -87,8 +87,8 @@ func (a alert) View(width int) string {
 // the status bar, starting the timer that clears it, and warnings and
 // errors in an alert, added to any already open.
 func (m *Model) deliverNotices() tea.Cmd {
-	notices := append(m.clients.notices, m.projects.notices...)
-	m.clients.notices, m.projects.notices = nil, nil
+	notices := slices.Concat(m.notices, m.clients.notices, m.projects.notices)
+	m.notices, m.clients.notices, m.projects.notices = nil, nil, nil
 	var news []string
 	for _, n := range notices {
 		if n.kind == noticeInfo {

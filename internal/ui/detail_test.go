@@ -10,7 +10,6 @@ import (
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
-	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
 )
 
 // detailLines is the text of each line inside the Detail pane, trimmed.
@@ -308,13 +307,6 @@ func TestDetailCutsOffLongProjectNames(t *testing.T) {
 
 	u.assertDetail("Customer Self-Ser", "…")
 	u.assertDetailHides("Rebuild")
-}
-
-// startWith opens the TUI over svc with cfg, as start does with its own.
-func startWith(t *testing.T, svc *service.Service, cfg config.Config) *tui {
-	t.Helper()
-	m, _ := ui.New(svc, cfg).Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	return &tui{t: t, svc: svc, m: m}
 }
 
 func TestDetailShowsWhenAClientOrProjectWasCreated(t *testing.T) {

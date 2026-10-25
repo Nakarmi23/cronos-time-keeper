@@ -65,11 +65,11 @@ type saveProjectMsg struct {
 	confirmed bool
 }
 
-func newProjectsPane(svc *service.Service, defaultCurrency string) projectsPane {
+func newProjectsPane(svc *service.Service) projectsPane {
 	search := textinput.New()
 	search.Prompt = "/"
 	search.Placeholder = "name or slug"
-	t := projectsPane{svc: svc, defaultCurrency: defaultCurrency, search: search}
+	t := projectsPane{svc: svc, search: search}
 	t.reload(0)
 	return t
 }

@@ -28,8 +28,8 @@ type Env struct {
 	// ConfigPath is the config file. main passes config.DefaultPath().
 	ConfigPath string
 	// RunTUI launches the interactive UI over the opened service, with the
-	// loaded config.
-	RunTUI func(*service.Service, config.Config) error
+	// config loaded from the file at the path it is given.
+	RunTUI func(svc *service.Service, cfg config.Config, configPath string) error
 }
 
 // Run executes the command tree with args (without the program name) and
@@ -107,7 +107,7 @@ func (a *app) newRootCmd() *cobra.Command {
 		SilenceUsage:      true,
 		PersistentPreRunE: a.open,
 		RunE: func(*cobra.Command, []string) error {
-			return a.env.RunTUI(a.svc, a.cfg)
+			return a.env.RunTUI(a.svc, a.cfg, a.env.ConfigPath)
 		},
 	}
 	root.AddCommand(a.newClientCmd(), a.newProjectCmd(), a.newConfigCmd())

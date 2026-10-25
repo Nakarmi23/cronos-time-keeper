@@ -79,10 +79,17 @@ built once in its final home.
   in the terminal's own colours. The hint bar is laid out like vim's
   lualine. It starts with the mode in a block coloured by it: `NORMAL`,
   `VISUAL (3)` while three rows are selected, `FILTER` while typing a
-  search, or `INSERT` while a form is open. A
+  search, `INSERT` while a form is open, or `COMMAND` on the command line. A
   strip, the terminal's background slightly faded, then shows a few of the
   focused pane's keys, and a block at
-  the right end shows `? help`, which opens a popup listing all of them. Each pane keeps its search, archived
+  the right end shows `? help`, which opens a popup listing all of them.
+  **The command line**, opened with `:` as in vim, takes the hint bar's
+  place. A command is a verb and then its arguments, like a CLI command:
+  `:q` or `:quit` quits, and `:set <key> <value>` changes a setting in the
+  config file, checked as `cronos config set` checks it, and uses it for
+  the rest of the session, so `:set default_currency NPR` makes new
+  Clients start in NPR. A command that fails, such as an unknown one or an
+  invalid value, shows why beside it and stays to be fixed. Each pane keeps its search, archived
   toggle and add and edit forms, which open as a popup over the layout.
   **Visual mode** selects several Clients or Projects at once, a range
   with `V` or row by row with `space`, filled in so they stand apart from
@@ -135,6 +142,7 @@ built once in its final home.
 | TUI popups for forms, warnings and errors      | Done    |
 | TUI status bar messages that clear themselves  | Done    |
 | TUI visual mode for bulk actions               | Done    |
+| TUI command line (`:q`, `:set`)                | Done    |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
 | Rate Snapshots on tracked time                 | Later   |
@@ -183,8 +191,8 @@ one, which stops working.
 
 ## Configuration
 
-Preferences live in `~/.config/cronos/config.toml`, edited by hand or with
-`cronos config set`. Values written by hand are checked the same way, and
+Preferences live in `~/.config/cronos/config.toml`, edited by hand, with
+`cronos config set`, or with `:set` in the TUI. Values written by hand are checked the same way, and
 `cronos` stops with an error naming the bad setting until it is fixed. Settings
 only fill in defaults for new items and choose how things look; changing a
 setting never changes existing data. The database
@@ -206,19 +214,31 @@ run only.
 The hint bar at the bottom of the TUI is one line: the mode, a few of the
 focused pane's keys, and `? help`. The mode is `NORMAL` when keys are
 commands, `VISUAL (n)` while `n` rows are selected, when they act on those
-rows, `FILTER` while typing a search and `INSERT` while a form is open; in
-the last two, keys are text. A confirmation dialog (including a
+rows, `FILTER` while typing a search, `INSERT` while a form is open and
+`COMMAND` on the command line; in the last three, keys are text. A confirmation dialog (including a
 warning), an error popup, or the help popup shows its own keys instead.
 
 | Key            | Action |
 | -------------- | ------ |
 | `?`            | Show every key for the focused pane in a popup (`?` or `esc` closes it) |
+| `:`            | Open the command line, in `NORMAL` mode only (see below) |
 | `esc`          | Close the innermost layer: the popup, form or dialog, then the selection, then the search. It never quits |
 | `q`            | Quit, in `NORMAL` mode only (it types a letter in a form or search, and does nothing in a popup or dialog) |
 | `ctrl+c`       | Quit, always |
 | `1` / `2` / `3` | Focus Clients, Projects or Entries |
 | `tab` / `shift+tab` | Focus the next or previous pane (in a form, `tab` moves between fields instead) |
 | `h` / `l`      | Focus the left or right column, landing on the pane last used there |
+
+### Command line
+
+`:` opens the command line in the hint bar. `enter` runs the command and
+`esc` cancels it; `enter` on an empty line just closes it. A command that
+fails shows why beside it and stays open, with what was typed, to fix.
+
+| Command               | What it does                                  |
+| --------------------- | --------------------------------------------- |
+| `:q`, `:quit`         | Quit                                          |
+| `:set <key> <value>`  | Change a setting (see Configuration), saving it to the config file and using it for new items from now on |
 
 ### Lists
 

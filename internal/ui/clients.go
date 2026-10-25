@@ -82,11 +82,11 @@ type saveClientMsg struct {
 	confirmed bool
 }
 
-func newClientsPane(svc *service.Service, defaultCurrency string) clientsPane {
+func newClientsPane(svc *service.Service) clientsPane {
 	search := textinput.New()
 	search.Prompt = "/"
 	search.Placeholder = "name or slug"
-	t := clientsPane{svc: svc, defaultCurrency: defaultCurrency, search: search}
+	t := clientsPane{svc: svc, search: search}
 	t.reload(0)
 	return t
 }

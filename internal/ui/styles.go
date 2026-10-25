@@ -22,10 +22,11 @@ var (
 	// in any theme. Its strip is drawn by Model.stripStyles.
 	modeStyle  = lipgloss.NewStyle().Bold(true).Reverse(true).Padding(0, 1)
 	modeStyles = [...]lipgloss.Style{
-		normalMode: modeStyle.Foreground(accentColor),
-		visualMode: modeStyle.Foreground(lipgloss.Cyan),
-		filterMode: modeStyle.Foreground(lipgloss.Yellow),
-		insertMode: modeStyle.Foreground(lipgloss.Green),
+		normalMode:  modeStyle.Foreground(accentColor),
+		visualMode:  modeStyle.Foreground(lipgloss.Cyan),
+		filterMode:  modeStyle.Foreground(lipgloss.Yellow),
+		insertMode:  modeStyle.Foreground(lipgloss.Green),
+		commandMode: modeStyle.Foreground(lipgloss.Blue),
 	}
 
 	// popupStyle boxes the help popup and the add and edit forms.

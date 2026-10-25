@@ -55,7 +55,7 @@ func runCLIWithStdin(t *testing.T, dbPath, input string, terminal bool, args ...
 		Stderr:          &stderr,
 		DBPath:          r.dbPath,
 		ConfigPath:      r.configPath,
-		RunTUI: func(*service.Service, config.Config) error {
+		RunTUI: func(*service.Service, config.Config, string) error {
 			r.tuiRuns++
 			return nil
 		},
