@@ -118,6 +118,14 @@ built once in its final home.
   Projects, and ending that narrowing hides them again unless they were
   already shown. A narrowed pane with nothing in it
   says what it is narrowed to and that `x` clears it.
+  **Small terminals** get a smaller layout, which follows every resize
+  and keeps focus and each list's cursor. Below 100 columns the left
+  column is an accordion: the pane focused there last is expanded and the
+  other collapsed to its title, and the right column shows Detail below
+  Entries' title while the left column has focus, or Entries alone while
+  Entries has focus. Below 60 columns only the focused pane is shown, between the
+  status and hint bars. Below 40×10 Cronos only says the terminal is too
+  small, and what size it needs, and ignores every key but `ctrl+c`.
 - **The database** is created automatically on first run, and a config file
   holds preferences.
 
@@ -143,6 +151,7 @@ built once in its final home.
 | TUI status bar messages that clear themselves  | Done    |
 | TUI visual mode for bulk actions               | Done    |
 | TUI command line (`:q`, `:set`)                | Done    |
+| TUI layout for narrow and small terminals      | Done    |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
 | Rate Snapshots on tracked time                 | Later   |
