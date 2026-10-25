@@ -77,7 +77,7 @@ func TestClickingARowMovesTheCursorToIt(t *testing.T) {
 
 	u.click("Globex")
 
-	u.assertRow("> Globex")
+	u.assertRow("▌ Globex")
 	u.assertShows("4 of 4")
 	u.assertFocus("Clients")
 }
@@ -88,17 +88,20 @@ func TestClickingARowInAnotherPaneFocusesItAndMovesTheCursor(t *testing.T) {
 	u.click("Portal")
 
 	u.assertFocus("Projects")
-	u.assertRow("> Portal")
+	u.assertRow("▌ Portal")
 	u.assertShows("1 of 4", "2 of 3")
 }
 
-func TestClickingAHeaderOrBelowTheRowsKeepsTheCursor(t *testing.T) {
+func TestClickingTheRuleOrBelowTheRowsKeepsTheCursor(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t)).press("2", "j")
 
-	u.click("NAME")
-	u.assertShows("2 of 3")
+	x, y := u.locate("│ ───")
+	u.m, u.cmd = u.m.Update(tea.MouseClickMsg{X: x + 4, Y: y, Button: tea.MouseLeft})
+	u.assertShows("1 of 4")
+	u.assertFocus("Clients")
 
-	_, y := u.locate("> Portal")
+	u.press("2")
+	_, y = u.locate("▌ Portal")
 	u.m, u.cmd = u.m.Update(tea.MouseClickMsg{X: 3, Y: y + 3, Button: tea.MouseLeft})
 	u.assertShows("2 of 3")
 	u.assertFocus("Projects")
@@ -109,7 +112,7 @@ func TestClickingARowOfAScrolledListMovesTheCursorToThatRow(t *testing.T) {
 
 	u.click("Client 25")
 
-	u.assertRow("> Client 25")
+	u.assertRow("▌ Client 25")
 	u.assertShows("27 of 32")
 }
 
@@ -163,7 +166,7 @@ func TestClicksLandOnTheOnlyPaneShownInANarrowTerminal(t *testing.T) {
 	u.click("Portal")
 
 	u.assertFocus("Projects")
-	u.assertRow("> Portal")
+	u.assertRow("▌ Portal")
 }
 
 func TestTheMouseDoesNothingWhileKeysAreText(t *testing.T) {
@@ -208,12 +211,12 @@ func TestClickingARowBelowTheSearchLineMovesTheCursorToIt(t *testing.T) {
 
 	u.press("/").typeText("Client 1").press("enter")
 	u.click("Client 15")
-	u.assertRow("> Client 15")
+	u.assertRow("▌ Client 15")
 	u.assertFocus("Clients")
 
 	u.press("2", "/").typeText("Project 2").press("enter")
 	u.click("Project 24")
-	u.assertRow("> Project 24")
+	u.assertRow("▌ Project 24")
 	u.assertFocus("Projects")
 }
 
@@ -224,7 +227,7 @@ func TestTheWheelScrollsClientsWhileAnotherPaneHasFocus(t *testing.T) {
 
 	u.assertFocus("Projects")
 	u.assertHides("Client 04 ")
-	u.assertShows("> Client 05", "7 of 32", "1 of 30")
+	u.assertShows("▌ Client 05", "7 of 32", "1 of 30")
 }
 
 func TestTheWheelOverACollapsedPaneDoesNothing(t *testing.T) {

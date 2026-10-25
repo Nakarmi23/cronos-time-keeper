@@ -154,20 +154,20 @@ func TestListsFitBesideTheWideEntriesPane(t *testing.T) {
 	u := start(t, svc)
 
 	u.press(".")
-	u.assertRow("Initech", "USD", "archived")
+	u.assertRow("◌ Initech")
 	u.press("2", ".")
-	u.assertRow("Portal", "Initech", "archived")
+	u.assertRow("◌ Portal", "Initech")
 }
 
 func TestLongRowsAreCutOffInsideTheirPane(t *testing.T) {
 	svc := newService(t)
-	c := mustCreateClient(t, svc, service.NewClient{Name: "Initech Holdings International", Currency: "USD"})
+	c := mustCreateClient(t, svc, service.NewClient{Name: "Initech Holdings International Group", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Customer Self-Service Portal", ClientID: c.ID})
 	u := start(t, svc)
 
-	u.assertRow("Initech Holdings International", "…", "││")
+	u.assertRow("Initech Holdings Inter", "…", "││")
 	u.press("2")
-	u.assertRow("Customer Self-Service Portal", "…", "││")
+	u.assertRow("Customer Self-", "…", "Initech Hold…", "││")
 }
 
 func TestDotTogglesArchivedItemsAndVDoesNot(t *testing.T) {
@@ -182,12 +182,12 @@ func TestDotTogglesArchivedItemsAndVDoesNot(t *testing.T) {
 	u.press("v")
 	u.assertHides("Initech")
 	u.press(".")
-	u.assertRow("Initech", "USD", "archived")
+	u.assertRow("◌ Initech")
 	u.press(".")
 	u.assertHides("Initech")
 
 	u.press("2", "v")
 	u.assertHides("Portal")
 	u.press(".")
-	u.assertRow("Portal", "Initech", "archived")
+	u.assertRow("◌ Portal", "Initech")
 }

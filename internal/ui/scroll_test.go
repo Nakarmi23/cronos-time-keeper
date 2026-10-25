@@ -149,38 +149,19 @@ func TestAGLeftPendingIsForgottenWhenFocusMoves(t *testing.T) {
 	u.assertShows("4 of 32")
 }
 
-func TestColumnsKeepTheirWidthWhileScrolling(t *testing.T) {
-	svc := thirtyClients(t)
-	mustCreateClient(t, svc, service.NewClient{Name: "Client 31 Longer", Currency: "USD"})
-	u := start(t, svc)
-	header := u.lineWith("NAME", "CURRENCY")
+func TestTheRuleScrollsAwayWithThePinnedRows(t *testing.T) {
+	u := start(t, thirtyClients(t))
+	u.assertShows("│ ───")
 
 	u.press("G")
 
-	if got := u.lineWith("NAME", "CURRENCY"); got != header {
-		t.Errorf("header moved while scrolling:\n%s\n%s", header, got)
-	}
+	u.assertHides("│ ───")
+	u.assertRow("▌ Client 30")
 }
 
 // rowsShown counts the list rows on screen whose name starts with prefix,
 // selected or not, leaving out the same name in the Detail pane.
 func (u *tui) rowsShown(prefix string) int {
 	s := u.screen()
-	return strings.Count(s, "│   "+prefix) + strings.Count(s, "│ > "+prefix)
-}
-
-// lineWith is the first line of the screen that shows every one of want.
-func (u *tui) lineWith(want ...string) string {
-	u.t.Helper()
-	for _, line := range strings.Split(u.screen(), "\n") {
-		found := true
-		for _, w := range want {
-			found = found && strings.Contains(line, w)
-		}
-		if found {
-			return line
-		}
-	}
-	u.t.Fatalf("no line shows %q:\n%s", want, u.screen())
-	return ""
+	return strings.Count(s, "│   "+prefix) + strings.Count(s, "│ ▌ "+prefix)
 }

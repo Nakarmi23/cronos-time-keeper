@@ -165,9 +165,9 @@ func (m Model) screen() string {
 		content func(width, height int) string
 	}{
 		{l.clients, "[1] Clients", m.clients.position(), m.focus == clientsPaneID,
-			func(width, _ int) string { return m.clients.View(width) }},
+			func(width, _ int) string { return m.clients.View(width, m.stripColor) }},
 		{l.projects, m.projects.narrowing.breadcrumb("[2] Projects"), m.projects.position(), m.focus == projectsPaneID,
-			func(width, _ int) string { return m.projects.View(width) }},
+			func(width, _ int) string { return m.projects.View(width, m.stripColor) }},
 		{l.entries, m.entries.narrowing.breadcrumb("[3] Entries"), "", m.focus == entriesPaneID,
 			func(width, _ int) string { return m.entries.View(width) }},
 		{l.detail, "Detail", "", false, m.detail},

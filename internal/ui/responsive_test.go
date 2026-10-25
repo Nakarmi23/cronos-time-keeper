@@ -104,12 +104,12 @@ func TestResizingKeepsFocusAndTheCursor(t *testing.T) {
 		}
 		u.assertFocus("Projects")
 		u.assertShows("2 of 3")
-		u.assertRow("> Portal")
+		u.assertRow("▌ Portal")
 	}
 
 	u.press("1")
 	u.assertShows("3 of 4")
-	u.assertRow("> Acme")
+	u.assertRow("▌ Acme")
 }
 
 func TestTinyTerminalIgnoresKeysItCannotShow(t *testing.T) {
