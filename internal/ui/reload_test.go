@@ -94,3 +94,24 @@ func TestTickKeepsAVisualRangeOnTheSameRows(t *testing.T) {
 	u.assertMarked("Acme", "Globex")
 	u.assertUnmarked("Aardvark")
 }
+
+func TestAProjectWriteLeavesClientsAsTheyWere(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+	mustCreateClient(t, u.svc, service.NewClient{Name: "Initech", Currency: "USD"})
+
+	u.press("2", "a")
+	u.assertShows("Archived project")
+	u.assertHides("Initech")
+
+	u.tick()
+	u.assertShows("Initech")
+}
+
+func TestAClientWriteReloadsProjectsAtOnce(t *testing.T) {
+	u := startOnFirstClient(t, twoClientsAndPersonal(t))
+
+	u.press("a", "2")
+
+	u.assertShows(`Archived client "Acme"`, "Portal")
+	u.assertHides("Site")
+}

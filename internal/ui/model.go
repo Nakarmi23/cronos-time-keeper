@@ -291,7 +291,7 @@ func (m Model) focusOn(p pane) Model {
 }
 
 // updateFocused passes msg to the focused pane, opens any dialog it asks
-// for, and reloads the other pane when it changed what they both list.
+// for, and fetches again what a write in it may have changed.
 func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch m.focus {
@@ -317,9 +317,9 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 			m.dialog, m.projects.asking = m.projects.asking, nil
 		}
 		if m.projects.changed {
+			// Clients lists only Client names, which no Project write
+			// changes, so only Detail's preview needs fetching again.
 			m.projects.changed, m.clientProjectsOf = false, 0
-			c, _ := m.clients.selected()
-			m.clients.reload(c.ID)
 			m.refreshEntries()
 		}
 		if n := m.projects.narrow; n != nil {
