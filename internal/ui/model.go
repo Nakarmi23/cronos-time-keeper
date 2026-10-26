@@ -66,7 +66,7 @@ type Model struct {
 	helpOpen   bool           // whether the help popup is open, taking every key
 	alert      *alert         // open over everything, taking every key
 	command    *commandLine   // open in the hint bar, taking every key
-	notices    []notice       // the root model's own, delivered with the panes'
+	notices    []notice       // gathered from the panes and the root model, until delivered
 	message    statusMessage  // news in the status bar, until its timer clears it
 	// stripColor is the hint bar's strip, the terminal's background a
 	// little faded towards its text, once the terminal says what that
@@ -89,10 +89,13 @@ func New(svc *service.Service, cfg config.Config, configPath string) Model {
 	m := Model{
 		cfg:        cfg,
 		configPath: configPath,
-		clients:    newClientsPane(svc),
-		projects:   newProjectsPane(svc),
 		svc:        svc,
 	}
+	var err error
+	m.clients, err = newClientsPane(svc)
+	m.noteErr(err)
+	m.projects, err = newProjectsPane(svc)
+	m.noteErr(err)
 	m.applyConfig()
 	m.previewClientProjects()
 	return m
@@ -132,7 +135,7 @@ func (m *Model) previewClientProjects() {
 	}
 	preview, err := m.svc.PreviewClientProjects(context.Background(), c.ID, maxDetailProjects)
 	if err != nil {
-		m.clients.notices = append(m.clients.notices, notice{err.Error(), noticeError})
+		m.noteErr(err)
 		preview = service.ClientProjectsPreview{}
 	}
 	m.clientProjects, m.clientProjectsOf = preview, c.ID
@@ -290,50 +293,65 @@ func (m Model) focusOn(p pane) Model {
 	return m
 }
 
-// updateFocused passes msg to the focused pane, opens any dialog it asks
-// for, and fetches again what a write in it may have changed.
+// updateFocused passes msg to the focused pane and applies the effects
+// its update returns.
 func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
-	var cmd tea.Cmd
+	var (
+		cmd tea.Cmd
+		e   effects
+	)
 	switch m.focus {
 	case clientsPaneID:
-		m.clients, cmd = m.clients.Update(msg)
-		if m.clients.asking != nil {
-			m.dialog, m.clients.asking = m.clients.asking, nil
-		}
-		if m.clients.changed {
-			m.clients.changed, m.clientProjectsOf = false, 0
-			p, _ := m.projects.selected()
-			m.projects.reload(p.ID)
-			m.refreshEntries()
-		}
-		if n := m.clients.narrow; n != nil {
-			m.clients.narrow = nil
-			m.projects.narrowTo(*n)
-			m.entries.narrowing = *n
-		}
+		m.clients, cmd, e = m.clients.Update(msg)
 	case projectsPaneID:
-		m.projects, cmd = m.projects.Update(msg)
-		if m.projects.asking != nil {
-			m.dialog, m.projects.asking = m.projects.asking, nil
-		}
-		if m.projects.changed {
-			// Clients lists only Client names, which no Project write
-			// changes, so only Detail's preview needs fetching again.
-			m.projects.changed, m.clientProjectsOf = false, 0
-			m.refreshEntries()
-		}
-		if n := m.projects.narrow; n != nil {
-			m.projects.narrow = nil
-			m.entries.narrowing = *n
-		}
-		if m.projects.cleared {
-			m.projects.cleared = false
-			m.entries.narrowing = narrowing{}
-		}
+		m.projects, cmd, e = m.projects.Update(msg)
 	case entriesPaneID:
-		m.entries, cmd = m.entries.Update(msg)
+		m.entries, cmd, e = m.entries.Update(msg)
 	}
+	m.apply(m.focus, e)
 	return m, cmd
+}
+
+// apply carries out the effects of an update of the pane from: it gathers
+// the notices, opens the dialog asked for, fetches again what a write may
+// have changed, and narrows the panes the narrowing reaches.
+func (m *Model) apply(from pane, e effects) {
+	m.notices = append(m.notices, e.notices...)
+	if e.ask != nil {
+		m.dialog = e.ask
+	}
+	switch e.wrote {
+	case wroteClients:
+		m.clientProjectsOf = 0
+		p, _ := m.projects.selected()
+		m.noteErr(m.projects.reload(p.ID))
+		m.refreshEntries()
+	case wroteProjects:
+		// Clients lists only Client names, which no Project write changes,
+		// so only Detail's preview needs fetching again.
+		m.clientProjectsOf = 0
+		m.refreshEntries()
+	}
+	m.narrow(from, e.narrow)
+}
+
+// narrow changes the narrowing as the pane from asks: a Client narrows
+// Projects and Entries, a Project narrows Entries only, clearing in
+// Projects clears both, and widening affects only Entries.
+func (m *Model) narrow(from pane, intent narrowIntent) {
+	switch {
+	case from == clientsPaneID && (intent.act == narrowIn || intent.act == clearNarrowing):
+		// The zero narrowing, on clearing, lets everything through.
+		m.noteErr(m.projects.narrowTo(intent.to))
+		m.entries.narrowing = intent.to
+	case from == projectsPaneID && intent.act == narrowIn:
+		m.entries.narrowing = intent.to
+	case from == projectsPaneID && intent.act == clearNarrowing:
+		m.noteErr(m.projects.clearNarrowing())
+		m.entries.narrowing = narrowing{}
+	case from == entriesPaneID && intent.act == widenNarrowing:
+		m.entries.narrowing = m.entries.narrowing.widen()
+	}
 }
 
 // refreshEntries fetches what Entries is narrowed to again, after Clients
@@ -341,10 +359,17 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 func (m *Model) refreshEntries() {
 	n, err := m.entries.narrowing.refresh(m.svc)
 	if err != nil {
-		m.projects.notices = append(m.projects.notices, notice{err.Error(), noticeError})
+		m.noteErr(err)
 		return
 	}
 	m.entries.narrowing = n
+}
+
+// noteErr adds err, if any, to the notices to deliver.
+func (m *Model) noteErr(err error) {
+	if err != nil {
+		m.notices = append(m.notices, notice{err.Error(), noticeError})
+	}
 }
 
 func (m Model) View() tea.View {

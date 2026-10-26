@@ -12,9 +12,9 @@ import (
 )
 
 // confirmDialog asks a yes-or-no question in a box over the screen, with a
-// Cancel button and a button for the action. A pane opens one by setting its
-// asking field; the root model then shows it and sends it every key until it
-// is answered. The answer goes back to the pane as its yes or no message.
+// Cancel button and a button for the action. A pane opens one by returning
+// it in its effects; the root model then shows it and sends it every key
+// until it is answered. The answer goes back to the pane as its yes or no message.
 //
 // Cancel has focus when the dialog opens, so pressing enter straight away
 // is safe. y and n are shortcuts for the two buttons.

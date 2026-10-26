@@ -22,11 +22,12 @@ func (t entriesPane) inputMode() inputMode {
 	return normalMode
 }
 
-func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd) {
+func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
+	var e effects
 	if press, ok := msg.(tea.KeyPressMsg); ok && key.Matches(press, keys.clearNarrowing) {
-		t.narrowing = t.narrowing.widen()
+		e.narrow = narrowIntent{act: widenNarrowing}
 	}
-	return t, nil
+	return t, nil, e
 }
 
 // shortHelp is the few keys most worth showing in the hint bar.

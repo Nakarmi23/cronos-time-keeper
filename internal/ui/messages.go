@@ -20,7 +20,7 @@ const (
 )
 
 // notice is a line telling the user what their last action did. A pane
-// leaves its notices for the root model, which shows news in the status
+// returns its notices to the root model, which shows news in the status
 // bar, and warnings and errors in an alert. Warnings about a change not
 // yet made are asked about instead, as a confirmDialog; an alert's are
 // about what was already done, such as the items a bulk action couldn't
@@ -83,12 +83,12 @@ func (a alert) View(width int) string {
 	))
 }
 
-// deliverNotices takes the notices the panes left and shows them: news in
-// the status bar, starting the timer that clears it, and warnings and
-// errors in an alert, added to any already open.
+// deliverNotices takes the notices gathered since the last update and
+// shows them: news in the status bar, starting the timer that clears it,
+// and warnings and errors in an alert, added to any already open.
 func (m *Model) deliverNotices() tea.Cmd {
-	notices := slices.Concat(m.notices, m.clients.notices, m.projects.notices)
-	m.notices, m.clients.notices, m.projects.notices = nil, nil, nil
+	notices := m.notices
+	m.notices = nil
 	var news []string
 	for _, n := range notices {
 		if n.kind == noticeInfo {
