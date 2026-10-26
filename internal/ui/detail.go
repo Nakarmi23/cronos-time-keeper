@@ -23,7 +23,7 @@ const entriesDetailHint = "Select a Client in [1] or a Project in [2] to see its
 func (m Model) detail(width, height int) string {
 	switch m.focus {
 	case clientsPaneID:
-		if c, ok := m.clients.selected(); ok {
+		if c, ok := m.track.clients.selected(); ok {
 			return detailCard{
 				name: c.Name, kind: "Client", slug: c.Slug, id: c.ID,
 				fields: []field{
@@ -33,11 +33,11 @@ func (m Model) detail(width, height int) string {
 					{label: "Created", value: m.formatTime(c.CreatedAt)},
 				},
 				notes:    c.Notes,
-				projects: &m.clientProjects,
+				projects: &m.track.preview,
 			}.render(width, height)
 		}
 	case projectsPaneID:
-		if p, ok := m.projects.selected(); ok {
+		if p, ok := m.track.projects.selected(); ok {
 			client, billable := "Personal", "no"
 			if !p.Personal() {
 				client = p.Client.Name
@@ -100,7 +100,7 @@ func (m Model) status(archivedAt *time.Time, withClient string) field {
 
 // summary sums up what the panes list, for when no row is selected.
 func (m Model) summary() string {
-	clients, projects := len(m.clients.visible()), len(m.projects.visible())
+	clients, projects := len(m.track.clients.visible()), len(m.track.projects.visible())
 	if clients == 0 && projects == 0 {
 		return "Nothing listed. " + entriesDetailHint
 	}

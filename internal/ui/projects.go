@@ -73,20 +73,10 @@ func (t projectsPane) editing() bool {
 	return t.mode == editing
 }
 
-// reload fetches the narrowing's Client and the Projects again and keeps
-// the Project with id selected, if it is still listed. A narrowing to a
-// Client that is gone ends.
+// reload fetches the Projects again and keeps the Project with id
+// selected, if it is still listed.
 func (t *projectsPane) reload(id int64) error {
 	ctx := context.Background()
-	n, err := t.narrowing.refresh(t.svc)
-	if err != nil {
-		return err
-	}
-	if t.narrowing.on() && !n.on() {
-		t.endNarrowing()
-	} else {
-		t.narrowing = n
-	}
 	anchor := t.selection.anchorID(t.rowIDs())
 	projects, err := t.svc.ListProjects(ctx, service.ProjectFilter{IncludeArchived: t.showArchived})
 	if err != nil {
@@ -149,6 +139,16 @@ func (t *projectsPane) clearNarrowing() error {
 	p, _ := t.selected()
 	t.endNarrowing()
 	return t.reload(p.ID)
+}
+
+// renarrow takes n, the narrowing fetched again, ending the narrowing if
+// n is off, as when its Client is gone. The caller reloads.
+func (t *projectsPane) renarrow(n narrowing) {
+	if t.narrowing.on() && !n.on() {
+		t.endNarrowing()
+		return
+	}
+	t.narrowing = n
 }
 
 // endNarrowing ends the narrowing, hiding archived Projects again if it

@@ -2,8 +2,8 @@ package ui
 
 // effects is what a pane's update asks of the rest of the Track view,
 // returned next to the pane and its command. A pane says only what it did
-// and what it wants for itself; the root model decides what that means for
-// the other panes.
+// and what it wants for itself; trackData decides what that means for the
+// other panes.
 type effects struct {
 	// notices is what the update did, for the root model to show.
 	notices []notice
@@ -23,9 +23,7 @@ func noticed(text string, kind noticeKind) effects {
 
 // noteErr adds err, if any, to e's notices.
 func (e *effects) noteErr(err error) {
-	if err != nil {
-		e.notices = append(e.notices, notice{err.Error(), noticeError})
-	}
+	e.notices = noteErr(e.notices, err)
 }
 
 // written is what kind of item an update wrote.
@@ -54,7 +52,7 @@ const (
 
 // narrowIntent is how a pane wants the narrowing it picks changed: Clients
 // picks one for Projects and Entries, Projects one for Entries, and Entries
-// widens its own. The root model decides which panes it reaches.
+// widens its own. trackData decides which panes it reaches.
 type narrowIntent struct {
 	act narrowAct
 	to  narrowing // for narrowIn
