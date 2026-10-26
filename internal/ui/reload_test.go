@@ -83,6 +83,22 @@ func TestTickKeepsNarrowingAndFollowsItsRename(t *testing.T) {
 	u.assertHides("Portal Two")
 }
 
+func TestTickClearsNarrowingToAClientDeletedElsewhere(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Initech", Currency: "USD"})
+	u := startOnFirstClient(t, svc)
+	u.press("j", "j", "enter")
+	u.assertShows("[2] Projects · Initech")
+
+	if _, err := u.svc.DeleteClient(t.Context(), u.client("initech").ID); err != nil {
+		t.Fatal(err)
+	}
+	u.tick()
+
+	u.assertShows("[2] Projects ─", "[3] Entries ─", "Site", "Portal", "Blog")
+	u.assertHides("· Initech")
+}
+
 func TestTickKeepsAVisualRangeOnTheSameRows(t *testing.T) {
 	u := startOnFirstClient(t, twoClientsAndPersonal(t))
 	u.press("V", "j")

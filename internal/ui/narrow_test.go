@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
 // rowLine is the index of the screen line with a Clients or Projects row
@@ -189,4 +191,17 @@ func TestNarrowingFollowsARenamedClientAndForgetsADeletedProject(t *testing.T) {
 
 	u.press("2", "d", "y")
 	u.assertShows("[3] Entries · Globex Corp ─")
+}
+
+func TestDeletingTheNarrowedClientClearsTheNarrowing(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Initech", Currency: "USD"})
+	u := startOnFirstClient(t, svc)
+
+	u.press("j", "j", "enter")
+	u.assertShows("[2] Projects · Initech", "[3] Entries · Initech")
+
+	u.press("d", "y")
+	u.assertShows(`Deleted client "Initech"`, "[2] Projects ─", "[3] Entries ─", "Site", "Portal", "Blog")
+	u.assertHides("· Initech")
 }
