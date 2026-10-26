@@ -369,6 +369,16 @@ func (s *Service) ListClients(ctx context.Context, f ClientFilter) ([]Client, er
 	return clients, nil
 }
 
+// HasArchivedClients reports whether any Client is archived, reading at
+// most one row.
+func (s *Service) HasArchivedClients(ctx context.Context) (bool, error) {
+	var has bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM clients WHERE archived_at IS NOT NULL)`).Scan(&has); err != nil {
+		return false, fmt.Errorf("check archived clients: %w", err)
+	}
+	return has, nil
+}
+
 const clientColumns = `id, name, slug, currency, default_rate, notes, archived_at, created_at, updated_at`
 
 func scanClients(rows *sql.Rows) ([]Client, error) {

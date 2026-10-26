@@ -20,6 +20,10 @@ import (
 // which is SQLite's own driver with each connection's queries counted.
 var queries atomic.Int64
 
+// rowsRead counts the rows read from queries run through the
+// "sqlite-counting" driver.
+var rowsRead atomic.Int64
+
 // statements records the SQL of every statement run through the
 // "sqlite-counting" driver, queries or not.
 var statements struct {
@@ -52,14 +56,30 @@ func (d countingDriver) Open(name string) (driver.Conn, error) {
 	return countingConn{conn}, nil
 }
 
-// countingConn counts its queries and records every statement. Statements
-// that are not queries go through Prepare, which it leaves uncounted.
+// countingConn counts its queries and the rows read from them, and records
+// every statement. Statements that are not queries go through Prepare,
+// which it leaves uncounted.
 type countingConn struct{ driver.Conn }
 
 func (c countingConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
 	queries.Add(1)
 	recordStatement(query)
-	return c.Conn.(driver.QueryerContext).QueryContext(ctx, query, args)
+	rows, err := c.Conn.(driver.QueryerContext).QueryContext(ctx, query, args)
+	if err != nil {
+		return nil, err
+	}
+	return countingRows{rows}, nil
+}
+
+// countingRows counts each row read from it.
+type countingRows struct{ driver.Rows }
+
+func (r countingRows) Next(dest []driver.Value) error {
+	if err := r.Rows.Next(dest); err != nil {
+		return err
+	}
+	rowsRead.Add(1)
+	return nil
 }
 
 func (c countingConn) Prepare(query string) (driver.Stmt, error) {
@@ -142,6 +162,62 @@ func TestProjectReadsRunOneQueryWhateverTheClients(t *testing.T) {
 	}); n != 1 {
 		t.Errorf("reading a Project by ID ran %d queries, want 1", n)
 	}
+}
+
+// countRows is how many rows read reads from its queries.
+func countRows(t *testing.T, read func() error) int64 {
+	t.Helper()
+	before := rowsRead.Load()
+	if err := read(); err != nil {
+		t.Fatal(err)
+	}
+	return rowsRead.Load() - before
+}
+
+func TestArchivedChecksReadOneRowWhateverIsArchived(t *testing.T) {
+	ctx := context.Background()
+	svc, err := service.OpenWithDriver("sqlite-counting", filepath.Join(t.TempDir(), "cronos.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { svc.Close() })
+
+	var clients []service.Client
+	for _, name := range []string{"Acme", "Globex", "Initech"} {
+		c := mustCreateClient(t, svc, service.NewClient{Name: name, Currency: "USD"})
+		mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: c.ID})
+		mustCreateProject(t, svc, service.NewProject{Name: "Support", ClientID: c.ID})
+		clients = append(clients, c)
+	}
+
+	checks := []struct {
+		name string
+		has  func(context.Context) (bool, error)
+	}{
+		{"HasArchivedClients", svc.HasArchivedClients},
+		{"HasArchivedProjects", svc.HasArchivedProjects},
+	}
+	assertChecks := func(when string, want bool) {
+		t.Helper()
+		for _, tc := range checks {
+			var has bool
+			if n := countRows(t, func() (err error) {
+				has, err = tc.has(ctx)
+				return err
+			}); n > 1 {
+				t.Errorf("%s %s read %d rows, want at most 1", tc.name, when, n)
+			}
+			if has != want {
+				t.Errorf("%s %s = %v, want %v", tc.name, when, has, want)
+			}
+		}
+	}
+
+	assertChecks("with nothing archived", false)
+	for _, c := range clients {
+		mustArchiveClient(t, svc, c.ID)
+	}
+	assertChecks("with everything archived", true)
 }
 
 // statementsRun is the SQL of every statement run returns.
