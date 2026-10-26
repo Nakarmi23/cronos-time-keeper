@@ -20,8 +20,8 @@ func tick() tea.Cmd {
 	return tea.Tick(tickInterval, func(time.Time) tea.Msg { return TickMsg{} })
 }
 
-// reloadIfChanged reloads the panes if the data changed since the last
-// tick, keeping each on the item it had selected, where that is still
+// reloadIfChanged reloads the panes if the data changed elsewhere since the
+// last tick, keeping each on the item it had selected, where that is still
 // listed. An error is shown once, not on every tick until it clears.
 func (m *Model) reloadIfChanged() {
 	changed, err := m.svc.DataChanged(context.Background())

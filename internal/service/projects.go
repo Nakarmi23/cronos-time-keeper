@@ -139,7 +139,7 @@ func SuggestProjectSlug(name string) string {
 
 func (s *Service) insertProject(ctx context.Context, p Project) (int64, error) {
 	clientID, currency := p.ownerColumns()
-	res, err := s.db.ExecContext(ctx, `
+	res, err := s.exec(ctx, `
 		INSERT INTO projects (name, name_key, slug, client_id, currency, rate, billable, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.Name, nameKey(p.Name), p.Slug, clientID, currency, nullableRate(p.Rate), p.Billable,
@@ -299,7 +299,7 @@ func (s *Service) updateProject(ctx context.Context, id int64, ch ProjectChanges
 	if !commit {
 		return p, warnings, nil
 	}
-	if err := tx.Commit(); err != nil {
+	if err := s.commit(ctx, tx); err != nil {
 		return Project{}, nil, fmt.Errorf("update project: %w", err)
 	}
 	return p, warnings, nil
@@ -517,7 +517,7 @@ func (s *Service) ArchiveProject(ctx context.Context, id int64) (Project, error)
 	now := time.Now().UTC().Truncate(time.Second)
 	p.ArchivedAt, p.UpdatedAt = &now, now
 
-	if _, err := s.db.ExecContext(ctx, `UPDATE projects SET archived_at = ?, updated_at = ? WHERE id = ?`,
+	if _, err := s.exec(ctx, `UPDATE projects SET archived_at = ?, updated_at = ? WHERE id = ?`,
 		formatTime(now), formatTime(now), p.ID); err != nil {
 		return Project{}, fmt.Errorf("archive project: %w", err)
 	}
@@ -549,7 +549,7 @@ func (s *Service) RestoreProject(ctx context.Context, id int64) (Project, error)
 		formatTime(now), p.ID); err != nil {
 		return Project{}, fmt.Errorf("restore project: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := s.commit(ctx, tx); err != nil {
 		return Project{}, fmt.Errorf("restore project: %w", err)
 	}
 	return p, nil
@@ -585,7 +585,7 @@ func (s *Service) DeleteProject(ctx context.Context, id int64) (Project, error) 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM projects WHERE id = ?`, p.ID); err != nil {
 		return Project{}, fmt.Errorf("delete project: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := s.commit(ctx, tx); err != nil {
 		return Project{}, fmt.Errorf("delete project: %w", err)
 	}
 	return p, nil
