@@ -225,7 +225,7 @@ func (s *Service) updateClient(ctx context.Context, id int64, ch ClientChanges, 
 // number as keepRateNumber does and warning about each.
 func keepProjectRateNumbers(ctx context.Context, tx *sql.Tx, clientID int64, from, to string) ([]Warning, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, name, rate FROM projects
-		WHERE client_id = ? AND rate IS NOT NULL ORDER BY name_key, id`, clientID)
+		WHERE ifnull(client_id, 0) = ? AND rate IS NOT NULL ORDER BY name_key, id`, clientID)
 	if err != nil {
 		return nil, err
 	}
@@ -479,7 +479,7 @@ func (s *Service) ArchiveClient(ctx context.Context, id int64) (Client, int, err
 		return Client{}, 0, fmt.Errorf("archive client: %w", err)
 	}
 	n, err := execCount(ctx, tx, `UPDATE projects SET archived_at = ?, archived_with_client = 1, updated_at = ?
-		WHERE client_id = ? AND archived_at IS NULL`, formatTime(now), formatTime(now), c.ID)
+		WHERE ifnull(client_id, 0) = ? AND archived_at IS NULL`, formatTime(now), formatTime(now), c.ID)
 	if err != nil {
 		return Client{}, 0, fmt.Errorf("archive client: %w", err)
 	}
@@ -512,7 +512,7 @@ func (s *Service) RestoreClient(ctx context.Context, id int64) (Client, int, err
 		return Client{}, 0, fmt.Errorf("restore client: %w", err)
 	}
 	n, err := execCount(ctx, tx, `UPDATE projects SET archived_at = NULL, archived_with_client = 0, updated_at = ?
-		WHERE client_id = ? AND archived_with_client = 1`, formatTime(now), c.ID)
+		WHERE ifnull(client_id, 0) = ? AND archived_with_client = 1`, formatTime(now), c.ID)
 	if err != nil {
 		return Client{}, 0, fmt.Errorf("restore client: %w", err)
 	}
@@ -539,7 +539,7 @@ func (s *Service) DeleteClient(ctx context.Context, id int64) (Client, error) {
 		return Client{}, err
 	}
 	var projects int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM projects WHERE client_id = ?`, c.ID).Scan(&projects); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM projects WHERE ifnull(client_id, 0) = ?`, c.ID).Scan(&projects); err != nil {
 		return Client{}, fmt.Errorf("delete client: %w", err)
 	}
 	if projects > 0 {
