@@ -37,8 +37,8 @@ type projectsPane struct {
 	// asking is a question for the root model to put to the user, as on
 	// clientsPane.
 	asking *confirmDialog
-	// changed tells the root model that Projects were written, as on
-	// clientsPane.
+	// changed tells the root model that Projects were written, so Detail
+	// and Entries need fetching again.
 	changed bool
 	// narrow asks the root model to narrow Entries to this.
 	narrow *narrowing

@@ -375,3 +375,15 @@ func TestDetailShowsWhetherAClientOrProjectIsArchived(t *testing.T) {
 	u.assertDetail(on(blog.ArchivedAt))
 	u.assertDetailHides("with Acme")
 }
+
+func TestDetailProjectsFollowAProjectAddedOrDeleted(t *testing.T) {
+	u := startOnFirstClient(t, twoClientsAndPersonal(t))
+
+	u.press("2", "n").typeText("Docs").press("tab", "tab", "right", "enter", "1")
+	u.assertDetail("Docs")
+	u.assertDetail("Site")
+
+	u.press("2", "/").typeText("Site").press("enter", "d", "y", "esc", "1")
+	u.assertDetail("Docs")
+	u.assertDetailHides("Site")
+}
