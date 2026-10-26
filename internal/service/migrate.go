@@ -46,6 +46,10 @@ var schemaMigrations = []string{
 	// archiving, so restoring the Client brings back only those Projects.
 	`ALTER TABLE projects ADD COLUMN archived_with_client INTEGER NOT NULL DEFAULT 0
 		CHECK (archived_with_client = 0 OR archived_at IS NOT NULL)`,
+	// 4: an index on the case-folded name alone, for finding a Project by
+	// name whatever its Client. Within a Client, queries match
+	// projects_name_key's ifnull(client_id, 0) instead.
+	`CREATE INDEX projects_name ON projects (name_key)`,
 }
 
 // migrate applies every migration newer than the database's schema version,

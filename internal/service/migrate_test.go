@@ -3,6 +3,7 @@ package service
 import (
 	"database/sql"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	_ "modernc.org/sqlite"
@@ -89,5 +90,47 @@ func TestMigrateRejectsNewerSchema(t *testing.T) {
 
 	if err := migrate(db, []string{`SELECT 1`}); err == nil {
 		t.Error("migrate succeeded against a newer schema, want error")
+	}
+}
+
+func TestMigrateUpgradesAVersion3DatabaseWithProjects(t *testing.T) {
+	db := openTestDB(t)
+	if err := migrate(db, schemaMigrations[:3]); err != nil {
+		t.Fatalf("migrate to version 3: %v", err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO clients (id, name, name_key, slug, currency, created_at, updated_at)
+			VALUES (1, 'Acme', 'acme', 'acme', 'EUR', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+		INSERT INTO projects (name, name_key, slug, client_id, currency, billable, created_at, updated_at) VALUES
+			('Website', 'website', 'website', 1, NULL, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+			('Website', 'website', 'website-2', NULL, 'NPR', 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	if err := migrate(db, schemaMigrations); err != nil {
+		t.Fatalf("migrate to latest: %v", err)
+	}
+
+	var version int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+		t.Fatalf("read version: %v", err)
+	}
+	if version != len(schemaMigrations) {
+		t.Errorf("version = %d, want %d", version, len(schemaMigrations))
+	}
+	var detail string
+	if err := db.QueryRow(`EXPLAIN QUERY PLAN SELECT id FROM projects WHERE name_key = 'website'`).
+		Scan(new(int), new(int), new(int), &detail); err != nil {
+		t.Fatalf("explain: %v", err)
+	}
+	if !strings.HasPrefix(detail, "SEARCH projects") || !strings.Contains(detail, "INDEX projects_name ") {
+		t.Errorf("finding a Project by name: plan %q, want a search of projects_name", detail)
+	}
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM projects WHERE name_key = 'website'`).Scan(&n); err != nil {
+		t.Fatalf("count: %v", err)
+	}
+	if n != 2 {
+		t.Errorf("projects named website = %d, want 2", n)
 	}
 }

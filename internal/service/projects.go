@@ -336,7 +336,7 @@ func (s *Service) ResolveProject(ctx context.Context, ref string, clientID int64
 		query, args = query+`(p.slug = ? OR p.name_key = ?)`, append(args, strings.ToLower(ref), nameKey(ref))
 	}
 	if clientID != 0 {
-		query, args = query+` AND p.client_id = ?`, append(args, clientID)
+		query, args = query+` AND ifnull(p.client_id, 0) = ?`, append(args, clientID)
 	}
 	rows, err := s.db.QueryContext(ctx, query+` ORDER BY p.id`, args...)
 	if err != nil {
@@ -373,7 +373,7 @@ func (s *Service) ListProjects(ctx context.Context, f ProjectFilter) ([]Project,
 		where = append(where, `p.archived_at IS NULL`)
 	}
 	if f.ClientID != 0 {
-		where, args = append(where, `p.client_id = ?`), append(args, f.ClientID)
+		where, args = append(where, `ifnull(p.client_id, 0) = ?`), append(args, f.ClientID)
 	}
 	query := projectSelect
 	if len(where) > 0 {
