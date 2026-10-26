@@ -849,3 +849,27 @@ func TestCheckUpdateClientFailsAsUpdateClientWould(t *testing.T) {
 		t.Errorf("name = %q, want it unchanged", got.Name)
 	}
 }
+
+func TestHasArchivedClientsOnlyOnceOneIsArchived(t *testing.T) {
+	ctx := context.Background()
+	svc := newService(t)
+
+	assertHasArchived := func(when string, want bool) {
+		t.Helper()
+		got, err := svc.HasArchivedClients(ctx)
+		if err != nil {
+			t.Fatalf("HasArchivedClients: %v", err)
+		}
+		if got != want {
+			t.Errorf("HasArchivedClients %s = %v, want %v", when, got, want)
+		}
+	}
+
+	assertHasArchived("with no Clients", false)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	assertHasArchived("with only an active Client", false)
+	mustArchiveClient(t, svc, acme.ID)
+	assertHasArchived("with an archived Client", true)
+	mustRestoreClient(t, svc, acme.ID)
+	assertHasArchived("once it is restored", false)
+}

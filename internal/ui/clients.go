@@ -137,12 +137,12 @@ func (t *clientsPane) reload(id int64) {
 	t.clients = clients
 	t.hasArchived = false
 	if len(clients) == 0 && !t.showArchived {
-		all, err := t.svc.ListClients(context.Background(), service.ClientFilter{IncludeArchived: true})
+		hasArchived, err := t.svc.HasArchivedClients(context.Background())
 		if err != nil {
 			t.notices = append(t.notices, notice{err.Error(), noticeError})
 			return
 		}
-		t.hasArchived = len(all) > 0
+		t.hasArchived = hasArchived
 	}
 	for i, c := range t.visible() {
 		if c.ID == id {

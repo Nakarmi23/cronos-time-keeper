@@ -109,12 +109,12 @@ func (t *projectsPane) reload(id int64) {
 	t.projects = projects
 	t.hasArchived = false
 	if len(projects) == 0 && !t.showArchived {
-		all, err := t.svc.ListProjects(ctx, service.ProjectFilter{IncludeArchived: true})
+		hasArchived, err := t.svc.HasArchivedProjects(ctx)
 		if err != nil {
 			t.notices = append(t.notices, notice{err.Error(), noticeError})
 			return
 		}
-		t.hasArchived = len(all) > 0
+		t.hasArchived = hasArchived
 	}
 	for i, p := range t.visible() {
 		if p.ID == id {

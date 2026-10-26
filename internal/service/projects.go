@@ -390,6 +390,17 @@ func (s *Service) ListProjects(ctx context.Context, f ProjectFilter) ([]Project,
 	return projects, nil
 }
 
+// HasArchivedProjects reports whether any Project is archived, Personal
+// ones and ones archived with their Client included, reading at most one
+// row.
+func (s *Service) HasArchivedProjects(ctx context.Context) (bool, error) {
+	var has bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM projects WHERE archived_at IS NOT NULL)`).Scan(&has); err != nil {
+		return false, fmt.Errorf("check archived projects: %w", err)
+	}
+	return has, nil
+}
+
 // ClientProjectsPreview is a few of a Client's Projects, as a glimpse of
 // them, and how many it has.
 type ClientProjectsPreview struct {

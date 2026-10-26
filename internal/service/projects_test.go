@@ -1189,3 +1189,31 @@ func TestCheckUpdateProjectFailsAsUpdateProjectWould(t *testing.T) {
 		t.Errorf("err = %v, want ErrInvalidSlug", err)
 	}
 }
+
+func TestHasArchivedProjectsOnlyOnceOneIsArchived(t *testing.T) {
+	ctx := context.Background()
+	svc := newService(t)
+
+	assertHasArchived := func(when string, want bool) {
+		t.Helper()
+		got, err := svc.HasArchivedProjects(ctx)
+		if err != nil {
+			t.Fatalf("HasArchivedProjects: %v", err)
+		}
+		if got != want {
+			t.Errorf("HasArchivedProjects %s = %v, want %v", when, got, want)
+		}
+	}
+
+	assertHasArchived("with no Projects", false)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Website", ClientID: acme.ID})
+	blog := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
+	assertHasArchived("with only active Projects", false)
+	mustArchiveProject(t, svc, blog.ID)
+	assertHasArchived("with an archived Personal Project", true)
+	mustRestoreProject(t, svc, blog.ID)
+	assertHasArchived("once it is restored", false)
+	mustArchiveClient(t, svc, acme.ID)
+	assertHasArchived("with a Project archived with its Client", true)
+}
