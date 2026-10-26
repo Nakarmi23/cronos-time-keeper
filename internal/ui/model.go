@@ -3,7 +3,6 @@
 package ui
 
 import (
-	"context"
 	"fmt"
 	"image/color"
 	"strings"
@@ -58,10 +57,8 @@ type Model struct {
 	configPath string        // the config file :set saves to
 	dateLayout string        // how dates are shown, from date_format
 	focus      pane
-	lastLeft   pane // the left column's pane last focused, for h
-	clients    clientsPane
-	projects   projectsPane
-	entries    entriesPane
+	lastLeft   pane           // the left column's pane last focused, for h
+	track      trackData      // the panes and what they are narrowed to
 	dialog     *confirmDialog // open over the screen, taking every key
 	helpOpen   bool           // whether the help popup is open, taking every key
 	alert      *alert         // open over everything, taking every key
@@ -73,11 +70,6 @@ type Model struct {
 	// background is.
 	stripColor color.Color
 	svc        *service.Service
-	// clientProjects is a few of the selected Client's Projects, for
-	// Detail, fetched for the Client with ID clientProjectsOf: 0 when none
-	// are, or they may be out of date.
-	clientProjects   service.ClientProjectsPreview
-	clientProjectsOf int64
 	// tickErr is the error the last tick met checking for changes, so it
 	// is shown once.
 	tickErr string
@@ -91,13 +83,9 @@ func New(svc *service.Service, cfg config.Config, configPath string) Model {
 		configPath: configPath,
 		svc:        svc,
 	}
-	var err error
-	m.clients, err = newClientsPane(svc)
-	m.noteErr(err)
-	m.projects, err = newProjectsPane(svc)
-	m.noteErr(err)
+	m.track, m.notices = newTrackData(svc)
 	m.applyConfig()
-	m.previewClientProjects()
+	m.notices = append(m.notices, m.track.previewSelectedClient(m.focus)...)
 	return m
 }
 
@@ -109,8 +97,8 @@ func (m *Model) applyConfig() {
 		layout = dateLayouts["iso"]
 	}
 	m.dateLayout = layout
-	m.clients.defaultCurrency = m.cfg.DefaultCurrency
-	m.projects.defaultCurrency = m.cfg.DefaultCurrency
+	m.track.clients.defaultCurrency = m.cfg.DefaultCurrency
+	m.track.projects.defaultCurrency = m.cfg.DefaultCurrency
 }
 
 func (m Model) Init() tea.Cmd {
@@ -122,23 +110,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// What the update changed, from the window size to a search, can
 	// change how many rows each list has room for.
 	m.fitLists()
-	m.previewClientProjects()
+	m.notices = append(m.notices, m.track.previewSelectedClient(m.focus)...)
 	return m, tea.Batch(cmd, m.deliverNotices())
-}
-
-// previewClientProjects fetches a few of the selected Client's Projects
-// for Detail, while it shows that Client, unless they are already fetched.
-func (m *Model) previewClientProjects() {
-	c, ok := m.clients.selected()
-	if m.focus != clientsPaneID || !ok || c.ID == m.clientProjectsOf {
-		return
-	}
-	preview, err := m.svc.PreviewClientProjects(context.Background(), c.ID, maxDetailProjects)
-	if err != nil {
-		m.noteErr(err)
-		preview = service.ClientProjectsPreview{}
-	}
-	m.clientProjects, m.clientProjectsOf = preview, c.ID
 }
 
 func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
@@ -249,11 +222,11 @@ type keyedPane interface {
 func (m Model) focused() keyedPane {
 	switch m.focus {
 	case clientsPaneID:
-		return m.clients
+		return m.track.clients
 	case projectsPaneID:
-		return m.projects
+		return m.track.projects
 	}
-	return m.entries
+	return m.track.entries
 }
 
 // mode is what keys mean: on the command line while it is open, and in
@@ -275,9 +248,9 @@ func (m Model) modeTag() string {
 	n := 0
 	switch m.focus {
 	case clientsPaneID:
-		n = len(m.clients.picked())
+		n = len(m.track.clients.picked())
 	case projectsPaneID:
-		n = len(m.projects.picked())
+		n = len(m.track.projects.picked())
 	}
 	return fmt.Sprintf("%s (%d)", modeNames[mode], n)
 }
@@ -285,16 +258,17 @@ func (m Model) modeTag() string {
 // focusOn moves focus to p, remembering it if it is in the left column.
 func (m Model) focusOn(p pane) Model {
 	m.focus = p
-	m.clients.scroll.cancelPending()
-	m.projects.scroll.cancelPending()
+	m.track.clients.scroll.cancelPending()
+	m.track.projects.scroll.cancelPending()
 	if p != entriesPaneID {
 		m.lastLeft = p
 	}
 	return m
 }
 
-// updateFocused passes msg to the focused pane and applies the effects
-// its update returns.
+// updateFocused passes msg to the focused pane and carries out the
+// effects its update returns: it gathers the notices, opens the dialog
+// asked for, and leaves the rest to the Track view's data.
 func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 	var (
 		cmd tea.Cmd
@@ -302,74 +276,18 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 	)
 	switch m.focus {
 	case clientsPaneID:
-		m.clients, cmd, e = m.clients.Update(msg)
+		m.track.clients, cmd, e = m.track.clients.Update(msg)
 	case projectsPaneID:
-		m.projects, cmd, e = m.projects.Update(msg)
+		m.track.projects, cmd, e = m.track.projects.Update(msg)
 	case entriesPaneID:
-		m.entries, cmd, e = m.entries.Update(msg)
+		m.track.entries, cmd, e = m.track.entries.Update(msg)
 	}
-	m.apply(m.focus, e)
-	return m, cmd
-}
-
-// apply carries out the effects of an update of the pane from: it gathers
-// the notices, opens the dialog asked for, fetches again what a write may
-// have changed, and narrows the panes the narrowing reaches.
-func (m *Model) apply(from pane, e effects) {
 	m.notices = append(m.notices, e.notices...)
 	if e.ask != nil {
 		m.dialog = e.ask
 	}
-	switch e.wrote {
-	case wroteClients:
-		m.clientProjectsOf = 0
-		p, _ := m.projects.selected()
-		m.noteErr(m.projects.reload(p.ID))
-		m.refreshEntries()
-	case wroteProjects:
-		// Clients lists only Client names, which no Project write changes,
-		// so only Detail's preview needs fetching again.
-		m.clientProjectsOf = 0
-		m.refreshEntries()
-	}
-	m.narrow(from, e.narrow)
-}
-
-// narrow changes the narrowing as the pane from asks: a Client narrows
-// Projects and Entries, a Project narrows Entries only, clearing in
-// Projects clears both, and widening affects only Entries.
-func (m *Model) narrow(from pane, intent narrowIntent) {
-	switch {
-	case from == clientsPaneID && (intent.act == narrowIn || intent.act == clearNarrowing):
-		// The zero narrowing, on clearing, lets everything through.
-		m.noteErr(m.projects.narrowTo(intent.to))
-		m.entries.narrowing = intent.to
-	case from == projectsPaneID && intent.act == narrowIn:
-		m.entries.narrowing = intent.to
-	case from == projectsPaneID && intent.act == clearNarrowing:
-		m.noteErr(m.projects.clearNarrowing())
-		m.entries.narrowing = narrowing{}
-	case from == entriesPaneID && intent.act == widenNarrowing:
-		m.entries.narrowing = m.entries.narrowing.widen()
-	}
-}
-
-// refreshEntries fetches what Entries is narrowed to again, after Clients
-// or Projects were written.
-func (m *Model) refreshEntries() {
-	n, err := m.entries.narrowing.refresh(m.svc)
-	if err != nil {
-		m.noteErr(err)
-		return
-	}
-	m.entries.narrowing = n
-}
-
-// noteErr adds err, if any, to the notices to deliver.
-func (m *Model) noteErr(err error) {
-	if err != nil {
-		m.notices = append(m.notices, notice{err.Error(), noticeError})
-	}
+	m.notices = append(m.notices, m.track.apply(m.focus, e)...)
+	return m, cmd
 }
 
 func (m Model) View() tea.View {
@@ -411,10 +329,10 @@ func (m Model) popupTextWidth() int {
 // is open.
 func (m Model) form() string {
 	switch {
-	case m.focus == clientsPaneID && m.clients.editing():
-		return popupStyle.Render(m.clients.formView())
-	case m.focus == projectsPaneID && m.projects.editing():
-		return popupStyle.Render(m.projects.formView())
+	case m.focus == clientsPaneID && m.track.clients.editing():
+		return popupStyle.Render(m.track.clients.formView())
+	case m.focus == projectsPaneID && m.track.projects.editing():
+		return popupStyle.Render(m.track.projects.formView())
 	}
 	return ""
 }

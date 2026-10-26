@@ -154,8 +154,8 @@ func (l layout) box(p pane) box {
 func (m *Model) fitLists() {
 	clients := m.focusOn(clientsPaneID).layout().clients
 	projects := m.focusOn(projectsPaneID).layout().projects
-	m.clients.fit(paneTextWidth(clients.width), paneTextHeight(clients.height))
-	m.projects.fit(paneTextHeight(projects.height))
+	m.track.clients.fit(paneTextWidth(clients.width), paneTextHeight(clients.height))
+	m.track.projects.fit(paneTextHeight(projects.height))
 }
 
 // screen draws the status bar, the panes where the layout puts them, and
@@ -173,12 +173,12 @@ func (m Model) screen() string {
 		focused bool
 		content func(width, height int) string
 	}{
-		{l.clients, "[1] Clients", m.clients.position(), m.focus == clientsPaneID,
-			func(width, _ int) string { return m.clients.View(width, m.stripColor) }},
-		{l.projects, m.projects.narrowing.breadcrumb("[2] Projects"), m.projects.position(), m.focus == projectsPaneID,
-			func(width, _ int) string { return m.projects.View(width, m.stripColor) }},
-		{l.entries, m.entries.narrowing.breadcrumb("[3] Entries"), "", m.focus == entriesPaneID,
-			func(width, _ int) string { return m.entries.View(width) }},
+		{l.clients, "[1] Clients", m.track.clients.position(), m.focus == clientsPaneID,
+			func(width, _ int) string { return m.track.clients.View(width, m.stripColor) }},
+		{l.projects, m.track.projects.narrowing.breadcrumb("[2] Projects"), m.track.projects.position(), m.focus == projectsPaneID,
+			func(width, _ int) string { return m.track.projects.View(width, m.stripColor) }},
+		{l.entries, m.track.entries.narrowing.breadcrumb("[3] Entries"), "", m.focus == entriesPaneID,
+			func(width, _ int) string { return m.track.entries.View(width) }},
 		{l.detail, "Detail", "", false, m.detail},
 	} {
 		if pane := p.box.render(p.title, p.footer, p.focused, p.content); pane != "" {

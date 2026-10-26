@@ -19,9 +19,9 @@ type mouseList interface {
 func (m *Model) mousePane(p pane) (mouseList, bool) {
 	switch p {
 	case clientsPaneID:
-		return &m.clients, true
+		return &m.track.clients, true
 	case projectsPaneID:
-		return &m.projects, true
+		return &m.track.projects, true
 	}
 	return nil, false
 }

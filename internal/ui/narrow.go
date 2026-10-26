@@ -1,12 +1,6 @@
 package ui
 
-import (
-	"context"
-	"errors"
-	"strconv"
-
-	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
-)
+import "github.com/Nakarmi23/cronos-time-keeper/internal/service"
 
 // narrowTo is what part of the work a list is narrowed to.
 type narrowTo int
@@ -99,34 +93,4 @@ func (n narrowing) breadcrumb(title string) string {
 		return title
 	}
 	return title + " · " + n.label()
-}
-
-// refresh fetches n's Client and Project again, so the breadcrumb follows
-// a rename, and drops what is gone: the Project, or the whole narrowing
-// when its Client is.
-func (n narrowing) refresh(svc *service.Service) (narrowing, error) {
-	ctx := context.Background()
-	if n.project != nil {
-		p, err := svc.ResolveProject(ctx, strconv.FormatInt(n.project.ID, 10), 0)
-		switch {
-		case errors.Is(err, service.ErrNotFound):
-			n.project = nil
-		case err != nil:
-			return n, err
-		default:
-			return narrowToProject(p), nil
-		}
-	}
-	if n.to != narrowClient {
-		return n, nil
-	}
-	c, err := svc.ResolveClient(ctx, strconv.FormatInt(n.client.ID, 10))
-	switch {
-	case errors.Is(err, service.ErrNotFound):
-		return narrowing{}, nil
-	case err != nil:
-		return n, err
-	}
-	n.client = c
-	return n, nil
 }
