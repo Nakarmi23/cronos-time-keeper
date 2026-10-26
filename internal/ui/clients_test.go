@@ -26,13 +26,21 @@ type tui struct {
 	configPath string
 }
 
+// dbPaths is the database file of each service newService opened.
+var dbPaths = map[*service.Service]string{}
+
 func newService(t *testing.T) *service.Service {
 	t.Helper()
-	svc, err := service.Open(filepath.Join(t.TempDir(), "cronos.db"))
+	path := filepath.Join(t.TempDir(), "cronos.db")
+	svc, err := service.Open(path)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	t.Cleanup(func() { svc.Close() })
+	dbPaths[svc] = path
+	t.Cleanup(func() {
+		delete(dbPaths, svc)
+		svc.Close()
+	})
 	return svc
 }
 

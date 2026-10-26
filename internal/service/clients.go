@@ -95,7 +95,7 @@ func (s *Service) CreateClient(ctx context.Context, in NewClient) (Client, error
 }
 
 func (s *Service) insertClient(ctx context.Context, c Client) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `
+	res, err := s.exec(ctx, `
 		INSERT INTO clients (name, name_key, slug, currency, default_rate, notes, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		c.Name, nameKey(c.Name), c.Slug, c.Currency, nullableRate(c.DefaultRate), c.Notes,
@@ -214,7 +214,7 @@ func (s *Service) updateClient(ctx context.Context, id int64, ch ClientChanges, 
 	if !commit {
 		return c, warnings, nil
 	}
-	if err := tx.Commit(); err != nil {
+	if err := s.commit(ctx, tx); err != nil {
 		return Client{}, nil, fmt.Errorf("update client: %w", err)
 	}
 	return c, warnings, nil
@@ -493,7 +493,7 @@ func (s *Service) ArchiveClient(ctx context.Context, id int64) (Client, int, err
 	if err != nil {
 		return Client{}, 0, fmt.Errorf("archive client: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := s.commit(ctx, tx); err != nil {
 		return Client{}, 0, fmt.Errorf("archive client: %w", err)
 	}
 	return c, n, nil
@@ -526,7 +526,7 @@ func (s *Service) RestoreClient(ctx context.Context, id int64) (Client, int, err
 	if err != nil {
 		return Client{}, 0, fmt.Errorf("restore client: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := s.commit(ctx, tx); err != nil {
 		return Client{}, 0, fmt.Errorf("restore client: %w", err)
 	}
 	return c, n, nil
@@ -559,7 +559,7 @@ func (s *Service) DeleteClient(ctx context.Context, id int64) (Client, error) {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM clients WHERE id = ?`, c.ID); err != nil {
 		return Client{}, fmt.Errorf("delete client: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := s.commit(ctx, tx); err != nil {
 		return Client{}, fmt.Errorf("delete client: %w", err)
 	}
 	return c, nil

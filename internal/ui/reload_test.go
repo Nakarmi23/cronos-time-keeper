@@ -13,10 +13,24 @@ func (u *tui) tick() *tui {
 	return u
 }
 
+// elsewhere opens another service over the TUI's database, as the CLI or
+// another TUI would, whose writes the next tick picks up. Writes through
+// u.svc are the TUI's own, which ticks leave to the TUI.
+func (u *tui) elsewhere() *service.Service {
+	u.t.Helper()
+	svc, err := service.Open(dbPaths[u.svc])
+	if err != nil {
+		u.t.Fatalf("Open: %v", err)
+	}
+	u.t.Cleanup(func() { svc.Close() })
+	return svc
+}
+
 func TestTickShowsClientsAddedElsewhere(t *testing.T) {
 	u := start(t, newService(t))
+	other := u.elsewhere()
 
-	mustCreateClient(t, u.svc, service.NewClient{Name: "Initech", Currency: "USD"})
+	mustCreateClient(t, other, service.NewClient{Name: "Initech", Currency: "USD"})
 	u.assertHides("Initech")
 
 	u.tick()
@@ -25,18 +39,19 @@ func TestTickShowsClientsAddedElsewhere(t *testing.T) {
 
 func TestTickShowsEditsAndArchivesMadeElsewhere(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
+	other := u.elsewhere()
 
 	name := "Acme Industries"
-	if _, _, err := u.svc.UpdateClient(t.Context(), u.client("acme").ID, service.ClientChanges{Name: &name}); err != nil {
+	if _, _, err := other.UpdateClient(t.Context(), u.client("acme").ID, service.ClientChanges{Name: &name}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := u.svc.ArchiveClient(t.Context(), u.client("globex").ID); err != nil {
+	if _, _, err := other.ArchiveClient(t.Context(), u.client("globex").ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := u.svc.ArchiveProject(t.Context(), u.project("blog").ID); err != nil {
+	if _, err := other.ArchiveProject(t.Context(), u.project("blog").ID); err != nil {
 		t.Fatal(err)
 	}
-	mustCreateProject(t, u.svc, service.NewProject{Name: "Wiki", Currency: "USD"})
+	mustCreateProject(t, other, service.NewProject{Name: "Wiki", Currency: "USD"})
 
 	u.tick()
 	u.assertShows("Acme Industries", "Wiki")
@@ -45,10 +60,11 @@ func TestTickShowsEditsAndArchivesMadeElsewhere(t *testing.T) {
 
 func TestTickKeepsTheCursorOnTheSameClient(t *testing.T) {
 	u := startOnFirstClient(t, twoClientsAndPersonal(t))
+	other := u.elsewhere()
 	u.press("j")
 	u.assertDetail("Globex", "Client")
 
-	mustCreateClient(t, u.svc, service.NewClient{Name: "Aardvark", Currency: "USD"})
+	mustCreateClient(t, other, service.NewClient{Name: "Aardvark", Currency: "USD"})
 	u.tick()
 
 	u.assertShows("Aardvark")
@@ -57,10 +73,11 @@ func TestTickKeepsTheCursorOnTheSameClient(t *testing.T) {
 
 func TestTickKeepsTheCursorOnTheSameProject(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
+	other := u.elsewhere()
 	u.press("2", "j")
 	u.assertDetail("Portal", "Project")
 
-	mustCreateProject(t, u.svc, service.NewProject{Name: "Docs", Currency: "USD"})
+	mustCreateProject(t, other, service.NewProject{Name: "Docs", Currency: "USD"})
 	u.tick()
 
 	u.assertShows("Docs")
@@ -69,14 +86,15 @@ func TestTickKeepsTheCursorOnTheSameProject(t *testing.T) {
 
 func TestTickKeepsNarrowingAndFollowsItsRename(t *testing.T) {
 	u := startOnFirstClient(t, twoClientsAndPersonal(t))
+	other := u.elsewhere()
 	u.press("enter")
 	u.assertShows("[2] Projects · Acme")
 
 	name := "Acme Inc"
-	if _, _, err := u.svc.UpdateClient(t.Context(), u.client("acme").ID, service.ClientChanges{Name: &name}); err != nil {
+	if _, _, err := other.UpdateClient(t.Context(), u.client("acme").ID, service.ClientChanges{Name: &name}); err != nil {
 		t.Fatal(err)
 	}
-	mustCreateProject(t, u.svc, service.NewProject{Name: "Portal Two", ClientID: u.client("globex").ID})
+	mustCreateProject(t, other, service.NewProject{Name: "Portal Two", ClientID: u.client("globex").ID})
 	u.tick()
 
 	u.assertShows("[2] Projects · Acme Inc")
@@ -87,10 +105,11 @@ func TestTickClearsNarrowingToAClientDeletedElsewhere(t *testing.T) {
 	svc := twoClientsAndPersonal(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Initech", Currency: "USD"})
 	u := startOnFirstClient(t, svc)
+	other := u.elsewhere()
 	u.press("j", "j", "enter")
 	u.assertShows("[2] Projects · Initech")
 
-	if _, err := u.svc.DeleteClient(t.Context(), u.client("initech").ID); err != nil {
+	if _, err := other.DeleteClient(t.Context(), u.client("initech").ID); err != nil {
 		t.Fatal(err)
 	}
 	u.tick()
@@ -101,10 +120,11 @@ func TestTickClearsNarrowingToAClientDeletedElsewhere(t *testing.T) {
 
 func TestTickKeepsAVisualRangeOnTheSameRows(t *testing.T) {
 	u := startOnFirstClient(t, twoClientsAndPersonal(t))
+	other := u.elsewhere()
 	u.press("V", "j")
 	u.assertMarked("Acme", "Globex")
 
-	mustCreateClient(t, u.svc, service.NewClient{Name: "Aardvark", Currency: "USD"})
+	mustCreateClient(t, other, service.NewClient{Name: "Aardvark", Currency: "USD"})
 	u.tick()
 
 	u.assertMarked("Acme", "Globex")
@@ -113,7 +133,8 @@ func TestTickKeepsAVisualRangeOnTheSameRows(t *testing.T) {
 
 func TestAProjectWriteLeavesClientsAsTheyWere(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
-	mustCreateClient(t, u.svc, service.NewClient{Name: "Initech", Currency: "USD"})
+	other := u.elsewhere()
+	mustCreateClient(t, other, service.NewClient{Name: "Initech", Currency: "USD"})
 
 	u.press("2", "a")
 	u.assertShows("Archived project")
@@ -130,4 +151,17 @@ func TestAClientWriteReloadsProjectsAtOnce(t *testing.T) {
 
 	u.assertShows(`Archived client "Acme"`, "Portal")
 	u.assertHides("Site")
+}
+
+func TestATickAfterTheTUIsOwnWriteDoesNotReload(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+	// Added through the TUI's own service, Initech is only shown once the
+	// panes are reloaded in full, which a write in the TUI does not do.
+	mustCreateClient(t, u.svc, service.NewClient{Name: "Initech", Currency: "USD"})
+
+	u.press("2", "a")
+	u.assertShows("Archived project")
+	u.tick()
+
+	u.assertHides("Initech")
 }

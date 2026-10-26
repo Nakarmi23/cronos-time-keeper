@@ -124,3 +124,135 @@ func TestDataChangedReportsWritesThroughAnotherConnection(t *testing.T) {
 		t.Fatalf("DataChanged asked again = %v, %v; want false, nil", changed, err)
 	}
 }
+
+func TestDataChangedIgnoresTheServicesOwnWrites(t *testing.T) {
+	ctx := context.Background()
+	// Each write runs on a Client, Acme, with a Project, Site, prepared
+	// by prepare where it needs more.
+	writes := []struct {
+		name    string
+		prepare func(svc *service.Service, c service.Client, p service.Project) error
+		write   func(svc *service.Service, c service.Client, p service.Project) error
+	}{
+		{name: "CreateClient", write: func(svc *service.Service, _ service.Client, _ service.Project) error {
+			_, err := svc.CreateClient(ctx, service.NewClient{Name: "Initech", Currency: "USD"})
+			return err
+		}},
+		{name: "UpdateClient", write: func(svc *service.Service, c service.Client, _ service.Project) error {
+			name := "Acme Inc"
+			_, _, err := svc.UpdateClient(ctx, c.ID, service.ClientChanges{Name: &name})
+			return err
+		}},
+		{name: "ArchiveClient", write: func(svc *service.Service, c service.Client, _ service.Project) error {
+			_, _, err := svc.ArchiveClient(ctx, c.ID)
+			return err
+		}},
+		{
+			name: "RestoreClient",
+			prepare: func(svc *service.Service, c service.Client, _ service.Project) error {
+				_, _, err := svc.ArchiveClient(ctx, c.ID)
+				return err
+			},
+			write: func(svc *service.Service, c service.Client, _ service.Project) error {
+				_, _, err := svc.RestoreClient(ctx, c.ID)
+				return err
+			},
+		},
+		{
+			name: "DeleteClient",
+			prepare: func(svc *service.Service, _ service.Client, p service.Project) error {
+				_, err := svc.DeleteProject(ctx, p.ID)
+				return err
+			},
+			write: func(svc *service.Service, c service.Client, _ service.Project) error {
+				_, err := svc.DeleteClient(ctx, c.ID)
+				return err
+			},
+		},
+		{name: "CreateProject", write: func(svc *service.Service, c service.Client, _ service.Project) error {
+			_, err := svc.CreateProject(ctx, service.NewProject{Name: "Portal", ClientID: c.ID})
+			return err
+		}},
+		{name: "UpdateProject", write: func(svc *service.Service, _ service.Client, p service.Project) error {
+			name := "Site Two"
+			_, _, err := svc.UpdateProject(ctx, p.ID, service.ProjectChanges{Name: &name})
+			return err
+		}},
+		{name: "ArchiveProject", write: func(svc *service.Service, _ service.Client, p service.Project) error {
+			_, err := svc.ArchiveProject(ctx, p.ID)
+			return err
+		}},
+		{
+			name: "RestoreProject",
+			prepare: func(svc *service.Service, _ service.Client, p service.Project) error {
+				_, err := svc.ArchiveProject(ctx, p.ID)
+				return err
+			},
+			write: func(svc *service.Service, _ service.Client, p service.Project) error {
+				_, err := svc.RestoreProject(ctx, p.ID)
+				return err
+			},
+		},
+		{name: "DeleteProject", write: func(svc *service.Service, _ service.Client, p service.Project) error {
+			_, err := svc.DeleteProject(ctx, p.ID)
+			return err
+		}},
+	}
+	for _, w := range writes {
+		t.Run(w.name, func(t *testing.T) {
+			svc, err := service.Open(filepath.Join(t.TempDir(), "cronos.db"))
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			defer svc.Close()
+			c, err := svc.CreateClient(ctx, service.NewClient{Name: "Acme", Currency: "USD"})
+			if err != nil {
+				t.Fatalf("CreateClient: %v", err)
+			}
+			p, err := svc.CreateProject(ctx, service.NewProject{Name: "Site", ClientID: c.ID})
+			if err != nil {
+				t.Fatalf("CreateProject: %v", err)
+			}
+			if w.prepare != nil {
+				if err := w.prepare(svc, c, p); err != nil {
+					t.Fatalf("prepare: %v", err)
+				}
+			}
+
+			if err := w.write(svc, c, p); err != nil {
+				t.Fatalf("%s: %v", w.name, err)
+			}
+
+			if changed, err := svc.DataChanged(ctx); err != nil || changed {
+				t.Errorf("DataChanged after %s through the service = %v, %v; want false, nil", w.name, changed, err)
+			}
+		})
+	}
+}
+
+func TestDataChangedReportsWritesElsewhereBeforeTheServicesOwn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cronos.db")
+	ctx := context.Background()
+
+	svc, err := service.Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer svc.Close()
+	other, err := service.Open(path)
+	if err != nil {
+		t.Fatalf("second Open: %v", err)
+	}
+	defer other.Close()
+
+	if _, err := other.CreateClient(ctx, service.NewClient{Name: "Acme Corp", Currency: "USD"}); err != nil {
+		t.Fatalf("CreateClient elsewhere: %v", err)
+	}
+	if _, err := svc.CreateClient(ctx, service.NewClient{Name: "Initech", Currency: "USD"}); err != nil {
+		t.Fatalf("CreateClient: %v", err)
+	}
+
+	if changed, err := svc.DataChanged(ctx); err != nil || !changed {
+		t.Fatalf("DataChanged after a write elsewhere, then one of its own = %v, %v; want true, nil", changed, err)
+	}
+}

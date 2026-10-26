@@ -21,7 +21,8 @@ type Service struct {
 	// watch is a connection of its own for DataChanged, as SQLite's
 	// data_version counts only the commits of other connections.
 	watch *sql.Conn
-	// mu guards version, the data_version DataChanged last saw.
+	// mu guards version, the data_version DataChanged last saw, or the
+	// one the service's own last write left.
 	mu      sync.Mutex
 	version int64
 }
@@ -79,8 +80,13 @@ func (s *Service) Close() error {
 	return s.db.Close()
 }
 
-// DataChanged reports whether the data has changed since it was last
-// asked, or since Open, by this or any other process.
+// DataChanged reports whether the data has been changed by another
+// process, the CLI or another TUI, since it was last asked, or since Open.
+// The service's own writes are not reported.
+//
+// data_version does not count commits, so a commit by another process in
+// the instant of one of the service's own goes unreported until the data
+// changes again.
 func (s *Service) DataChanged(ctx context.Context) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -97,4 +103,39 @@ func (s *Service) dataVersion(ctx context.Context) (int64, error) {
 	var v int64
 	err := s.watch.QueryRowContext(ctx, `PRAGMA data_version`).Scan(&v)
 	return v, err
+}
+
+// commit commits tx, a write of the service's own, so that DataChanged
+// does not report it; see ownWrite.
+func (s *Service) commit(ctx context.Context, tx *sql.Tx) error {
+	return s.ownWrite(ctx, tx.Commit)
+}
+
+// exec runs a write of the service's own outside a transaction, so that
+// DataChanged does not report it; see ownWrite.
+func (s *Service) exec(ctx context.Context, query string, args ...any) (res sql.Result, err error) {
+	err = s.ownWrite(ctx, func() error {
+		res, err = s.db.ExecContext(ctx, query, args...)
+		return err
+	})
+	return res, err
+}
+
+// ownWrite runs write, which commits a write of the service's own, and
+// records the data_version it leaves, so DataChanged does not report it.
+// It records nothing if the data changed elsewhere since DataChanged last
+// looked, which is left for DataChanged to report, or if a version cannot
+// be read, which costs a needless reload rather than a missed one.
+func (s *Service) ownWrite(ctx context.Context, write func() error) error {
+	before, beforeErr := s.dataVersion(ctx)
+	if err := write(); err != nil {
+		return err
+	}
+	after, afterErr := s.dataVersion(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if beforeErr == nil && afterErr == nil && before == s.version {
+		s.version = after
+	}
+	return nil
 }
