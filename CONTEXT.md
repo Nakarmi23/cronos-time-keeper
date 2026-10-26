@@ -66,6 +66,15 @@ is open. At most one Timer runs at a time; starting one for another Project
 ends the current one (a switch).
 _Avoid_: Stopwatch, active entry, clock
 
+### Track view
+
+**Narrowing**:
+What the Projects or Entries pane is filtered to: a Client, or Personal
+work, and for Entries maybe one of its Projects. Projects and Entries each
+have their own, which can differ, such as Entries narrowed to one Project
+while Projects lists all of its Client's.
+_Avoid_: Filter, scope, drill-down
+
 ### Lifecycle
 
 **Archive**:
