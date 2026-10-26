@@ -28,7 +28,7 @@ func (m *Model) reloadIfChanged() {
 	if err != nil {
 		if err.Error() != m.tickErr {
 			m.tickErr = err.Error()
-			m.notices = append(m.notices, notice{err.Error(), noticeError})
+			m.noteErr(err)
 		}
 		return
 	}
@@ -37,9 +37,9 @@ func (m *Model) reloadIfChanged() {
 		return
 	}
 	c, _ := m.clients.selected()
-	m.clients.reload(c.ID)
+	m.noteErr(m.clients.reload(c.ID))
 	p, _ := m.projects.selected()
-	m.projects.reload(p.ID)
+	m.noteErr(m.projects.reload(p.ID))
 	m.refreshEntries()
 	m.clientProjectsOf = 0
 }
