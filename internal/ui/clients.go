@@ -358,7 +358,7 @@ func (t clientsPane) save() (clientsPane, tea.Cmd, effects) {
 		ch := t.form.changes()
 		if ch == (service.ClientChanges{}) {
 			t.mode = browsing
-			return t, nil, noticed("No changes.", noticeInfo)
+			return t, nil, messageEffects("No changes.", messageInfo)
 		}
 		warnings, err := t.svc.CheckUpdateClient(context.Background(), t.form.editing.ID, ch)
 		if err != nil {
@@ -397,7 +397,7 @@ func (t clientsPane) commit() (clientsPane, tea.Cmd, effects) {
 	}
 
 	t.mode = browsing
-	e := noticed(fmt.Sprintf("%s client %q with slug %s.", done, c.Name, c.Slug), noticeInfo)
+	e := messageEffects(fmt.Sprintf("%s client %q with slug %s.", done, c.Name, c.Slug), messageInfo)
 	e.wrote = wroteClients
 	e.noteErr(t.reload(c.ID))
 	return t, nil, e
@@ -405,13 +405,13 @@ func (t clientsPane) commit() (clientsPane, tea.Cmd, effects) {
 
 func (t *clientsPane) archive(c service.Client) effects {
 	if c.Archived() {
-		return noticed(fmt.Sprintf("Client %q is already archived.", c.Name), noticeWarning)
+		return messageEffects(fmt.Sprintf("Client %q is already archived.", c.Name), messageWarning)
 	}
 	c, n, err := t.svc.ArchiveClient(context.Background(), c.ID)
 	if err != nil {
-		return noticed(err.Error(), noticeError)
+		return messageEffects(err.Error(), messageError)
 	}
-	e := noticed(fmt.Sprintf("Archived client %q%s.", c.Name, withProjects(n)), noticeInfo)
+	e := messageEffects(fmt.Sprintf("Archived client %q%s.", c.Name, withProjects(n)), messageInfo)
 	e.wrote = wroteClients
 	e.noteErr(t.reload(c.ID))
 	return e
@@ -419,13 +419,13 @@ func (t *clientsPane) archive(c service.Client) effects {
 
 func (t *clientsPane) restore(c service.Client) effects {
 	if !c.Archived() {
-		return noticed(fmt.Sprintf("Client %q is not archived.", c.Name), noticeWarning)
+		return messageEffects(fmt.Sprintf("Client %q is not archived.", c.Name), messageWarning)
 	}
 	c, n, err := t.svc.RestoreClient(context.Background(), c.ID)
 	if err != nil {
-		return noticed(err.Error(), noticeError)
+		return messageEffects(err.Error(), messageError)
 	}
-	e := noticed(fmt.Sprintf("Restored client %q%s.", c.Name, withProjects(n)), noticeInfo)
+	e := messageEffects(fmt.Sprintf("Restored client %q%s.", c.Name, withProjects(n)), messageInfo)
 	e.wrote = wroteClients
 	e.noteErr(t.reload(c.ID))
 	return e
@@ -433,13 +433,13 @@ func (t *clientsPane) restore(c service.Client) effects {
 
 func (t *clientsPane) delete(msg deleteClientMsg) effects {
 	if !msg.confirmed {
-		return noticed("Nothing was deleted.", noticeInfo)
+		return messageEffects("Nothing was deleted.", messageInfo)
 	}
 	c, err := t.svc.DeleteClient(context.Background(), msg.client.ID)
 	if err != nil {
-		return noticed("Can't delete: "+err.Error(), noticeError)
+		return messageEffects("Can't delete: "+err.Error(), messageError)
 	}
-	e := noticed(fmt.Sprintf("Deleted client %q.", c.Name), noticeInfo)
+	e := messageEffects(fmt.Sprintf("Deleted client %q.", c.Name), messageInfo)
 	e.wrote = wroteClients
 	e.noteErr(t.reload(0))
 	return e
@@ -491,7 +491,7 @@ func (t *clientsPane) restoreAll(cs []service.Client) effects {
 // leaving visual mode. Unconfirmed, the selection stays.
 func (t *clientsPane) deleteAll(msg deleteClientsMsg) effects {
 	if !msg.confirmed {
-		return noticed("Nothing was deleted.", noticeInfo)
+		return messageEffects("Nothing was deleted.", messageInfo)
 	}
 	t.mode = browsing
 	var outcome bulkOutcome
@@ -508,7 +508,7 @@ func (t *clientsPane) deleteAll(msg deleteClientsMsg) effects {
 // finishAll reports what a bulk action came to, with news of what it did,
 // and reloads if it changed anything.
 func (t *clientsPane) finishAll(outcome bulkOutcome, news string) effects {
-	e := effects{notices: outcome.notices(news)}
+	e := effects{messages: outcome.messages(news)}
 	if outcome.done > 0 {
 		e.wrote = wroteClients
 		c, _ := t.selected()
@@ -518,7 +518,7 @@ func (t *clientsPane) finishAll(outcome bulkOutcome, news string) effects {
 }
 
 // withTheirProjects describes the n Projects archived or restored along
-// with several Clients, for notices.
+// with several Clients, for messages.
 func withTheirProjects(n int) string {
 	if n == 0 {
 		return ""
@@ -527,7 +527,7 @@ func withTheirProjects(n int) string {
 }
 
 // withProjects describes the n Projects archived or restored along with a
-// Client, for notices.
+// Client, for messages.
 func withProjects(n int) string {
 	if n == 0 {
 		return ""

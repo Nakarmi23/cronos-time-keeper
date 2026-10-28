@@ -63,7 +63,7 @@ type Model struct {
 	helpOpen   bool           // whether the help popup is open, taking every key
 	alert      *alert         // open over everything, taking every key
 	command    *commandLine   // open in the hint bar, taking every key
-	notices    []notice       // gathered from the panes and the root model, until delivered
+	messages   []message      // gathered from the panes and the root model, until delivered
 	message    statusMessage  // news in the status bar, until its timer clears it
 	// stripColor is the hint bar's strip, the terminal's background a
 	// little faded towards its text, once the terminal says what that
@@ -83,9 +83,9 @@ func New(svc *service.Service, cfg config.Config, configPath string) Model {
 		configPath: configPath,
 		svc:        svc,
 	}
-	m.track, m.notices = newTrackData(svc)
+	m.track, m.messages = newTrackData(svc)
 	m.applyConfig()
-	m.notices = append(m.notices, m.track.previewSelectedClient(m.focus)...)
+	m.messages = append(m.messages, m.track.previewSelectedClient(m.focus)...)
 	return m
 }
 
@@ -110,8 +110,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// What the update changed, from the window size to a search, can
 	// change how many rows each list has room for.
 	m.fitLists()
-	m.notices = append(m.notices, m.track.previewSelectedClient(m.focus)...)
-	return m, tea.Batch(cmd, m.deliverNotices())
+	m.messages = append(m.messages, m.track.previewSelectedClient(m.focus)...)
+	return m, tea.Batch(cmd, m.deliverMessages())
 }
 
 func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
@@ -267,7 +267,7 @@ func (m Model) focusOn(p pane) Model {
 }
 
 // updateFocused passes msg to the focused pane and carries out the
-// effects its update returns: it gathers the notices, opens the dialog
+// effects its update returns: it gathers the messages, opens the dialog
 // asked for, and leaves the rest to the Track view's data.
 func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 	var (
@@ -282,11 +282,11 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 	case entriesPaneID:
 		m.track.entries, cmd, e = m.track.entries.Update(msg)
 	}
-	m.notices = append(m.notices, e.notices...)
+	m.messages = append(m.messages, e.messages...)
 	if e.ask != nil {
 		m.dialog = e.ask
 	}
-	m.notices = append(m.notices, m.track.apply(m.focus, e)...)
+	m.messages = append(m.messages, m.track.apply(m.focus, e)...)
 	return m, cmd
 }
 

@@ -10,24 +10,24 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// noticeKind is how a notice reads: as news, a warning or an error.
-type noticeKind int
+// messageKind is how a message reads: as news, a warning or an error.
+type messageKind int
 
 const (
-	noticeInfo noticeKind = iota
-	noticeWarning
-	noticeError
+	messageInfo messageKind = iota
+	messageWarning
+	messageError
 )
 
-// notice is a line telling the user what their last action did. A pane
-// returns its notices to the root model, which shows news in the status
+// message is a line telling the user what their last action did. A pane
+// returns its messages to the root model, which shows news in the status
 // bar, and warnings and errors in an alert. Warnings about a change not
 // yet made are asked about instead, as a confirmDialog; an alert's are
 // about what was already done, such as the items a bulk action couldn't
 // change.
-type notice struct {
+type message struct {
 	text string
-	kind noticeKind
+	kind messageKind
 }
 
 // messageDuration is how long news stays in the status bar.
@@ -48,7 +48,7 @@ type statusExpiredMsg struct{ id int }
 // model sends it every key until one acknowledges it, so it can't be
 // missed.
 type alert struct {
-	notices []notice
+	messages []message
 }
 
 // help is the keys that acknowledge the alert.
@@ -56,20 +56,20 @@ func (a alert) help() []key.Binding {
 	return []key.Binding{keys.acknowledge}
 }
 
-// View is the alert's box, with its notices wrapped to width. It is an
+// View is the alert's box, with its messages wrapped to width. It is an
 // error box if any of them is an error, and a warning box otherwise.
 func (a alert) View(width int) string {
 	title, titleStyle, box := "Error", errorStyle, errorBoxStyle
-	if !slices.ContainsFunc(a.notices, func(n notice) bool { return n.kind == noticeError }) {
+	if !slices.ContainsFunc(a.messages, func(n message) bool { return n.kind == messageError }) {
 		title, titleStyle, box = "Warning", warningStyle, dialogStyle
 	}
-	if len(a.notices) > 1 {
+	if len(a.messages) > 1 {
 		title += "s"
 	}
 	lines := []string{headerStyle.Inherit(titleStyle).Render(title), ""}
-	for _, n := range a.notices {
+	for _, n := range a.messages {
 		style := errorStyle
-		if n.kind == noticeWarning {
+		if n.kind == messageWarning {
 			style = warningStyle
 		}
 		lines = append(lines, style.Render(wrap(n.text, width)))
@@ -83,22 +83,22 @@ func (a alert) View(width int) string {
 	))
 }
 
-// deliverNotices takes the notices gathered since the last update and
+// deliverMessages takes the messages gathered since the last update and
 // shows them: news in the status bar, starting the timer that clears it,
 // and warnings and errors in an alert, added to any already open.
-func (m *Model) deliverNotices() tea.Cmd {
-	notices := m.notices
-	m.notices = nil
+func (m *Model) deliverMessages() tea.Cmd {
+	messages := m.messages
+	m.messages = nil
 	var news []string
-	for _, n := range notices {
-		if n.kind == noticeInfo {
+	for _, n := range messages {
+		if n.kind == messageInfo {
 			news = append(news, n.text)
 			continue
 		}
 		if m.alert == nil {
 			m.alert = &alert{}
 		}
-		m.alert.notices = append(m.alert.notices, n)
+		m.alert.messages = append(m.alert.messages, n)
 	}
 	if len(news) == 0 {
 		return nil

@@ -45,57 +45,57 @@ type lookups interface {
 }
 
 // newTrackData is the Track view's data over svc, with the panes loaded,
-// and the errors loading them as notices.
-func newTrackData(svc *service.Service) (trackData, []notice) {
+// and the errors loading them as messages.
+func newTrackData(svc *service.Service) (trackData, []message) {
 	d := trackData{svc: svc, lookups: svc}
-	var notices []notice
+	var messages []message
 	var err error
 	d.clients, err = newClientsPane(svc)
-	notices = noteErr(notices, err)
+	messages = noteErr(messages, err)
 	d.projects, err = newProjectsPane(svc)
-	notices = noteErr(notices, err)
-	return d, notices
+	messages = noteErr(messages, err)
+	return d, messages
 }
 
 // apply carries out what the effects of an update of the pane from mean
 // for the Track view's data: it fetches again what the write, if any, may
 // have changed, then narrows the panes the narrowing reaches. Its own
-// errors come back as notices; the effects' notices and question are left
+// errors come back as messages; the effects' messages and question are left
 // to the caller.
-func (d *trackData) apply(from pane, e effects) []notice {
-	var notices []notice
+func (d *trackData) apply(from pane, e effects) []message {
+	var messages []message
 	switch e.wrote {
 	case wroteClients:
 		// The Clients pane reloaded itself; its Projects show the Client.
-		notices = d.refresh(projectsPaneID)
+		messages = d.refresh(projectsPaneID)
 	case wroteProjects:
 		// Clients lists only Client names, which no Project write changes,
 		// and the Projects pane reloaded itself.
-		notices = d.refresh()
+		messages = d.refresh()
 	}
-	return append(notices, d.narrow(from, e.narrow)...)
+	return append(messages, d.narrow(from, e.narrow)...)
 }
 
 // narrow changes the narrowings as the pane from asks: a Client or
 // Personal narrows Projects and Entries, a Project narrows Entries only,
 // clearing in Projects clears both, and widening affects only Entries.
-func (d *trackData) narrow(from pane, intent narrowIntent) []notice {
-	var notices []notice
+func (d *trackData) narrow(from pane, intent narrowIntent) []message {
+	var messages []message
 	switch {
 	case from == clientsPaneID && (intent.act == narrowIn || intent.act == clearNarrowing):
 		// The zero narrowing, on clearing, lets everything through.
 		d.projectsNarrowing, d.entriesNarrowing = intent.to, intent.to
-		notices = noteErr(notices, d.projects.narrowTo(intent.to))
+		messages = noteErr(messages, d.projects.narrowTo(intent.to))
 	case from == projectsPaneID && intent.act == narrowIn:
 		d.entriesNarrowing = intent.to
 	case from == projectsPaneID && intent.act == clearNarrowing:
 		d.projectsNarrowing, d.entriesNarrowing = narrowing{}, narrowing{}
-		notices = noteErr(notices, d.projects.clearNarrowing())
+		messages = noteErr(messages, d.projects.clearNarrowing())
 	case from == entriesPaneID && intent.act == widenNarrowing:
 		d.entriesNarrowing = d.entriesNarrowing.widen()
 	}
 	d.entries.narrowing = d.entriesNarrowing
-	return notices
+	return messages
 }
 
 // refresh fetches the narrowings again, then reloads the panes in reload,
@@ -103,11 +103,11 @@ func (d *trackData) narrow(from pane, intent narrowIntent) []notice {
 // Entries' narrowing is always fetched again, and Projects' when its pane
 // reloads. Detail's preview is fetched again when next shown. It serves
 // local writes and the tick alike.
-func (d *trackData) refresh(reload ...pane) []notice {
-	var notices []notice
+func (d *trackData) refresh(reload ...pane) []message {
+	var messages []message
 	r := resolver{lookups: d.lookups}
 	n, err := r.refresh(d.entriesNarrowing)
-	if notices = noteErr(notices, err); err == nil {
+	if messages = noteErr(messages, err); err == nil {
 		d.entriesNarrowing = n
 		d.entries.narrowing = n
 	}
@@ -115,28 +115,28 @@ func (d *trackData) refresh(reload ...pane) []notice {
 		switch p {
 		case clientsPaneID:
 			c, _ := d.clients.selected()
-			notices = noteErr(notices, d.clients.reload(c.ID))
+			messages = noteErr(messages, d.clients.reload(c.ID))
 		case projectsPaneID:
 			// Selected under the narrowing it was picked in.
 			p, _ := d.projects.selected()
 			n, err := r.refresh(d.projectsNarrowing)
 			if err != nil {
-				notices = noteErr(notices, err)
+				messages = noteErr(messages, err)
 				continue
 			}
 			d.projectsNarrowing = n
 			d.projects.renarrow(n)
-			notices = noteErr(notices, d.projects.reload(p.ID))
+			messages = noteErr(messages, d.projects.reload(p.ID))
 		}
 	}
 	d.previewOf = 0
-	return notices
+	return messages
 }
 
 // previewSelectedClient fetches a few of the selected Client's Projects
 // for Detail, while it shows that Client because focus is on Clients,
 // unless they are already fetched.
-func (d *trackData) previewSelectedClient(focus pane) []notice {
+func (d *trackData) previewSelectedClient(focus pane) []message {
 	c, ok := d.clients.selected()
 	if focus != clientsPaneID || !ok || c.ID == d.previewOf {
 		return nil
@@ -239,10 +239,10 @@ func (r *resolver) keepClient(id int64, c *service.Client) {
 	r.clients[id] = c
 }
 
-// noteErr is notices with err, if any, added.
-func noteErr(notices []notice, err error) []notice {
+// noteErr is messages with err, if any, added.
+func noteErr(messages []message, err error) []message {
 	if err != nil {
-		return append(notices, notice{err.Error(), noticeError})
+		return append(messages, message{err.Error(), messageError})
 	}
-	return notices
+	return messages
 }

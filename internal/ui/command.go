@@ -72,7 +72,7 @@ func setCommand(m *Model, args []string) (tea.Cmd, error) {
 	value, _ = cfg.Get(name)
 	_ = m.cfg.Set(name, value)
 	m.applyConfig()
-	m.notices = append(m.notices, notice{fmt.Sprintf("Set %s to %s.", name, value), noticeInfo})
+	m.messages = append(m.messages, message{fmt.Sprintf("Set %s to %s.", name, value), messageInfo})
 	return nil, nil
 }
 
