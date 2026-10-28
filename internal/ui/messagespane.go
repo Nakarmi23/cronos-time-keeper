@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -61,11 +62,13 @@ var messageMarks = [...]struct {
 // renderHistory is the history's lines, width columns wide: each batch under its
 // header, dim, then one line for each Message, marked and coloured by its
 // kind and word-wrapped under its first line.
-func renderHistory(h messageHistory, width int) []messageLine {
+func renderHistory(h messageHistory, width int, dateLayout string) []messageLine {
 	var lines []messageLine
+	var before time.Time
 	for _, b := range h.batches {
 		header := lineKey{b.id, -1, 0}
-		lines = append(lines, messageLine{dimStyle.Render(batchHeader(b)), header, b.first})
+		lines = append(lines, messageLine{dimStyle.Render(batchHeader(b, before, dateLayout)), header, b.first})
+		before = b.at
 		for i, msg := range b.messages {
 			mark := messageMarks[msg.kind]
 			wrapped := strings.Split(wrap(msg.text, max(width-2, 1)), "\n")
@@ -83,14 +86,26 @@ func renderHistory(h messageHistory, width int) []messageLine {
 	return lines
 }
 
-// batchHeader is the line above b's Messages: its time, and ×N when it
-// was delivered N times in a row.
-func batchHeader(b messageBatch) string {
+// batchHeader is the line above b's Messages, after a batch delivered at
+// before, or the zero time for the first: b's time, its date too, laid
+// out as dateLayout, when the day has changed since before, and ×N when
+// it was delivered N times in a row.
+func batchHeader(b messageBatch, before time.Time, dateLayout string) string {
 	header := b.at.Format("15:04:05")
+	if !before.IsZero() && !sameDay(before, b.at) {
+		header = b.at.Format(dateLayout) + " " + header
+	}
 	if b.repeats > 1 {
 		header += fmt.Sprintf(" ×%d", b.repeats)
 	}
 	return header
+}
+
+// sameDay is whether a and b fall on the same calendar day.
+func sameDay(a, b time.Time) bool {
+	ay, am, ad := a.Date()
+	by, bm, bd := b.Date()
+	return ay == by && am == bm && ad == bd
 }
 
 // inputMode is what keys mean in the pane: always commands, as it takes no
