@@ -319,3 +319,96 @@ func TestMessagesSurviveFocusChangesAndResizes(t *testing.T) {
 		u.press("1")
 	}
 }
+
+// rightColumn is what the right column of an accordion shows from top to
+// bottom: each pane's title, ending "rule" when it is collapsed to one
+// line, and "fills" when it takes the rest of the column.
+func (u *tui) rightColumn() []string {
+	u.t.Helper()
+	var column []string
+	for _, line := range strings.Split(u.screen(), "\n") {
+		for _, title := range []string{"[3] Entries", "Detail", "[4] Messages"} {
+			switch {
+			case strings.Contains(line, "╭─ "+title):
+				column = append(column, title+" fills")
+			case strings.Contains(line, "── "+title):
+				column = append(column, title+" rule")
+			}
+		}
+	}
+	return column
+}
+
+func TestMediumTerminalCollapsesMessagesWithoutFocus(t *testing.T) {
+	for _, tc := range []struct {
+		focus string
+		want  []string
+	}{
+		{"1", []string{"[3] Entries rule", "Detail fills", "[4] Messages rule"}},
+		{"2", []string{"[3] Entries rule", "Detail fills", "[4] Messages rule"}},
+		{"3", []string{"[3] Entries fills", "[4] Messages rule"}},
+		{"4", []string{"[3] Entries rule", "[4] Messages fills"}},
+	} {
+		u := start(t, newService(t)).resize(80, 30).press(tc.focus)
+
+		if got := u.rightColumn(); strings.Join(got, ", ") != strings.Join(tc.want, ", ") {
+			t.Errorf("focus %s: right column = %q, want %q:\n%s", tc.focus, got, tc.want, u.screen())
+		}
+		// Collapsed, Messages ends the column, on the line above the hint bar.
+		_, y := u.locate("[4] Messages")
+		if _, hint := u.locate("NORMAL"); tc.focus != "4" && y != hint-1 {
+			t.Errorf("focus %s: Messages rule on line %d, want %d:\n%s", tc.focus, y, hint-1, u.screen())
+		}
+	}
+}
+
+func TestNarrowTerminalShowsMessagesAloneWithFocus(t *testing.T) {
+	u := start(t, newService(t)).resize(50, 30).deliverNews(1)
+
+	u.press("4")
+	u.assertMessages("10:00:00", "✓ Set default_currency to USD.")
+	u.assertHides("[1] Clients", "[2] Projects", "[3] Entries", "Detail")
+
+	for _, focus := range []struct{ key, title string }{{"1", "[1] Clients"}, {"2", "[2] Projects"}, {"3", "[3] Entries"}} {
+		u.press(focus.key)
+		u.assertShows(focus.title)
+		u.assertHides("[4] Messages")
+	}
+}
+
+func TestTheWheelDoesNothingOverTheCollapsedMessagesRule(t *testing.T) {
+	u := start(t, newService(t)).resize(80, 30).deliverNews(20)
+
+	u.wheel("[4] Messages", -3)
+
+	u.assertFocus("Clients")
+	u.press("4")
+	u.assertMessages("10:00:19", "✓ Set default_currency to USD.")
+	u.assertMessagesFooter("40 of 40")
+}
+
+func TestMessagesKeepsItsPlaceAndFollowsAcrossCollapsingAndResizing(t *testing.T) {
+	// Following the newest: collapsed, it still follows.
+	u := start(t, newService(t)).resize(80, 30).deliverNews(20).press("4", "1")
+	u.at("11:00:00").command("set default_currency EUR")
+	u.press("4")
+	u.assertMessages("11:00:00", "✓ Set default_currency to EUR.")
+	u.assertMessagesFooter("42 of 42")
+	u.resize(50, 30)
+	u.assertMessages("11:00:00", "✓ Set default_currency to EUR.")
+	u.press("1").at("11:00:01").command("set default_currency USD").press("4")
+	u.assertMessages("11:00:01", "✓ Set default_currency to USD.")
+
+	// Scrolled up: collapsing, expanding and resizing keep the place.
+	u.press("g", "g").press("3")
+	u.at("12:00:00").command("set default_currency EUR")
+	u.resize(80, 30).press("4")
+	u.assertMessages("10:00:00")
+	u.assertMessagesHide("12:00:00")
+	u.assertMessagesFooter("↓ 1 new")
+	u.resize(140, 40)
+	u.assertMessages("10:00:00")
+	u.assertMessagesFooter("↓ 1 new")
+	u.press("G")
+	u.assertMessages("12:00:00")
+}

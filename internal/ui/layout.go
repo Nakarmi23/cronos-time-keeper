@@ -105,9 +105,9 @@ func (m Model) layout() layout {
 		b := stack(0, top, leftWidth, clients, projects)
 		l.clients, l.projects = b[0], b[1]
 	}
-	placeRight := func(entries, detail int) {
-		b := stack(leftWidth, top, rightWidth, entries, detail)
-		l.entries, l.detail = b[0], b[1]
+	placeRight := func(entries, detail, messages int) {
+		b := stack(leftWidth, top, rightWidth, entries, detail, messages)
+		l.entries, l.detail, l.messages = b[0], b[1], b[2]
 	}
 	switch m.tier() {
 	case focusedOnly:
@@ -128,18 +128,19 @@ func (m Model) layout() layout {
 		} else {
 			placeLeft(height-1, 1)
 		}
+		// The focused pane of the right column fills it between the
+		// others' titles: Detail only while the left column has focus.
 		switch m.focus {
 		case entriesPaneID:
-			placeRight(height, 0)
+			placeRight(height-1, 0, 1)
 		case messagesPaneID:
-			placeRight(1, 0)
-			l.messages = box{leftWidth, top + 1, rightWidth, height - 1}
+			placeRight(1, 0, height-1)
 		default:
-			placeRight(1, height-1)
+			placeRight(1, height-2, 1)
 		}
 	case full:
 		placeLeft(height/2, height-height/2)
-		placeRight(height*2/3, height-height*2/3)
+		placeRight(height*2/3, height-height*2/3, 0)
 		// Detail and Messages share the bottom row, side by side.
 		l.detail.width = rightWidth - rightWidth/2
 		l.messages = l.detail

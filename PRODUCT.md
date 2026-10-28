@@ -139,11 +139,13 @@ built once in its final home.
   **Small terminals** get a smaller layout, which follows every resize
   and keeps focus and each list's cursor. Below 100 columns the left
   column is an accordion: the pane focused there last is expanded and the
-  other collapsed to its title, and the right column shows Detail below
-  Entries' title while the left column has focus, or Entries alone while
-  Entries has focus, or Messages below Entries' title while Messages has
-  focus. Below 60
-  columns only the focused pane is shown, between the
+  other collapsed to its title, and so is the right column: it shows
+  Detail between the titles of Entries and Messages while the left column
+  has focus, Entries above Messages' title while Entries has focus, or
+  Messages below Entries' title while Messages has focus. A collapsed
+  Messages keeps its place in the list, and keeps following the newest
+  while it was at the bottom. Below 60
+  columns only the focused pane is shown, Messages included, between the
   status and hint bars. Below 40×10 Cronos only says the terminal is too
   small, and what size it needs, and ignores every key but `ctrl+c`.
   **The mouse** works too, though the keyboard stays primary and every
