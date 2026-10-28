@@ -181,7 +181,11 @@ func (m *Model) fitMessages() {
 		b = m.focusOn(messagesPaneID).layout().messages
 	}
 	lines := renderHistory(m.history, paneTextWidth(b.width))
-	m.messagesPane.fit(len(lines), paneTextHeight(b.height))
+	keys := make([]lineKey, len(lines))
+	for i, l := range lines {
+		keys[i] = l.key
+	}
+	m.messagesPane.fit(keys, paneTextHeight(b.height))
 	if shown := m.layout().messages; shown.height > 1 {
 		if last := m.messagesPane.lastInView(len(lines)); last > 0 {
 			m.history.markSeen(lines[last-1].seenThrough)

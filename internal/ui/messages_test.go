@@ -199,11 +199,16 @@ func TestMessagesKeepsLoadAndReloadErrors(t *testing.T) {
 }
 
 // deliverNews delivers n batches of news, one a second from 10:00:00, two lines
-// each in the Messages pane.
+// each in the Messages pane. They set default_currency to EUR and USD in
+// turn, ending on USD, so no two in a row are alike.
 func (u *tui) deliverNews(n int) *tui {
 	u.t.Helper()
 	for i := range n {
-		u.at(fmt.Sprintf("10:%02d:%02d", i/60, i%60)).command("set default_currency USD")
+		currency := "EUR"
+		if (n-i)%2 == 1 {
+			currency = "USD"
+		}
+		u.at(fmt.Sprintf("10:%02d:%02d", i/60, i%60)).command("set default_currency " + currency)
 	}
 	return u
 }
@@ -305,7 +310,7 @@ func TestMessagesSurviveFocusChangesAndResizes(t *testing.T) {
 
 	u.press("2", "3", "4", "1").resize(70, 30).resize(50, 30).resize(140, 40)
 
-	u.assertMessages("10:00:00", "✓ Set default_currency to USD.", "10:00:01", "✓ Set default_currency to USD.")
+	u.assertMessages("10:00:00", "✓ Set default_currency to EUR.", "10:00:01", "✓ Set default_currency to USD.")
 
 	// Smaller terminals show it while it has focus: below Entries' title,
 	// in place of Detail, or alone.
@@ -411,4 +416,63 @@ func TestMessagesKeepsItsPlaceAndFollowsAcrossCollapsingAndResizing(t *testing.T
 	u.assertMessagesFooter("↓ 1 new")
 	u.press("G")
 	u.assertMessages("12:00:00")
+}
+
+func TestMessagesMergesARepeatedBatchIntoTheOneBefore(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.at("10:00:00").command("set default_currency USD")
+	u.at("10:00:05").command("set default_currency USD")
+	u.at("10:00:09").command("set default_currency USD")
+
+	u.assertMessages("10:00:09 ×3", "✓ Set default_currency to USD.")
+	u.assertMessagesHide("10:00:00", "10:00:05")
+	u.assertMessagesFooter("2 of 2")
+}
+
+func TestMessagesStartsANewRunAfterADifferentBatch(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.at("10:00:00").command("set default_currency USD")
+	u.at("10:00:01").command("set default_currency EUR")
+	u.at("10:00:02").command("set default_currency USD")
+
+	u.assertMessages(
+		"10:00:00", "✓ Set default_currency to USD.",
+		"10:00:01", "✓ Set default_currency to EUR.",
+		"10:00:02", "✓ Set default_currency to USD.",
+	)
+	u.assertMessagesHide("×")
+}
+
+func TestMessagesAlertsEveryRepeatedError(t *testing.T) {
+	svc := newService(t)
+	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: c.ID})
+	u := startOnFirstClient(t, svc)
+
+	u.at("09:00:00").press("d", "y", "enter")
+	u.at("09:00:03").press("d", "y")
+
+	u.assertShows("Error")
+	u.press("enter")
+	u.assertMessages("09:00:03 ×2", `✗ Can't delete: in use: client "Acme" has`)
+}
+
+func TestMessagesKeepsOnlyTheNewest500(t *testing.T) {
+	u := start(t, newService(t)).deliverNews(501).press("4", "g", "g")
+
+	u.assertMessages("10:00:01", "✓ Set default_currency to EUR.")
+	u.assertMessagesHide("10:00:00")
+	u.assertMessagesFooter("11 of 1000")
+	u.press("G")
+	u.assertMessages("10:08:20", "✓ Set default_currency to USD.")
+
+	// Scrolled up, the view stays on its lines as the oldest are dropped.
+	u.press("g", "g", "j", "j", "j", "j")
+	u.at("11:00:00").command("set default_currency EUR")
+	if got := u.messages(); got[0] != "10:00:03" {
+		t.Errorf("Messages moved when the oldest were dropped, starting at %q:\n%s", got[0], strings.Join(got, "\n"))
+	}
+	u.assertMessagesFooter("↓ 1 new")
 }
