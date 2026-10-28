@@ -79,8 +79,8 @@ _Avoid_: Filter, scope, drill-down
 
 **Message**:
 A line telling the user what an action did or what went wrong: news, a
-warning or an error. The Messages pane keeps every Message from the
-session, until Cronos quits.
+warning or an error. The Messages pane keeps the session's newest 500
+Messages, until Cronos quits.
 _Avoid_: Notice, notification, toast, log
 
 ### Lifecycle

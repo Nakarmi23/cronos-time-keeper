@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -13,19 +14,38 @@ import (
 // scrolls like a pager, by rendered line, with no cursor row, and follows
 // the newest Messages unless scrolled up from the bottom.
 type messagesPane struct {
-	offset     int  // the first line in view
-	height     int  // how many lines the pane shows, as of the last fit
-	lines      int  // how many lines the history renders to, as of the last fit
-	scrolledUp bool // whether the bottom line is out of view, so new lines don't move it
-	pendingG   bool // whether g was pressed, waiting for a second g
+	offset     int       // the first line in view
+	top        lineKey   // the first line in view, kept while scrolled up as lines come and go
+	height     int       // how many lines the pane shows, as of the last fit
+	lines      []lineKey // the lines the history renders to, as of the last fit
+	scrolledUp bool      // whether the bottom line is out of view, so new lines don't move it
+	pendingG   bool      // whether g was pressed, waiting for a second g
 }
 
-// messageLine is a rendered line of the history, and how many Messages
-// have been seen in full once it has: a Message counts once its last line
-// has.
+// messageLine is a rendered line of the history, which line it is, and
+// how many Messages have been seen in full once it has: a Message counts
+// once its last line has.
 type messageLine struct {
 	text        string
+	key         lineKey
 	seenThrough int
+}
+
+// lineKey is which line of the history a line is, for as long as it is
+// kept and whatever the width: the row of a Message in its batch, both
+// counted from 0, or the batch's header, as Message -1. Keys order lines
+// as they are shown.
+type lineKey struct{ batch, message, row int }
+
+// before is whether k is shown above l.
+func (k lineKey) before(l lineKey) bool {
+	if k.batch != l.batch {
+		return k.batch < l.batch
+	}
+	if k.message != l.message {
+		return k.message < l.message
+	}
+	return k.row < l.row
 }
 
 // messageMarks is the mark before each kind of Message, and its style.
@@ -39,12 +59,13 @@ var messageMarks = [...]struct {
 }
 
 // renderHistory is the history's lines, width columns wide: each batch under its
-// time, dim, then one line for each Message, marked and coloured by its
+// header, dim, then one line for each Message, marked and coloured by its
 // kind and word-wrapped under its first line.
 func renderHistory(h messageHistory, width int) []messageLine {
 	var lines []messageLine
 	for _, b := range h.batches {
-		lines = append(lines, messageLine{dimStyle.Render(b.at.Format("15:04:05")), b.first})
+		header := lineKey{b.id, -1, 0}
+		lines = append(lines, messageLine{dimStyle.Render(batchHeader(b)), header, b.first})
 		for i, msg := range b.messages {
 			mark := messageMarks[msg.kind]
 			wrapped := strings.Split(wrap(msg.text, max(width-2, 1)), "\n")
@@ -53,12 +74,23 @@ func renderHistory(h messageHistory, width int) []messageLine {
 				if j == len(wrapped)-1 {
 					seen++
 				}
-				lines = append(lines, messageLine{mark.style.Render(mark.mark + " " + text), seen})
+				key := lineKey{b.id, b.dropped + i, j}
+				lines = append(lines, messageLine{mark.style.Render(mark.mark + " " + text), key, seen})
 				mark.mark = " "
 			}
 		}
 	}
 	return lines
+}
+
+// batchHeader is the line above b's Messages: its time, and ×N when it
+// was delivered N times in a row.
+func batchHeader(b messageBatch) string {
+	header := b.at.Format("15:04:05")
+	if b.repeats > 1 {
+		header += fmt.Sprintf(" ×%d", b.repeats)
+	}
+	return header
 }
 
 // inputMode is what keys mean in the pane: always commands, as it takes no
@@ -78,21 +110,35 @@ func (p messagesPane) fullHelp() []key.Binding {
 	return motionHelp()
 }
 
-// fit moves the window, height lines tall, over lines lines: to the bottom
-// unless scrolled up, and within them.
-func (p *messagesPane) fit(lines, height int) {
+// fit moves the window, height lines tall, over lines: to the bottom
+// unless scrolled up, and otherwise to the line it starts at, or the first
+// after it once that line has been dropped, within them.
+func (p *messagesPane) fit(lines []lineKey, height int) {
 	p.height, p.lines = max(height, 1), lines
-	bottom := max(lines-p.height, 0)
-	if !p.scrolledUp {
+	bottom := max(len(lines)-p.height, 0)
+	if p.scrolledUp {
+		p.offset, _ = slices.BinarySearchFunc(lines, p.top, func(l, top lineKey) int {
+			if l.before(top) {
+				return -1
+			}
+			return 1
+		})
+	} else {
 		p.offset = bottom
 	}
 	p.offset = min(max(p.offset, 0), bottom)
 	p.scrolledUp = p.offset < bottom
+	if len(lines) > 0 {
+		p.top = lines[p.offset]
+	}
 }
 
 // scrollBy moves the window n lines down, or up when n is negative.
 func (p *messagesPane) scrollBy(n int) {
-	p.offset += n
+	if len(p.lines) == 0 {
+		return
+	}
+	p.top = p.lines[min(max(p.offset+n, 0), len(p.lines)-1)]
 	p.scrolledUp = true // fit works out whether it still is
 	p.fit(p.lines, p.height)
 }
@@ -107,9 +153,9 @@ func (p messagesPane) Update(msg tea.Msg) (messagesPane, tea.Cmd) {
 	switch {
 	case !ok:
 	case mv.top:
-		p.scrollBy(-p.lines)
+		p.scrollBy(-len(p.lines))
 	case mv.bottom:
-		p.scrollBy(p.lines)
+		p.scrollBy(len(p.lines))
 	default:
 		p.scrollBy(mv.rows)
 	}
@@ -153,8 +199,8 @@ func (p messagesPane) footer(unseen int) string {
 	switch {
 	case p.scrolledUp && unseen > 0:
 		return fmt.Sprintf("↓ %d new", unseen)
-	case p.lines == 0:
+	case len(p.lines) == 0:
 		return ""
 	}
-	return fmt.Sprintf("%d of %d", p.lastInView(p.lines), p.lines)
+	return fmt.Sprintf("%d of %d", p.lastInView(len(p.lines)), len(p.lines))
 }

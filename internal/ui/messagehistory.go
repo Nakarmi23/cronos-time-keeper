@@ -1,33 +1,77 @@
 package ui
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
-// messageBatch is the Messages delivered by one update, and when.
+// maxMessages is how many Messages the history keeps, dropping the oldest
+// beyond it, so a session left open for days doesn't grow without bound.
+const maxMessages = 500
+
+// messageBatch is the Messages delivered by one update, and when. Batches
+// alike delivered one after another are kept as one, at the latest time.
 type messageBatch struct {
 	at       time.Time
 	messages []message
 	// first is the number of Messages delivered before the batch, so its
 	// Messages are numbered from first+1.
-	first int
+	first   int
+	repeats int // how many times the batch was delivered in a row
+	id      int // the batch's number, from 1, in the session
+	dropped int // how many of its first Messages were dropped
 }
 
-// messageHistory is every Message of the session, in batches in the order
-// they were delivered, kept on the root model for the whole session, in
-// memory only. It knows how many of them have been seen.
+// messageHistory is the session's newest Messages, up to maxMessages, in
+// batches in the order they were delivered, kept on the root model for the
+// whole session, in memory only. It knows how many of them have been seen.
 type messageHistory struct {
 	batches []messageBatch
 	count   int // how many Messages have been delivered
+	kept    int // how many Messages the batches hold
+	ids     int // how many batches have been kept
 	seen    int // how many of the first Messages have been seen
 }
 
-// add keeps messages delivered at at as one batch. A batch with no
-// Messages keeps nothing.
+// add keeps messages delivered at at as one batch, or, when they are the
+// same as the batch before, counts that batch once more at at. A batch with
+// no Messages keeps nothing. Beyond maxMessages, the oldest are dropped.
 func (h *messageHistory) add(at time.Time, messages []message) {
 	if len(messages) == 0 {
 		return
 	}
-	h.batches = append(h.batches, messageBatch{at: at, messages: messages, first: h.count})
+	if n := len(h.batches); n > 0 && slices.Equal(h.batches[n-1].messages, messages) {
+		last := &h.batches[n-1]
+		last.at, last.first = at, h.count
+		last.repeats++
+	} else {
+		h.ids++
+		h.batches = append(h.batches, messageBatch{at: at, messages: messages, first: h.count, repeats: 1, id: h.ids})
+		h.kept += len(messages)
+	}
 	h.count += len(messages)
+	h.drop(h.kept - maxMessages)
+}
+
+// drop forgets the oldest n Messages, counting them as seen, as they can't
+// be shown any more.
+func (h *messageHistory) drop(n int) {
+	for n > 0 {
+		b := &h.batches[0]
+		if len(b.messages) > n {
+			b.messages = b.messages[n:]
+			b.first += n
+			b.dropped += n
+			h.kept -= n
+			break
+		}
+		n -= len(b.messages)
+		h.kept -= len(b.messages)
+		h.batches = h.batches[1:]
+	}
+	if len(h.batches) > 0 {
+		h.markSeen(h.batches[0].first)
+	}
 }
 
 // markSeen counts the first n Messages as seen.

@@ -112,13 +112,17 @@ built once in its final home.
   Continue saves. Archiving something already archived, or restoring
   something that isn't, changes nothing and says so in a warning popup. Errors, such as a Client that can't be deleted, open a
   popup that stays until continued past. The `[4] Messages` pane keeps
-  every Message of the session, news, warnings and errors alike, from
+  the session's Messages, news, warnings and errors alike, from
   actions in the panes, loading and reloading data, and the command line,
   so you can read back what happened after it has gone from the screen.
   The Messages of one action are grouped under the time it happened, as
   `14:05:09`, one line each, marked `✓` for news, `!` for a warning and
-  `✗` for an error in their colours, and wrapped to the pane. The newest
-  are at the bottom, and the pane follows them while you are at the
+  `✗` for an error in their colours, and wrapped to the pane. An action
+  that repeats the
+  batch just before it exactly merges into it, shown as `×3` after the
+  latest time, while a different batch in between starts a new run. At
+  most 500 Messages are kept, dropping the oldest. The newest are at the
+  bottom, and the pane follows them while you are at the
   bottom; scrolled up, it stays where you are and its footer shows
   `↓ 2 new` when more arrive below, and your position otherwise. It
   scrolls like a pager, with no cursor row, with the same motions as the
