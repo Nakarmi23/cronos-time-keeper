@@ -86,14 +86,15 @@ func stack(x, y, width int, heights ...int) []box {
 // layout is where each pane is on the screen, and the line the hint bar
 // starts on.
 type layout struct {
-	clients, projects, entries, detail box
-	hintBar                            int
+	clients, projects, entries, detail, messages box
+	hintBar                                      int
 }
 
 // layout fills the screen between the status bar and the hint bar,
 // keeping the hint bar at the bottom, with panes as the tier allows: a
 // left column of Clients over Projects, and a right one of Entries over
-// Detail. Entries, where time is tracked, takes most of it.
+// Detail beside Messages. Entries, where time is tracked, takes most of
+// it.
 func (m Model) layout() layout {
 	top := lipgloss.Height(m.statusBar())
 	height := max(m.height-top-lipgloss.Height(m.hintBar()), 0)
@@ -116,6 +117,8 @@ func (m Model) layout() layout {
 			l.clients = all
 		case projectsPaneID:
 			l.projects = all
+		case messagesPaneID:
+			l.messages = all
 		default:
 			l.entries = all
 		}
@@ -125,14 +128,22 @@ func (m Model) layout() layout {
 		} else {
 			placeLeft(height-1, 1)
 		}
-		if m.focus == entriesPaneID {
+		switch m.focus {
+		case entriesPaneID:
 			placeRight(height, 0)
-		} else {
+		case messagesPaneID:
+			placeRight(1, 0)
+			l.messages = box{leftWidth, top + 1, rightWidth, height - 1}
+		default:
 			placeRight(1, height-1)
 		}
 	case full:
 		placeLeft(height/2, height-height/2)
 		placeRight(height*2/3, height-height*2/3)
+		// Detail and Messages share the bottom row, side by side.
+		l.detail.width = rightWidth - rightWidth/2
+		l.messages = l.detail
+		l.messages.x, l.messages.width = l.detail.x+l.detail.width, rightWidth/2
 	}
 	return l
 }
@@ -144,6 +155,8 @@ func (l layout) box(p pane) box {
 		return l.clients
 	case projectsPaneID:
 		return l.projects
+	case messagesPaneID:
+		return l.messages
 	}
 	return l.entries
 }
@@ -156,6 +169,23 @@ func (m *Model) fitLists() {
 	projects := m.focusOn(projectsPaneID).layout().projects
 	m.track.clients.fit(paneTextWidth(clients.width), paneTextHeight(clients.height))
 	m.track.projects.fit(paneTextHeight(projects.height))
+}
+
+// fitMessages fits the Messages pane to the history, in the pane it has, or
+// the one it would have with focus while it is not shown, and counts what
+// it shows as seen.
+func (m *Model) fitMessages() {
+	b := m.layout().messages
+	if b.height <= 1 {
+		b = m.focusOn(messagesPaneID).layout().messages
+	}
+	lines := renderHistory(m.history, paneTextWidth(b.width))
+	m.messagesPane.fit(len(lines), paneTextHeight(b.height))
+	if shown := m.layout().messages; shown.height > 1 {
+		if last := m.messagesPane.lastInView(len(lines)); last > 0 {
+			m.history.markSeen(lines[last-1].seenThrough)
+		}
+	}
 }
 
 // screen draws the status bar, the panes where the layout puts them, and
@@ -180,6 +210,8 @@ func (m Model) screen() string {
 		{l.entries, m.track.entries.narrowing.breadcrumb("[3] Entries"), "", m.focus == entriesPaneID,
 			func(width, _ int) string { return m.track.entries.View(width) }},
 		{l.detail, "Detail", "", false, m.detail},
+		{l.messages, "[4] Messages", m.messagesPane.footer(m.history.unseen()), m.focus == messagesPaneID,
+			func(width, _ int) string { return m.messagesPane.View(renderHistory(m.history, width), width) }},
 	} {
 		if pane := p.box.render(p.title, p.footer, p.focused, p.content); pane != "" {
 			layers = append(layers, lipgloss.NewLayer(pane).X(p.box.x).Y(p.box.y))

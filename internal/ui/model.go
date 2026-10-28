@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image/color"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -17,17 +18,19 @@ import (
 )
 
 // pane is one of the Track view's panes that can take focus. Detail has no
-// number and never takes focus.
+// number and never takes focus. Messages shows the whole app's Messages,
+// not the Track view's data.
 type pane int
 
 const (
 	clientsPaneID pane = iota
 	projectsPaneID
 	entriesPaneID
+	messagesPaneID
 	paneCount
 )
 
-var paneNames = [paneCount]string{"Clients", "Projects", "Entries"}
+var paneNames = [paneCount]string{"Clients", "Projects", "Entries", "Messages"}
 
 // inputMode is what a key press means: a command in normalMode and
 // visualMode, where commands act on the rows selected, or text typed into
@@ -47,24 +50,28 @@ var modeNames = [...]string{"NORMAL", "VISUAL", "FILTER", "INSERT", "COMMAND"}
 
 // Model is the root Bubble Tea model: the Track view, with a status bar
 // above two columns of panes and a hint bar below them. The left column
-// holds Clients above Projects, the right one Entries above Detail, and a
-// smaller terminal shows fewer of them (see tier). Forms, dialogs and
-// alerts open as popups over it.
+// holds Clients above Projects, the right one Entries above Detail and
+// Messages, and a smaller terminal shows fewer of them (see tier). Forms,
+// dialogs and alerts open as popups over it.
 type Model struct {
-	width      int
-	height     int
-	cfg        config.Config // the settings in use, which :set changes
-	configPath string        // the config file :set saves to
-	dateLayout string        // how dates are shown, from date_format
-	focus      pane
-	lastLeft   pane           // the left column's pane last focused, for h
-	track      trackData      // the panes and what they are narrowed to
-	dialog     *confirmDialog // open over the screen, taking every key
-	helpOpen   bool           // whether the help popup is open, taking every key
-	alert      *alert         // open over everything, taking every key
-	command    *commandLine   // open in the hint bar, taking every key
-	messages   []message      // gathered from the panes and the root model, until delivered
-	message    statusMessage  // news in the status bar, until its timer clears it
+	width        int
+	height       int
+	cfg          config.Config // the settings in use, which :set changes
+	configPath   string        // the config file :set saves to
+	dateLayout   string        // how dates are shown, from date_format
+	focus        pane
+	lastLeft     pane             // the left column's pane last focused, for h
+	lastRight    pane             // the right column's pane last focused, for l
+	track        trackData        // the panes and what they are narrowed to
+	dialog       *confirmDialog   // open over the screen, taking every key
+	helpOpen     bool             // whether the help popup is open, taking every key
+	alert        *alert           // open over everything, taking every key
+	command      *commandLine     // open in the hint bar, taking every key
+	messages     []message        // gathered from the panes and the root model, until delivered
+	history      messageHistory   // every Message delivered this session
+	messagesPane messagesPane     // the Messages pane, showing history
+	now          func() time.Time // the time, which tests set
+	message      statusMessage    // news in the status bar, until its timer clears it
 	// stripColor is the hint bar's strip, the terminal's background a
 	// little faded towards its text, once the terminal says what that
 	// background is.
@@ -82,6 +89,8 @@ func New(svc *service.Service, cfg config.Config, configPath string) Model {
 		cfg:        cfg,
 		configPath: configPath,
 		svc:        svc,
+		now:        time.Now,
+		lastRight:  entriesPaneID,
 	}
 	m.track, m.messages = newTrackData(svc)
 	m.applyConfig()
@@ -111,7 +120,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// change how many rows each list has room for.
 	m.fitLists()
 	m.messages = append(m.messages, m.track.previewSelectedClient(m.focus)...)
-	return m, tea.Batch(cmd, m.deliverMessages())
+	deliver := m.deliverMessages()
+	// After delivering, so the pane follows what was just delivered, and
+	// what it shows counts as seen.
+	m.fitMessages()
+	return m, tea.Batch(cmd, deliver)
 }
 
 func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
@@ -187,6 +200,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 				return m.focusOn(projectsPaneID), nil
 			case key.Matches(msg, keys.focusEntries):
 				return m.focusOn(entriesPaneID), nil
+			case key.Matches(msg, keys.focusMessages):
+				return m.focusOn(messagesPaneID), nil
 			case key.Matches(msg, keys.nextPane):
 				return m.focusOn((m.focus + 1) % paneCount), nil
 			case key.Matches(msg, keys.prevPane):
@@ -194,7 +209,7 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			case key.Matches(msg, keys.leftColumn):
 				return m.focusOn(m.lastLeft), nil
 			case key.Matches(msg, keys.rightColumn):
-				return m.focusOn(entriesPaneID), nil
+				return m.focusOn(m.lastRight), nil
 			}
 		}
 	}
@@ -225,6 +240,8 @@ func (m Model) focused() keyedPane {
 		return m.track.clients
 	case projectsPaneID:
 		return m.track.projects
+	case messagesPaneID:
+		return m.messagesPane
 	}
 	return m.track.entries
 }
@@ -255,15 +272,24 @@ func (m Model) modeTag() string {
 	return fmt.Sprintf("%s (%d)", modeNames[mode], n)
 }
 
-// focusOn moves focus to p, remembering it if it is in the left column.
+// focusOn moves focus to p, remembering it as its column's last.
 func (m Model) focusOn(p pane) Model {
 	m.focus = p
 	m.track.clients.scroll.cancelPending()
 	m.track.projects.scroll.cancelPending()
-	if p != entriesPaneID {
+	m.messagesPane.cancelPending()
+	if m.inRightColumn() {
+		m.lastRight = p
+	} else {
 		m.lastLeft = p
 	}
 	return m
+}
+
+// inRightColumn reports whether the focused pane is in the right column:
+// Entries or Messages.
+func (m Model) inRightColumn() bool {
+	return m.focus == entriesPaneID || m.focus == messagesPaneID
 }
 
 // updateFocused passes msg to the focused pane and carries out the
@@ -281,6 +307,8 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 		m.track.projects, cmd, e = m.track.projects.Update(msg)
 	case entriesPaneID:
 		m.track.entries, cmd, e = m.track.entries.Update(msg)
+	case messagesPaneID:
+		m.messagesPane, cmd = m.messagesPane.Update(msg)
 	}
 	m.messages = append(m.messages, e.messages...)
 	if e.ask != nil {

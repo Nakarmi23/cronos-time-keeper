@@ -83,12 +83,14 @@ func (a alert) View(width int) string {
 	))
 }
 
-// deliverMessages takes the messages gathered since the last update and
-// shows them: news in the status bar, starting the timer that clears it,
-// and warnings and errors in an alert, added to any already open.
+// deliverMessages takes the messages gathered since the last update,
+// keeps them in the history as one batch, and shows them: news in the status bar, starting the
+// timer that clears it, and warnings and errors in an alert, added to any
+// already open.
 func (m *Model) deliverMessages() tea.Cmd {
 	messages := m.messages
 	m.messages = nil
+	m.history.add(m.now(), messages)
 	var news []string
 	for _, n := range messages {
 		if n.kind == messageInfo {

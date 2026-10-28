@@ -94,7 +94,7 @@ func TestQuestionMarkShowsEveryKeyForTheFocusedPane(t *testing.T) {
 	u.press("?")
 	u.assertShows("Clients keys")
 	u.assertHelpLists("a archive", "r restore", "d delete", ". show archived",
-		"gg/G top/bottom", "ctrl+d/u half page", "1-3 focus pane", "tab projects", "q quit")
+		"gg/G top/bottom", "ctrl+d/u half page", "1-4 focus pane", "tab projects", "q quit")
 	u.assertHintBar("esc close")
 
 	// The popup takes every key, so they don't act behind it.
@@ -114,7 +114,12 @@ func TestQuestionMarkShowsEveryKeyForTheFocusedPane(t *testing.T) {
 
 	u.press("3", "?")
 	u.assertShows("Entries keys")
-	u.assertHelpLists("tab clients")
+	u.assertHelpLists("tab messages")
+	u.press("esc")
+
+	u.press("4", "?")
+	u.assertShows("Messages keys")
+	u.assertHelpLists("↑/k up", "gg/G top/bottom", "ctrl+d/u half page", "ctrl+f/b page", "1-4 focus pane", "tab clients")
 }
 
 func TestEscPeelsOneLayerAtATimeAndNeverQuits(t *testing.T) {

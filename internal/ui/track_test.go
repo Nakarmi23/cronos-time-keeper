@@ -7,11 +7,12 @@ import (
 )
 
 // Which pane has focus shows in the hint bar: only Clients offers to open
-// a Client's Projects, only Projects offers to narrow Entries, and Entries has
-// nothing to add yet.
+// a Client's Projects, only Projects offers to narrow Entries, only
+// Messages offers to scroll, and Entries has nothing to add yet.
 const (
 	clientsFocused  = "enter narrow projects"
 	projectsFocused = "enter narrow entries"
+	messagesFocused = "↑/k up"
 )
 
 func (u *tui) assertFocus(pane string) {
@@ -24,6 +25,9 @@ func (u *tui) assertFocus(pane string) {
 		u.assertShows(projectsFocused)
 		u.assertHides(clientsFocused)
 	case "Entries":
+		u.assertHides(clientsFocused, projectsFocused, messagesFocused, "n add")
+	case "Messages":
+		u.assertHintBar(messagesFocused)
 		u.assertHides(clientsFocused, projectsFocused, "n add")
 	default:
 		u.t.Fatalf("assertFocus: unknown pane %q", pane)
@@ -83,8 +87,12 @@ func TestTabCyclesPanes(t *testing.T) {
 	u.press("tab")
 	u.assertFocus("Entries")
 	u.press("tab")
+	u.assertFocus("Messages")
+	u.press("tab")
 	u.assertFocus("Clients")
 
+	u.press("shift+tab")
+	u.assertFocus("Messages")
 	u.press("shift+tab")
 	u.assertFocus("Entries")
 	u.press("shift+tab")

@@ -10,11 +10,11 @@ type keyMap struct {
 
 	openCommand, runCommand, cancelCommand key.Binding
 
-	nextPane, prevPane                        key.Binding
-	focusClients, focusProjects, focusEntries key.Binding
-	focusPane                                 key.Binding // help for the three above
-	leftColumn, rightColumn                   key.Binding
-	column                                    key.Binding // help for the two above
+	nextPane, prevPane                                       key.Binding
+	focusClients, focusProjects, focusEntries, focusMessages key.Binding
+	focusPane                                                key.Binding // help for the four above
+	leftColumn, rightColumn                                  key.Binding
+	column                                                   key.Binding // help for the two above
 
 	up, down       key.Binding
 	top, bottom    key.Binding // top waits for a second g, as gg
@@ -65,7 +65,8 @@ var keys = keyMap{
 	focusClients:  key.NewBinding(key.WithKeys("1")),
 	focusProjects: key.NewBinding(key.WithKeys("2")),
 	focusEntries:  key.NewBinding(key.WithKeys("3")),
-	focusPane:     key.NewBinding(key.WithKeys("1", "2", "3"), key.WithHelp("1-3", "focus pane")),
+	focusMessages: key.NewBinding(key.WithKeys("4")),
+	focusPane:     key.NewBinding(key.WithKeys("1", "2", "3", "4"), key.WithHelp("1-4", "focus pane")),
 	leftColumn:    key.NewBinding(key.WithKeys("h")),
 	rightColumn:   key.NewBinding(key.WithKeys("l")),
 	column:        key.NewBinding(key.WithKeys("h", "l"), key.WithHelp("h/l", "column")),

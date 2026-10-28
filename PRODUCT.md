@@ -66,7 +66,8 @@ built once in its final home.
   fit. Clients sets its
   All and Personal rows apart from the Clients with a rule, and an
   archived row is dimmed with a `◌` before its name. The right column gives most of its height to `[3] Entries`,
-  a placeholder until time tracking lands, above **Detail**, which follows
+  a placeholder until time tracking lands, above **Detail** and, beside
+  it, `[4] Messages` (see below). Detail follows
   the cursor in the focused pane. It heads with the name, whether it is a
   Client or Project, its Slug and ID, then lists its fields in two columns
   (one in a narrow terminal) with any notes below. Both show whether they
@@ -110,7 +111,18 @@ built once in its final home.
   to go ahead: Cancel goes back to the form with the edits kept, and
   Continue saves. Archiving something already archived, or restoring
   something that isn't, changes nothing and says so in a warning popup. Errors, such as a Client that can't be deleted, open a
-  popup that stays until continued past.
+  popup that stays until continued past. The `[4] Messages` pane keeps
+  every Message of the session, news, warnings and errors alike, from
+  actions in the panes, loading and reloading data, and the command line,
+  so you can read back what happened after it has gone from the screen.
+  The Messages of one action are grouped under the time it happened, as
+  `14:05:09`, one line each, marked `✓` for news, `!` for a warning and
+  `✗` for an error in their colours, and wrapped to the pane. The newest
+  are at the bottom, and the pane follows them while you are at the
+  bottom; scrolled up, it stays where you are and its footer shows
+  `↓ 2 new` when more arrive below, and your position otherwise. It
+  scrolls like a pager, with no cursor row, with the same motions as the
+  lists. Messages last for the session and are gone when Cronos quits.
   **Narrowing** is explicit: Clients has **All** and **Personal** rows
   pinned above the Clients, and starts on All, with nothing narrowed.
   `enter` on Personal or a Client narrows Projects and Entries to it, and
@@ -129,13 +141,15 @@ built once in its final home.
   column is an accordion: the pane focused there last is expanded and the
   other collapsed to its title, and the right column shows Detail below
   Entries' title while the left column has focus, or Entries alone while
-  Entries has focus. Below 60 columns only the focused pane is shown, between the
+  Entries has focus, or Messages below Entries' title while Messages has
+  focus. Below 60
+  columns only the focused pane is shown, between the
   status and hint bars. Below 40×10 Cronos only says the terminal is too
   small, and what size it needs, and ignores every key but `ctrl+c`.
   **The mouse** works too, though the keyboard stays primary and every
   mouse action has a key: clicking a pane focuses it, clicking a row moves
-  the cursor to it, and the wheel scrolls the list under the pointer, even
-  when it isn't focused.
+  the cursor to it, and the wheel scrolls the list or Messages under the
+  pointer, even when it isn't focused.
   **Changes made elsewhere**, with the CLI or in another TUI, show up
   within a second, without restarting: each pane reloads, keeping its
   cursor on the same item where it is still listed, and the narrowing
@@ -168,6 +182,7 @@ built once in its final home.
 | TUI layout for narrow and small terminals      | Done    |
 | TUI mouse support (click to focus, wheel)      | Done    |
 | TUI picks up changes made elsewhere            | Done    |
+| TUI Messages pane with the session's Messages  | Done    |
 | Table or JSON output from every command        | Done    |
 | Time tracking (timers and time entries)        | Later   |
 | Rate Snapshots on tracked time                 | Later   |
@@ -250,7 +265,7 @@ warning), an error popup, or the help popup shows its own keys instead.
 | `esc`          | Close the innermost layer: the popup, form or dialog, then the selection, then the search. It never quits |
 | `q`            | Quit, in `NORMAL` mode only (it types a letter in a form or search, and does nothing in a popup or dialog) |
 | `ctrl+c`       | Quit, always |
-| `1` / `2` / `3` | Focus Clients, Projects or Entries |
+| `1` / `2` / `3` / `4` | Focus Clients, Projects, Entries or Messages |
 | `tab` / `shift+tab` | Focus the next or previous pane (in a form, `tab` moves between fields instead) |
 | `h` / `l`      | Focus the left or right column, landing on the pane last used there |
 
@@ -262,9 +277,10 @@ Each action has a key that does the same.
 
 | Mouse                  | Action | Key |
 | ---------------------- | ------ | --- |
-| Click a pane           | Focus it, in `NORMAL` mode only | `1` / `2` / `3` |
+| Click a pane           | Focus it, in `NORMAL` mode only | `1` / `2` / `3` / `4` |
 | Click a row            | Move the cursor to it, focusing its pane in `NORMAL` mode | `↑`/`k`, `↓`/`j` |
 | Wheel over a list      | Scroll it three rows a notch, focused or not; its cursor moves only to stay in view | `↑`/`k`, `↓`/`j` |
+| Wheel over Messages    | Scroll it three lines a notch, focused or not | `↑`/`k`, `↓`/`j` |
 
 While Cronos has the mouse, most terminals still select text with `shift`
 (or `option` in some macOS terminals) held.

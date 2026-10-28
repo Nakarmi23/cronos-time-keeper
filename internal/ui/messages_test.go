@@ -1,0 +1,321 @@
+package ui_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
+)
+
+// paneLines is the text of each line inside the pane whose title starts
+// with title, trimmed, failing the test when none is on screen.
+func (u *tui) paneLines(title string) []string {
+	u.t.Helper()
+	lines := strings.Split(u.screen(), "\n")
+	for row, line := range lines {
+		col := strings.Index(line, "╭─ "+title)
+		if col < 0 {
+			continue
+		}
+		r := []rune(line)
+		left := len([]rune(line[:col]))
+		right := left + 1
+		for right < len(r) && r[right] != '╮' {
+			right++
+		}
+		var text []string
+		for _, inner := range lines[row+1:] {
+			r := []rune(inner)
+			if right >= len(r) || r[left] == '╰' {
+				break
+			}
+			text = append(text, strings.TrimSpace(string(r[left+1:right])))
+		}
+		return text
+	}
+	u.t.Fatalf("no %s pane on screen:\n%s", title, u.screen())
+	return nil
+}
+
+// messages is the text of each line inside the Messages pane.
+func (u *tui) messages() []string {
+	u.t.Helper()
+	return u.paneLines("[4] Messages")
+}
+
+// assertMessages checks that the Messages pane shows want as consecutive
+// lines, in order.
+func (u *tui) assertMessages(want ...string) {
+	u.t.Helper()
+	got := u.messages()
+	for i := range got {
+		if i+len(want) > len(got) {
+			break
+		}
+		match := true
+		for j, w := range want {
+			if got[i+j] != w {
+				match = false
+				break
+			}
+		}
+		if match {
+			return
+		}
+	}
+	u.t.Errorf("Messages does not show %q as consecutive lines:\n%s", want, strings.Join(got, "\n"))
+}
+
+// assertMessagesHide checks that the Messages pane does not show any of
+// unwanted.
+func (u *tui) assertMessagesHide(unwanted ...string) {
+	u.t.Helper()
+	text := strings.Join(u.messages(), "\n")
+	for _, w := range unwanted {
+		if strings.Contains(text, w) {
+			u.t.Errorf("Messages shows %q but should not:\n%s", w, text)
+		}
+	}
+}
+
+// at sets the TUI's clock to the time of day hh:mm:ss.
+func (u *tui) at(clock string) *tui {
+	u.t.Helper()
+	at, err := time.ParseInLocation("2006-01-02 15:04:05", "2026-10-28 "+clock, time.Local)
+	if err != nil {
+		u.t.Fatal(err)
+	}
+	u.m = ui.SetClock(u.m, func() time.Time { return at })
+	return u
+}
+
+func TestMessagesSitsBesideDetailUnderEntries(t *testing.T) {
+	u := start(t, newService(t))
+
+	var entries, detail, messages int
+	for y, line := range strings.Split(u.screen(), "\n") {
+		switch {
+		case strings.Contains(line, "╭─ [3] Entries"):
+			entries = y
+		case strings.Contains(line, "╭─ Detail") && strings.Contains(line, "╭─ [4] Messages"):
+			detail, messages = y, y
+		}
+	}
+	if detail == 0 || messages == 0 {
+		t.Fatalf("Detail and Messages don't share a row:\n%s", u.screen())
+	}
+	// Entries keeps two thirds of the height between the bars.
+	if want := (40 - 2) * 2 / 3; detail-entries != want {
+		t.Errorf("Entries is %d lines tall, want %d:\n%s", detail-entries, want, u.screen())
+	}
+	detailX, _ := u.locate("Detail")
+	if messagesX, _ := u.locate("[4] Messages"); detailX >= messagesX {
+		t.Errorf("Messages is not right of Detail:\n%s", u.screen())
+	}
+}
+
+func TestMessagesKeepsPaneNewsUnderItsTime(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	u := startOnFirstClient(t, svc)
+
+	u.at("14:05:09").press("a")
+
+	u.assertMessages("14:05:09", `✓ Archived client "Acme".`)
+}
+
+func TestMessagesKeepsWarningsAndErrorsFromPanes(t *testing.T) {
+	svc := newService(t)
+	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: c.ID})
+	if _, err := svc.ArchiveProject(t.Context(), mustCreateProject(t, svc, service.NewProject{Name: "Old", Currency: "USD"}).ID); err != nil {
+		t.Fatal(err)
+	}
+	u := startOnFirstClient(t, svc)
+
+	u.at("09:00:00").press("d", "y")
+	u.assertShows("Error") // the alert still opens
+	u.press("enter")
+	u.assertMessages("09:00:00", `✗ Can't delete: in use: client "Acme" has`)
+
+	u.at("09:00:05").press("2", ".", "G", "a")
+	u.assertShows("Warning")
+	u.press("enter")
+	u.assertMessages("09:00:05", `! Project "Old" is already archived.`)
+}
+
+func TestMessagesWrapsLongMessagesUnderTheirMark(t *testing.T) {
+	svc := newService(t)
+	mustCreateClient(t, svc, service.NewClient{Name: "A client with a name long enough to wrap", Currency: "USD"})
+	u := startOnFirstClient(t, svc)
+
+	u.at("10:00:00").press("a")
+
+	u.assertMessages("10:00:00", `✓ Archived client "A client with a name`, `long enough to wrap".`)
+	// The pane's border and padding, then the indent under the text.
+	u.assertShows(`│   long enough to wrap".`)
+}
+
+func TestMessagesGroupsEachUpdatesMessagesUnderOneTime(t *testing.T) {
+	u := startOnFirstClient(t, threeClients(t))
+
+	u.at("10:00:00").press("V", "j", "a")
+	u.at("10:00:07").press(".", "g", "g", "j", "j", "r")
+
+	u.assertMessages("10:00:00", "✓ Archived 2 clients.", "10:00:07")
+}
+
+func TestMessagesKeepsCommandLineErrors(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.at("11:30:00").command("frobnicate")
+
+	u.assertHintBar(`unknown command "frobnicate"`) // still shown on the command line
+	u.press("esc")
+	u.assertHides("Error")
+	u.assertMessages("11:30:00", `✗ unknown command "frobnicate" (known`, "commands: q, quit, set)")
+}
+
+func TestMessagesKeepsLoadAndReloadErrors(t *testing.T) {
+	svc := newService(t)
+	u := start(t, svc).at("12:00:00").press("enter")
+
+	svc.Close()
+	u.tick()
+	u.press("enter")
+
+	u.assertMessages("12:00:00", "✗ check for changes: sql: connection is", "already closed")
+	if strings.Count(strings.Join(u.messages(), "\n"), "check for changes") != 1 {
+		t.Errorf("reload error not kept once:\n%s", strings.Join(u.messages(), "\n"))
+	}
+
+	broken := start(t, svc).press("enter")
+	if !strings.Contains(strings.Join(broken.messages(), "\n"), "✗ list clients: sql: database is closed") {
+		t.Errorf("load error not kept:\n%s", strings.Join(broken.messages(), "\n"))
+	}
+}
+
+// deliverNews delivers n batches of news, one a second from 10:00:00, two lines
+// each in the Messages pane.
+func (u *tui) deliverNews(n int) *tui {
+	u.t.Helper()
+	for i := range n {
+		u.at(fmt.Sprintf("10:%02d:%02d", i/60, i%60)).command("set default_currency USD")
+	}
+	return u
+}
+
+// assertMessagesFooter checks the footer of the Messages pane, the
+// rightmost of its row.
+func (u *tui) assertMessagesFooter(want string) {
+	u.t.Helper()
+	u.assertShows(" " + want + " ─╯\n")
+}
+
+func TestMessagesFollowsTheNewestAtTheBottom(t *testing.T) {
+	u := start(t, newService(t)).deliverNews(20)
+
+	u.assertMessages("10:00:19", "✓ Set default_currency to USD.")
+	u.assertMessagesHide("10:00:00")
+	u.assertMessagesFooter("40 of 40")
+}
+
+func TestMessagesScrollsLikeAPager(t *testing.T) {
+	u := start(t, newService(t)).deliverNews(20).press("4")
+	u.assertFocus("Messages")
+
+	u.press("k")
+	u.assertMessagesFooter("39 of 40")
+	u.press("g", "g")
+	u.assertMessages("10:00:00")
+	u.assertMessagesFooter("11 of 40")
+	u.press("ctrl+d")
+	u.assertMessagesFooter("16 of 40")
+	u.press("ctrl+f")
+	u.assertMessagesFooter("27 of 40")
+	u.press("ctrl+b", "ctrl+u")
+	u.assertMessagesFooter("11 of 40")
+	u.press("j")
+	u.assertMessagesFooter("12 of 40")
+	u.press("G")
+	u.assertMessagesFooter("40 of 40")
+
+	// There is no cursor row.
+	for _, line := range u.messages() {
+		if strings.Contains(line, "▌") {
+			t.Errorf("Messages has a cursor row: %q", line)
+		}
+	}
+}
+
+func TestMessagesStaysPutWhenScrolledUp(t *testing.T) {
+	u := start(t, newService(t)).deliverNews(20).press("4", "g", "g")
+
+	u.at("11:00:00").command("set default_currency EUR")
+	u.at("11:00:01").command("set default_currency USD")
+
+	u.assertMessages("10:00:00")
+	u.assertMessagesHide("11:00:00")
+	u.assertMessagesFooter("↓ 2 new")
+
+	u.press("G")
+	u.assertMessages("11:00:01", "✓ Set default_currency to USD.")
+	u.assertMessagesFooter("44 of 44")
+	u.at("11:00:02").command("set default_currency EUR")
+	u.assertMessages("11:00:02")
+}
+
+func TestMessagesScrollsUnderTheWheelWithoutFocus(t *testing.T) {
+	u := start(t, newService(t)).deliverNews(20)
+
+	u.wheel("[4] Messages", -1)
+
+	u.assertMessagesFooter("37 of 40")
+	u.assertFocus("Clients")
+	u.wheel("[4] Messages", 5)
+	u.assertMessagesFooter("40 of 40")
+}
+
+func TestFourClickTabAndColumnsFocusMessages(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.click("[4] Messages")
+	u.assertFocus("Messages")
+	u.press("l")
+	u.assertFocus("Messages")
+	u.press("h")
+	u.assertFocus("Clients")
+	u.press("l")
+	u.assertFocus("Messages")
+	u.press("3", "h", "l")
+	u.assertFocus("Entries")
+
+	u.press("2", "4", "h")
+	u.assertFocus("Projects")
+	u.press("4")
+	u.assertFocus("Messages")
+	u.assertHintBar("NORMAL", "1-4 focus pane")
+}
+
+func TestMessagesSurviveFocusChangesAndResizes(t *testing.T) {
+	u := start(t, newService(t)).deliverNews(2)
+
+	u.press("2", "3", "4", "1").resize(70, 30).resize(50, 30).resize(140, 40)
+
+	u.assertMessages("10:00:00", "✓ Set default_currency to USD.", "10:00:01", "✓ Set default_currency to USD.")
+
+	// Smaller terminals show it while it has focus: below Entries' title,
+	// in place of Detail, or alone.
+	for _, width := range []int{70, 50} {
+		u.resize(width, 30).press("4")
+		u.assertMessages("10:00:01", "✓ Set default_currency to USD.")
+		u.assertHides("Detail")
+		if width == 70 {
+			u.assertShows("[3] Entries")
+		}
+		u.press("1")
+	}
+}
