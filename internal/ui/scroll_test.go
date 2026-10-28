@@ -125,7 +125,7 @@ func TestTheFooterCountsWhatTheSearchMatches(t *testing.T) {
 	u.assertShows("12 of 12", "Client 19")
 }
 
-func TestTheCursorStaysInViewWhenANoticeTakesRoom(t *testing.T) {
+func TestTheCursorStaysInViewWhenAMessageTakesRoom(t *testing.T) {
 	u := start(t, thirtyClients(t))
 
 	u.press("G", "a")

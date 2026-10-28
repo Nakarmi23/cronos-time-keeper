@@ -28,7 +28,7 @@ func (m *Model) reloadIfChanged() {
 	if err != nil {
 		if err.Error() != m.tickErr {
 			m.tickErr = err.Error()
-			m.notices = noteErr(m.notices, err)
+			m.messages = noteErr(m.messages, err)
 		}
 		return
 	}
@@ -36,5 +36,5 @@ func (m *Model) reloadIfChanged() {
 	if !changed {
 		return
 	}
-	m.notices = append(m.notices, m.track.refresh(clientsPaneID, projectsPaneID)...)
+	m.messages = append(m.messages, m.track.refresh(clientsPaneID, projectsPaneID)...)
 }

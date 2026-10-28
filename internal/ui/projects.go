@@ -321,7 +321,7 @@ func (t projectsPane) updateSearch(msg tea.Msg) (projectsPane, tea.Cmd, effects)
 func (t *projectsPane) openForm(p *service.Project) effects {
 	clients, err := t.svc.ListClients(context.Background(), service.ClientFilter{})
 	if err != nil {
-		return noticed(err.Error(), noticeError)
+		return messageEffects(err.Error(), messageError)
 	}
 	t.mode = editing
 	t.form = newProjectForm(p, clients, t.defaultCurrency)
@@ -352,7 +352,7 @@ func (t projectsPane) save() (projectsPane, tea.Cmd, effects) {
 		ch := t.form.changes()
 		if ch == (service.ProjectChanges{}) {
 			t.mode = browsing
-			return t, nil, noticed("No changes.", noticeInfo)
+			return t, nil, messageEffects("No changes.", messageInfo)
 		}
 		warnings, err := t.svc.CheckUpdateProject(context.Background(), t.form.editing.ID, ch)
 		if err != nil {
@@ -390,7 +390,7 @@ func (t projectsPane) commit() (projectsPane, tea.Cmd, effects) {
 	}
 
 	t.mode = browsing
-	e := noticed(fmt.Sprintf("%s project %q with slug %s.", done, p.Name, p.Slug), noticeInfo)
+	e := messageEffects(fmt.Sprintf("%s project %q with slug %s.", done, p.Name, p.Slug), messageInfo)
 	e.wrote = wroteProjects
 	e.noteErr(t.reload(p.ID))
 	return t, nil, e
@@ -398,13 +398,13 @@ func (t projectsPane) commit() (projectsPane, tea.Cmd, effects) {
 
 func (t *projectsPane) archive(p service.Project) effects {
 	if p.Archived() {
-		return noticed(fmt.Sprintf("Project %q is already archived.", p.Name), noticeWarning)
+		return messageEffects(fmt.Sprintf("Project %q is already archived.", p.Name), messageWarning)
 	}
 	p, err := t.svc.ArchiveProject(context.Background(), p.ID)
 	if err != nil {
-		return noticed(err.Error(), noticeError)
+		return messageEffects(err.Error(), messageError)
 	}
-	e := noticed(fmt.Sprintf("Archived project %q.", p.Name), noticeInfo)
+	e := messageEffects(fmt.Sprintf("Archived project %q.", p.Name), messageInfo)
 	e.wrote = wroteProjects
 	e.noteErr(t.reload(p.ID))
 	return e
@@ -412,13 +412,13 @@ func (t *projectsPane) archive(p service.Project) effects {
 
 func (t *projectsPane) restore(p service.Project) effects {
 	if !p.Archived() {
-		return noticed(fmt.Sprintf("Project %q is not archived.", p.Name), noticeWarning)
+		return messageEffects(fmt.Sprintf("Project %q is not archived.", p.Name), messageWarning)
 	}
 	p, err := t.svc.RestoreProject(context.Background(), p.ID)
 	if err != nil {
-		return noticed("Can't restore: "+err.Error(), noticeError)
+		return messageEffects("Can't restore: "+err.Error(), messageError)
 	}
-	e := noticed(fmt.Sprintf("Restored project %q.", p.Name), noticeInfo)
+	e := messageEffects(fmt.Sprintf("Restored project %q.", p.Name), messageInfo)
 	e.wrote = wroteProjects
 	e.noteErr(t.reload(p.ID))
 	return e
@@ -426,13 +426,13 @@ func (t *projectsPane) restore(p service.Project) effects {
 
 func (t *projectsPane) delete(msg deleteProjectMsg) effects {
 	if !msg.confirmed {
-		return noticed("Nothing was deleted.", noticeInfo)
+		return messageEffects("Nothing was deleted.", messageInfo)
 	}
 	p, err := t.svc.DeleteProject(context.Background(), msg.project.ID)
 	if err != nil {
-		return noticed("Can't delete: "+err.Error(), noticeError)
+		return messageEffects("Can't delete: "+err.Error(), messageError)
 	}
-	e := noticed(fmt.Sprintf("Deleted project %q.", p.Name), noticeInfo)
+	e := messageEffects(fmt.Sprintf("Deleted project %q.", p.Name), messageInfo)
 	e.wrote = wroteProjects
 	e.noteErr(t.reload(0))
 	return e
@@ -476,7 +476,7 @@ func (t *projectsPane) restoreAll(ps []service.Project) effects {
 // clientsPane.deleteAll does.
 func (t *projectsPane) deleteAll(msg deleteProjectsMsg) effects {
 	if !msg.confirmed {
-		return noticed("Nothing was deleted.", noticeInfo)
+		return messageEffects("Nothing was deleted.", messageInfo)
 	}
 	t.mode = browsing
 	var outcome bulkOutcome
@@ -493,7 +493,7 @@ func (t *projectsPane) deleteAll(msg deleteProjectsMsg) effects {
 // finishAll reports what a bulk action came to, as clientsPane.finishAll
 // does.
 func (t *projectsPane) finishAll(outcome bulkOutcome, news string) effects {
-	e := effects{notices: outcome.notices(news)}
+	e := effects{messages: outcome.messages(news)}
 	if outcome.done > 0 {
 		e.wrote = wroteProjects
 		p, _ := t.selected()

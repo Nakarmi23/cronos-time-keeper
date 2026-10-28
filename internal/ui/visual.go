@@ -92,22 +92,22 @@ func (s *selection) toggle(ids []int64, cursor int) {
 // came to: how many were changed, and a warning for each that couldn't be.
 type bulkOutcome struct {
 	done     int
-	warnings []notice
+	warnings []message
 }
 
 // fail records that an item couldn't be changed, saying why.
 func (o *bulkOutcome) fail(format string, args ...any) {
-	o.warnings = append(o.warnings, notice{fmt.Sprintf(format, args...), noticeWarning})
+	o.warnings = append(o.warnings, message{fmt.Sprintf(format, args...), messageWarning})
 }
 
-// notices tells the user what the change came to: news of what was done,
+// messages tells the user what the change came to: news of what was done,
 // if anything was, followed by the warnings, which open in one popup.
-func (o bulkOutcome) notices(news string) []notice {
-	var notices []notice
+func (o bulkOutcome) messages(news string) []message {
+	var messages []message
 	if o.done > 0 {
-		notices = append(notices, notice{news, noticeInfo})
+		messages = append(messages, message{news, messageInfo})
 	}
-	return append(notices, o.warnings...)
+	return append(messages, o.warnings...)
 }
 
 // count is n of a noun, as in "1 client" or "3 clients".

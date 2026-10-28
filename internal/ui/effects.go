@@ -5,9 +5,9 @@ package ui
 // and what it wants for itself; trackData decides what that means for the
 // other panes.
 type effects struct {
-	// notices is what the update did, for the root model to show.
-	notices []notice
-	// ask is a question to put to the user. It is answered with a message
+	// messages is what the update did, for the root model to show.
+	messages []message
+	// ask is a question to put to the user. It is answered with a tea.Msg
 	// to the pane's Update.
 	ask *confirmDialog
 	// wrote is what the update wrote, if anything.
@@ -16,14 +16,14 @@ type effects struct {
 	narrow narrowIntent
 }
 
-// noticed is effects with only the notice text, of kind.
-func noticed(text string, kind noticeKind) effects {
-	return effects{notices: []notice{{text, kind}}}
+// messageEffects is effects with only the message text, of kind.
+func messageEffects(text string, kind messageKind) effects {
+	return effects{messages: []message{{text, kind}}}
 }
 
-// noteErr adds err, if any, to e's notices.
+// noteErr adds err, if any, to e's messages.
 func (e *effects) noteErr(err error) {
-	e.notices = noteErr(e.notices, err)
+	e.messages = noteErr(e.messages, err)
 }
 
 // written is what kind of item an update wrote.

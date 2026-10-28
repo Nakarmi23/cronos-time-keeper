@@ -55,9 +55,9 @@ func newTrackFixture(t *testing.T) *trackFixture {
 	f.project(service.NewProject{Name: "Portal", ClientID: f.globex.ID})
 	f.blog = f.project(service.NewProject{Name: "Blog", Currency: "EUR"})
 
-	var notices []notice
-	f.data, notices = newTrackData(svc)
-	f.noErrors(notices)
+	var messages []message
+	f.data, messages = newTrackData(svc)
+	f.noErrors(messages)
 	f.counts = &countingLookups{lookups: svc}
 	f.data.lookups = f.counts
 	return f
@@ -83,12 +83,12 @@ func (f *trackFixture) project(in service.NewProject) service.Project {
 	return p
 }
 
-// noErrors fails the test on any error among notices.
-func (f *trackFixture) noErrors(notices []notice) {
+// noErrors fails the test on any error among messages.
+func (f *trackFixture) noErrors(messages []message) {
 	f.t.Helper()
-	for _, n := range notices {
-		if n.kind == noticeError {
-			f.t.Fatalf("notice: %s", n.text)
+	for _, n := range messages {
+		if n.kind == messageError {
+			f.t.Fatalf("message: %s", n.text)
 		}
 	}
 }
