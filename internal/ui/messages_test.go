@@ -84,7 +84,14 @@ func (u *tui) assertMessagesHide(unwanted ...string) {
 // at sets the TUI's clock to the time of day hh:mm:ss.
 func (u *tui) at(clock string) *tui {
 	u.t.Helper()
-	at, err := time.ParseInLocation("2006-01-02 15:04:05", "2026-10-28 "+clock, time.Local)
+	return u.on("2026-10-28", clock)
+}
+
+// on sets the TUI's clock to the time of day hh:mm:ss on the date
+// yyyy-mm-dd.
+func (u *tui) on(date, clock string) *tui {
+	u.t.Helper()
+	at, err := time.ParseInLocation("2006-01-02 15:04:05", date+" "+clock, time.Local)
 	if err != nil {
 		u.t.Fatal(err)
 	}
@@ -475,4 +482,20 @@ func TestMessagesKeepsOnlyTheNewest500(t *testing.T) {
 		t.Errorf("Messages moved when the oldest were dropped, starting at %q:\n%s", got[0], strings.Join(got, "\n"))
 	}
 	u.assertMessagesFooter("↓ 1 new")
+}
+
+func TestMessagesShowsTheDateWhenTheDayChanges(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.on("2026-10-28", "23:59:58").command("set date_format dmy")
+	u.on("2026-10-28", "23:59:59").command("set default_currency EUR")
+	u.on("2026-10-29", "00:00:01").command("set default_currency USD")
+	u.on("2026-10-29", "00:00:02").command("set default_currency EUR")
+
+	u.assertMessages(
+		"23:59:58", "✓ Set date_format to dmy.",
+		"23:59:59", "✓ Set default_currency to EUR.",
+		"29/10/2026 00:00:01", "✓ Set default_currency to USD.",
+		"00:00:02", "✓ Set default_currency to EUR.",
+	)
 }

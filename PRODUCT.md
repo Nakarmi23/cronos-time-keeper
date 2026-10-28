@@ -117,8 +117,9 @@ built once in its final home.
   so you can read back what happened after it has gone from the screen.
   The Messages of one action are grouped under the time it happened, as
   `14:05:09`, one line each, marked `✓` for news, `!` for a warning and
-  `✗` for an error in their colours, and wrapped to the pane. An action
-  that repeats the
+  `✗` for an error in their colours, and wrapped to the pane. A batch on a
+  different day from the one before it shows its date too, in
+  `date_format`, as `29/10/2026 00:00:01`. An action that repeats the
   batch just before it exactly merges into it, shown as `×3` after the
   latest time, while a different batch in between starts a new run. At
   most 500 Messages are kept, dropping the oldest. The newest are at the

@@ -172,6 +172,12 @@ func (m *Model) fitLists() {
 	m.track.projects.fit(paneTextHeight(projects.height))
 }
 
+// historyLines is the history rendered width columns wide, with dates as
+// date_format says.
+func (m Model) historyLines(width int) []messageLine {
+	return renderHistory(m.history, width, m.dateLayout)
+}
+
 // fitMessages fits the Messages pane to the history, in the pane it has, or
 // the one it would have with focus while it is not shown, and counts what
 // it shows as seen.
@@ -180,7 +186,7 @@ func (m *Model) fitMessages() {
 	if b.height <= 1 {
 		b = m.focusOn(messagesPaneID).layout().messages
 	}
-	lines := renderHistory(m.history, paneTextWidth(b.width))
+	lines := m.historyLines(paneTextWidth(b.width))
 	keys := make([]lineKey, len(lines))
 	for i, l := range lines {
 		keys[i] = l.key
@@ -216,7 +222,7 @@ func (m Model) screen() string {
 			func(width, _ int) string { return m.track.entries.View(width) }},
 		{l.detail, "Detail", "", false, m.detail},
 		{l.messages, "[4] Messages", m.messagesPane.footer(m.history.unseen()), m.focus == messagesPaneID,
-			func(width, _ int) string { return m.messagesPane.View(renderHistory(m.history, width), width) }},
+			func(width, _ int) string { return m.messagesPane.View(m.historyLines(width), width) }},
 	} {
 		if pane := p.box.render(p.title, p.footer, p.focused, p.content); pane != "" {
 			layers = append(layers, lipgloss.NewLayer(pane).X(p.box.x).Y(p.box.y))
