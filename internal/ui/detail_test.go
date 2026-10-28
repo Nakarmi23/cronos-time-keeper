@@ -15,25 +15,7 @@ import (
 // detailLines is the text of each line inside the Detail pane, trimmed.
 func (u *tui) detailLines() []string {
 	u.t.Helper()
-	lines := strings.Split(u.screen(), "\n")
-	for row, line := range lines {
-		col := strings.Index(line, "╭─ Detail ")
-		if col < 0 {
-			continue
-		}
-		left := len([]rune(line[:col]))
-		var text []string
-		for _, inner := range lines[row+1:] {
-			r := []rune(inner)
-			if left >= len(r) || r[left] == '╰' {
-				break
-			}
-			text = append(text, strings.TrimSpace(strings.Trim(string(r[left:]), "│ ")))
-		}
-		return text
-	}
-	u.t.Fatalf("no Detail pane on screen:\n%s", u.screen())
-	return nil
+	return u.paneLines("Detail")
 }
 
 // assertDetail checks that a line of the Detail pane shows cells in order.
@@ -86,6 +68,10 @@ func (u *tui) detailLine(text string) int {
 	return -1
 }
 
+// detailTerminalWidth is a terminal width that gives Detail, beside Messages, the
+// 90 columns that it had to itself in a 120-column terminal.
+const detailTerminalWidth = 220
+
 // resize gives the TUI a new terminal size.
 func (u *tui) resize(width, height int) *tui {
 	u.m, u.cmd = u.m.Update(tea.WindowSizeMsg{Width: width, Height: height})
@@ -100,7 +86,7 @@ func TestDetailDescribesTheFocusedClient(t *testing.T) {
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
 	mustCreateProject(t, svc, service.NewProject{Name: "App", ClientID: acme.ID})
 	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR"})
-	u := startOnFirstClient(t, svc)
+	u := startOnFirstClient(t, svc).resize(detailTerminalWidth, 40)
 
 	u.assertDetail("Acme", "Client", "acme-corp", fmt.Sprintf("#%d", acme.ID))
 	u.assertDetail("Currency", "USD", "Status", "active")
@@ -163,7 +149,7 @@ func clientWithProjects(t *testing.T, n int) *service.Service {
 }
 
 func TestDetailListsOnlyAFewProjects(t *testing.T) {
-	u := startOnFirstClient(t, clientWithProjects(t, 80))
+	u := startOnFirstClient(t, clientWithProjects(t, 80)).resize(detailTerminalWidth, 40)
 
 	u.assertDetail("Projects (80)")
 	u.assertDetail("Project 01", "Project 0") // in columns side by side
@@ -176,28 +162,28 @@ func TestDetailListsOnlyAFewProjects(t *testing.T) {
 func TestDetailFitsTheCountOfTheRestInAWidePane(t *testing.T) {
 	u := startOnFirstClient(t, clientWithProjects(t, 80))
 
-	for width := 100; width <= 200; width += 5 {
+	for width := 190; width <= 360; width += 5 { // Detail from 75 to 160 columns
 		u.resize(width, 40)
 		u.assertDetail("and 75 more Projects")
 	}
 }
 
 func TestDetailListsAFewProjectsInFull(t *testing.T) {
-	u := startOnFirstClient(t, clientWithProjects(t, 5))
+	u := startOnFirstClient(t, clientWithProjects(t, 5)).resize(detailTerminalWidth, 40)
 
 	u.assertDetail("Project 05")
 	u.assertDetailHides("more")
 }
 
 func TestDetailCountsOneMoreProject(t *testing.T) {
-	u := startOnFirstClient(t, clientWithProjects(t, 6))
+	u := startOnFirstClient(t, clientWithProjects(t, 6)).resize(detailTerminalWidth, 40)
 
 	u.assertDetail("and 1 more Project")
 	u.assertDetailHides("more Projects")
 }
 
 func TestDetailListsFewerProjectsInAShortPane(t *testing.T) {
-	u := startOnFirstClient(t, clientWithProjects(t, 80)).resize(120, 35)
+	u := startOnFirstClient(t, clientWithProjects(t, 80)).resize(detailTerminalWidth, 35)
 
 	u.assertDetail("Projects (80)")
 	u.assertDetailHides("Project 05")
@@ -209,7 +195,7 @@ func TestDetailDescribesAProjectWithItsOwnRate(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
 	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", Slug: "acme-site", ClientID: acme.ID, Rate: "80"})
-	u := start(t, svc)
+	u := start(t, svc).resize(detailTerminalWidth, 40)
 
 	u.press("2")
 
@@ -235,7 +221,7 @@ func TestDetailOfAProjectUsingItsClientsDefaultRate(t *testing.T) {
 func TestDetailOfAProjectNotBillableYet(t *testing.T) {
 	svc := newService(t)
 	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR"})
-	u := start(t, svc)
+	u := start(t, svc).resize(detailTerminalWidth, 40)
 
 	u.press("2")
 

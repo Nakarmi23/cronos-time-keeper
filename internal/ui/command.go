@@ -118,8 +118,11 @@ func (m Model) runCommand() (Model, tea.Cmd) {
 	return m, cmd
 }
 
-// failCommand keeps the command line open, showing why it failed.
+// failCommand keeps the command line open, showing why it failed, and
+// keeps why in the history as an error, which the command line has already shown, so it
+// opens no alert.
 func (m Model) failCommand(why string) (Model, tea.Cmd) {
+	m.history.add(m.now(), []message{{why, messageError}})
 	c := *m.command
 	c.err = why
 	m.command = &c

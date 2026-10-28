@@ -69,7 +69,7 @@ func (m Model) detail(width, height int) string {
 				},
 			}.render(width, height)
 		}
-	case entriesPaneID:
+	case entriesPaneID, messagesPaneID:
 		return dimStyle.Render(wrap(entriesDetailHint, width))
 	}
 	return dimStyle.Render(wrap(m.summary(), width))

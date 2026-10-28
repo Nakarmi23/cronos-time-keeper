@@ -34,37 +34,60 @@ func (s *scroller) fit(count, height int) {
 	s.offset = min(max(s.offset, 0), max(count-s.height, 0))
 }
 
-// update moves the cursor through count rows for a motion key, reporting
-// whether press was one. g waits for a second g; any other key after it
-// is just that key.
-func (s *scroller) update(press tea.KeyPressMsg, count int) bool {
-	if s.pendingG {
-		s.pendingG = false
+// motion is where a motion key moves in a pane height rows tall: to the
+// top, to the bottom, or by rows down, or up when negative.
+type motion struct {
+	top, bottom bool
+	rows        int
+}
+
+// readMotion is the motion press asks for in a pane height rows tall,
+// reporting whether it was one. g only sets pendingG, waiting for a second
+// g, and moves nothing; any other key after it is just that key.
+func readMotion(press tea.KeyPressMsg, pendingG *bool, height int) (motion, bool) {
+	if *pendingG {
+		*pendingG = false
 		if key.Matches(press, keys.top) {
-			s.cursor = 0
-			return true
+			return motion{top: true}, true
 		}
 	}
-	half := max(s.height/2, 1)
+	half := max(height/2, 1)
 	switch {
 	case key.Matches(press, keys.up):
-		s.cursor--
+		return motion{rows: -1}, true
 	case key.Matches(press, keys.down):
-		s.cursor++
+		return motion{rows: 1}, true
 	case key.Matches(press, keys.top):
-		s.pendingG = true
+		*pendingG = true
+		return motion{}, true
 	case key.Matches(press, keys.bottom):
-		s.cursor = count - 1
+		return motion{bottom: true}, true
 	case key.Matches(press, keys.halfPageDown):
-		s.cursor += half
+		return motion{rows: half}, true
 	case key.Matches(press, keys.halfPageUp):
-		s.cursor -= half
+		return motion{rows: -half}, true
 	case key.Matches(press, keys.pageDown):
-		s.cursor += s.height
+		return motion{rows: height}, true
 	case key.Matches(press, keys.pageUp):
-		s.cursor -= s.height
-	default:
+		return motion{rows: -height}, true
+	}
+	return motion{}, false
+}
+
+// update moves the cursor through count rows for a motion key, reporting
+// whether press was one.
+func (s *scroller) update(press tea.KeyPressMsg, count int) bool {
+	mv, ok := readMotion(press, &s.pendingG, s.height)
+	if !ok {
 		return false
+	}
+	switch {
+	case mv.top:
+		s.cursor = 0
+	case mv.bottom:
+		s.cursor = count - 1
+	default:
+		s.cursor += mv.rows
 	}
 	s.fit(count, s.height)
 	return true

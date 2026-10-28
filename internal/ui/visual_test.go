@@ -228,5 +228,10 @@ func TestBulkActionsOnProjects(t *testing.T) {
 
 	u.press("enter", "g", "g", "V", "G", "d", "y")
 	u.assertStatusBar("Deleted 3 projects.")
-	u.assertHides("Blog", "Portal", "Site")
+	listed := strings.Join(u.paneLines("[2] Projects"), "\n")
+	for _, name := range []string{"Blog", "Portal", "Site"} {
+		if strings.Contains(listed, name) {
+			t.Errorf("Projects still lists %s:\n%s", name, listed)
+		}
+	}
 }

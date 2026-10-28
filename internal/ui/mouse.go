@@ -22,6 +22,8 @@ func (m *Model) mousePane(p pane) (mouseList, bool) {
 		return &m.track.clients, true
 	case projectsPaneID:
 		return &m.track.projects, true
+	case messagesPaneID:
+		return &m.messagesPane, true
 	}
 	return nil, false
 }
@@ -36,7 +38,7 @@ type placedPane struct {
 // Detail, the bars or a popup's place.
 func (m Model) paneAt(x, y int) (placedPane, bool) {
 	l := m.layout()
-	for _, id := range []pane{clientsPaneID, projectsPaneID, entriesPaneID} {
+	for _, id := range []pane{clientsPaneID, projectsPaneID, entriesPaneID, messagesPaneID} {
 		if b := l.box(id); b.contains(x, y) {
 			return placedPane{id, b}, true
 		}
