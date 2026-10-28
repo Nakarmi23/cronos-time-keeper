@@ -75,6 +75,14 @@ have their own, which can differ, such as Entries narrowed to one Project
 while Projects lists all of its Client's.
 _Avoid_: Filter, scope, drill-down
 
+### Terminal UI
+
+**Message**:
+A line telling the user what an action did or what went wrong: news, a
+warning or an error. The Messages pane keeps every Message from the
+session, until Cronos quits.
+_Avoid_: Notice, notification, toast, log
+
 ### Lifecycle
 
 **Archive**:
