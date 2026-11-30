@@ -28,3 +28,9 @@ func SetChangeCheck(m tea.Model, check func() (bool, error)) tea.Model {
 	model.dataChanged = func(context.Context) (bool, error) { return check() }
 	return model
 }
+
+// HighlightExpiry is the message that ends the newest Message batch's
+// highlight, as its timer sends after a few seconds.
+func HighlightExpiry(m tea.Model) tea.Msg {
+	return highlightExpiredMsg{id: m.(Model).highlight}
+}

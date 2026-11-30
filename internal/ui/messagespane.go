@@ -60,14 +60,19 @@ var messageMarks = [...]struct {
 }
 
 // renderHistory is the history's lines, width columns wide: each batch under its
-// header, dim, then one line for each Message, marked and coloured by its
-// kind and word-wrapped under its first line.
-func renderHistory(h messageHistory, width int, dateLayout string) []messageLine {
+// header, dim, or highlighted for the batch whose id is highlighted, then
+// one line for each Message, marked and coloured by its kind and
+// word-wrapped under its first line.
+func renderHistory(h messageHistory, width int, dateLayout string, highlighted int) []messageLine {
 	var lines []messageLine
 	var before time.Time
 	for _, b := range h.batches {
 		header := lineKey{b.id, -1, 0}
-		lines = append(lines, messageLine{dimStyle.Render(batchHeader(b, before, dateLayout)), header, b.first})
+		style := dimStyle
+		if b.id == highlighted {
+			style = highlightStyle
+		}
+		lines = append(lines, messageLine{style.Render(batchHeader(b, before, dateLayout)), header, b.first})
 		before = b.at
 		for i, msg := range b.messages {
 			mark := messageMarks[msg.kind]
