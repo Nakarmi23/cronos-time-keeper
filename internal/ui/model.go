@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"image/color"
 	"strings"
@@ -77,6 +78,9 @@ type Model struct {
 	// background is.
 	stripColor color.Color
 	svc        *service.Service
+	// dataChanged checks whether the data changed elsewhere since it last
+	// did, which tests replace.
+	dataChanged func(context.Context) (bool, error)
 	// tickErr is the error the last tick met checking for changes, so it
 	// is shown once.
 	tickErr string
@@ -86,11 +90,12 @@ type Model struct {
 // at configPath, fills in defaults for new items.
 func New(svc *service.Service, cfg config.Config, configPath string) Model {
 	m := Model{
-		cfg:        cfg,
-		configPath: configPath,
-		svc:        svc,
-		now:        time.Now,
-		lastRight:  entriesPaneID,
+		cfg:         cfg,
+		configPath:  configPath,
+		svc:         svc,
+		now:         time.Now,
+		dataChanged: svc.DataChanged,
+		lastRight:   entriesPaneID,
 	}
 	m.track, m.messages = newTrackData(svc)
 	m.applyConfig()
