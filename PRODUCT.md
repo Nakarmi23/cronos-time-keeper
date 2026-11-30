@@ -105,8 +105,7 @@ built once in its final home.
   one that can't be, such as a Client that still has Projects, is listed
   with why in a warning popup and the rest are still changed.
   **Messages:** news of what an action did, such as `Archived client
-  "Acme".`, shows at the right of the status bar and clears itself after a
-  few seconds. Warnings, such as a rate rounded or cleared by a Currency
+  "Acme".`, goes to the `[4] Messages` pane. Warnings, such as a rate rounded or cleared by a Currency
   change, are shown before anything is saved, in a popup that asks whether
   to go ahead: Cancel goes back to the form with the edits kept, and
   Continue saves. Archiving something already archived, or restoring
@@ -127,7 +126,14 @@ built once in its final home.
   eye. The newest are at the
   bottom, and the pane follows them while you are at the
   bottom; scrolled up, it stays where you are and its footer shows
-  `↓ 2 new` when more arrive below, and your position otherwise. It
+  `↓ 2 new` when more arrive below, and your position otherwise. While
+  any Messages are unseen, the status bar shows an unread badge at its
+  right end, as `● 3`, coloured by the most serious of them: red for an
+  error, yellow for a warning, and the accent colour for news. A Message
+  counts as seen once the pane shows it, focused or not, or once the
+  popup it was shown in is continued past, so a wide terminal following
+  the newest has no badge, and a smaller one clears it when Messages is
+  expanded. It
   scrolls like a pager, with no cursor row, with the same motions as the
   lists. Messages last for the session and are gone when Cronos quits.
   **Narrowing** is explicit: Clients has **All** and **Personal** rows
@@ -187,7 +193,7 @@ built once in its final home.
 | TUI narrowing from the Clients pane            | Done    |
 | TUI hint bar, mode tag and help popup          | Done    |
 | TUI popups for forms, warnings and errors      | Done    |
-| TUI status bar messages that clear themselves  | Done    |
+| TUI unread Messages badge in the status bar    | Done    |
 | TUI visual mode for bulk actions               | Done    |
 | TUI command line (`:q`, `:set`)                | Done    |
 | TUI layout for narrow and small terminals      | Done    |

@@ -20,8 +20,8 @@ const (
 )
 
 // message is a line telling the user what their last action did. A pane
-// returns its messages to the root model, which shows news in the status
-// bar, and warnings and errors in an alert. Warnings about a change not
+// returns its messages to the root model, which logs them all for the
+// Messages pane, and shows warnings and errors in an alert too. Warnings about a change not
 // yet made are asked about instead, as a confirmDialog; an alert's are
 // about what was already done, such as the items a bulk action couldn't
 // change.
@@ -30,19 +30,8 @@ type message struct {
 	kind messageKind
 }
 
-// messageDuration is how long news stays in the status bar.
+// messageDuration is how long the newest Message batch is highlighted.
 const messageDuration = 4 * time.Second
-
-// statusMessage is news shown in the status bar until the timer started
-// for it, by its id, clears it.
-type statusMessage struct {
-	text string
-	id   int
-}
-
-// statusExpiredMsg says the status bar's message numbered id has been up
-// for messageDuration. A newer message has a new id, so it stays.
-type statusExpiredMsg struct{ id int }
 
 // highlightExpiredMsg says the highlight started numbered id has been up
 // for messageDuration. A newer batch's, or a repeat's merged into the
@@ -67,6 +56,7 @@ func (m *Model) logMessages(messages []message) tea.Cmd {
 // missed.
 type alert struct {
 	messages []message
+	numbers  []int // each Message's number in the history, from 1
 }
 
 // help is the keys that acknowledge the alert.
@@ -102,28 +92,22 @@ func (a alert) View(width int) string {
 }
 
 // deliverMessages takes the messages gathered since the last update,
-// logs them as one batch, and shows them: news in the status bar, starting the
-// timer that clears it, and warnings and errors in an alert, added to any
-// already open.
+// logs them as one batch, and shows warnings and errors in an alert too,
+// added to any already open.
 func (m *Model) deliverMessages() tea.Cmd {
 	messages := m.messages
 	m.messages = nil
+	first := m.history.count
 	logged := m.logMessages(messages)
-	var news []string
-	for _, n := range messages {
+	for i, n := range messages {
 		if n.kind == messageInfo {
-			news = append(news, n.text)
 			continue
 		}
 		if m.alert == nil {
 			m.alert = &alert{}
 		}
 		m.alert.messages = append(m.alert.messages, n)
+		m.alert.numbers = append(m.alert.numbers, first+i+1)
 	}
-	if len(news) == 0 {
-		return logged
-	}
-	m.message = statusMessage{text: strings.Join(news, " "), id: m.message.id + 1}
-	id := m.message.id
-	return tea.Batch(logged, tea.Tick(messageDuration, func(time.Time) tea.Msg { return statusExpiredMsg{id} }))
+	return logged
 }

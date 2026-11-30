@@ -24,13 +24,18 @@ type messageBatch struct {
 
 // messageHistory is the session's newest Messages, up to maxMessages, in
 // batches in the order they were delivered, kept on the root model for the
-// whole session, in memory only. It knows how many of them have been seen.
+// whole session, in memory only. It knows which of them have been seen:
+// the first ones, which the pane has shown, and any shown in an alert
+// since.
 type messageHistory struct {
 	batches []messageBatch
 	count   int // how many Messages have been delivered
 	kept    int // how many Messages the batches hold
 	ids     int // how many batches have been kept
 	seen    int // how many of the first Messages have been seen
+	// acknowledged is the numbers, from 1, of the Messages after the
+	// first seen that have been seen in an alert.
+	acknowledged map[int]bool
 }
 
 // add keeps messages delivered at at as one batch, or, when they are the
@@ -85,10 +90,45 @@ func (h messageHistory) newestID() int {
 // markSeen counts the first n Messages as seen.
 func (h *messageHistory) markSeen(n int) {
 	h.seen = max(h.seen, min(n, h.count))
+	for k := range h.acknowledged {
+		if k <= h.seen {
+			delete(h.acknowledged, k)
+		}
+	}
 }
 
-// unseen is how many Messages have not been seen yet, all after the ones
-// that have.
+// acknowledge counts the Message numbered n, from 1, as seen, as it was
+// shown in an alert that has been dismissed.
+func (h *messageHistory) acknowledge(n int) {
+	if n <= h.seen {
+		return
+	}
+	if h.acknowledged == nil {
+		h.acknowledged = map[int]bool{}
+	}
+	h.acknowledged[n] = true
+}
+
+// unseen is how many Messages have not been seen yet.
 func (h messageHistory) unseen() int {
-	return h.count - h.seen
+	return h.count - h.seen - len(h.acknowledged)
+}
+
+// worstUnseen is the most serious kind of the Messages not seen yet, an
+// error over a warning over news, and false while all have been seen.
+func (h messageHistory) worstUnseen() (messageKind, bool) {
+	worst, any := messageInfo, false
+	for _, b := range h.batches {
+		// Each delivery of a batch alike the one before is numbered
+		// right before it.
+		for r := range b.repeats {
+			for i, msg := range b.messages {
+				n := b.first - r*len(b.messages) + i + 1
+				if n > h.seen && !h.acknowledged[n] {
+					worst, any = max(worst, msg.kind), true
+				}
+			}
+		}
+	}
+	return worst, any
 }

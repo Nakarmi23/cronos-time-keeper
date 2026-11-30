@@ -64,4 +64,12 @@ var (
 	successStyle = lipgloss.NewStyle().Foreground(lipgloss.Green)
 	warningStyle = lipgloss.NewStyle().Foreground(lipgloss.Yellow)
 	errorStyle   = lipgloss.NewStyle().Foreground(lipgloss.BrightRed)
+
+	// badgeStyles colour the status bar's unread badge by the most
+	// serious kind of Message it counts.
+	badgeStyles = [...]lipgloss.Style{
+		messageInfo:    lipgloss.NewStyle().Bold(true).Foreground(accentColor),
+		messageWarning: warningStyle.Bold(true),
+		messageError:   errorStyle.Bold(true),
+	}
 )
