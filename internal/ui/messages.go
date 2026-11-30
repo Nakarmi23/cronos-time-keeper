@@ -44,6 +44,24 @@ type statusMessage struct {
 // for messageDuration. A newer message has a new id, so it stays.
 type statusExpiredMsg struct{ id int }
 
+// highlightExpiredMsg says the highlight started numbered id has been up
+// for messageDuration. A newer batch's, or a repeat's merged into the
+// batch before, has a new id, so it stays.
+type highlightExpiredMsg struct{ id int }
+
+// logMessages keeps messages in the history as one batch, highlighting it
+// until the timer it returns ends that highlight.
+func (m *Model) logMessages(messages []message) tea.Cmd {
+	if len(messages) == 0 {
+		return nil
+	}
+	m.history.add(m.now(), messages)
+	m.highlighted = m.history.newestID()
+	m.highlight++
+	id := m.highlight
+	return tea.Tick(messageDuration, func(time.Time) tea.Msg { return highlightExpiredMsg{id} })
+}
+
 // alert shows errors and warnings in a box over the screen. The root
 // model sends it every key until one acknowledges it, so it can't be
 // missed.
@@ -84,13 +102,13 @@ func (a alert) View(width int) string {
 }
 
 // deliverMessages takes the messages gathered since the last update,
-// keeps them in the history as one batch, and shows them: news in the status bar, starting the
+// logs them as one batch, and shows them: news in the status bar, starting the
 // timer that clears it, and warnings and errors in an alert, added to any
 // already open.
 func (m *Model) deliverMessages() tea.Cmd {
 	messages := m.messages
 	m.messages = nil
-	m.history.add(m.now(), messages)
+	logged := m.logMessages(messages)
 	var news []string
 	for _, n := range messages {
 		if n.kind == messageInfo {
@@ -103,9 +121,9 @@ func (m *Model) deliverMessages() tea.Cmd {
 		m.alert.messages = append(m.alert.messages, n)
 	}
 	if len(news) == 0 {
-		return nil
+		return logged
 	}
 	m.message = statusMessage{text: strings.Join(news, " "), id: m.message.id + 1}
 	id := m.message.id
-	return tea.Tick(messageDuration, func(time.Time) tea.Msg { return statusExpiredMsg{id} })
+	return tea.Batch(logged, tea.Tick(messageDuration, func(time.Time) tea.Msg { return statusExpiredMsg{id} }))
 }

@@ -74,6 +74,14 @@ func (h *messageHistory) drop(n int) {
 	}
 }
 
+// newestID is the id of the newest batch, or 0 while there is none.
+func (h messageHistory) newestID() int {
+	if len(h.batches) == 0 {
+		return 0
+	}
+	return h.batches[len(h.batches)-1].id
+}
+
 // markSeen counts the first n Messages as seen.
 func (h *messageHistory) markSeen(n int) {
 	h.seen = max(h.seen, min(n, h.count))

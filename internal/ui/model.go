@@ -72,6 +72,8 @@ type Model struct {
 	history      messageHistory   // every Message delivered this session
 	messagesPane messagesPane     // the Messages pane, showing history
 	now          func() time.Time // the time, which tests set
+	highlighted  int              // the batch drawn highlighted, by its id, or 0 for none
+	highlight    int              // how many highlights have started, numbering their timers
 	message      statusMessage    // news in the status bar, until its timer clears it
 	// stripColor is the hint bar's strip, the terminal's background a
 	// little faded towards its text, once the terminal says what that
@@ -145,6 +147,11 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		if msg.id == m.message.id {
 			// The id stays, so the next message's is new.
 			m.message.text = ""
+		}
+		return m, nil
+	case highlightExpiredMsg:
+		if msg.id == m.highlight {
+			m.highlighted = 0
 		}
 		return m, nil
 	case TickMsg:

@@ -122,7 +122,9 @@ built once in its final home.
   `date_format`, as `29/10/2026 00:00:01`. An action that repeats the
   batch just before it exactly merges into it, shown as `×3` after the
   latest time, while a different batch in between starts a new run. At
-  most 500 Messages are kept, dropping the oldest. The newest are at the
+  most 500 Messages are kept, dropping the oldest. The newest batch's
+  time is highlighted for a few seconds as it arrives, so it catches the
+  eye. The newest are at the
   bottom, and the pane follows them while you are at the
   bottom; scrolled up, it stays where you are and its footer shows
   `↓ 2 new` when more arrive below, and your position otherwise. It
