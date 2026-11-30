@@ -74,7 +74,6 @@ type Model struct {
 	now          func() time.Time // the time, which tests set
 	highlighted  int              // the batch drawn highlighted, by its id, or 0 for none
 	highlight    int              // how many highlights have started, numbering their timers
-	message      statusMessage    // news in the status bar, until its timer clears it
 	// stripColor is the hint bar's strip, the terminal's background a
 	// little faded towards its text, once the terminal says what that
 	// background is.
@@ -143,12 +142,6 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		if msg.IsDark() {
 			m.stripColor = lipgloss.Lighten(msg.Color, 0.12)
 		}
-	case statusExpiredMsg:
-		if msg.id == m.message.id {
-			// The id stays, so the next message's is new.
-			m.message.text = ""
-		}
-		return m, nil
 	case highlightExpiredMsg:
 		if msg.id == m.highlight {
 			m.highlighted = 0
@@ -171,6 +164,9 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		}
 		if m.alert != nil {
 			if key.Matches(msg, keys.acknowledge) {
+				for _, n := range m.alert.numbers {
+					m.history.acknowledge(n)
+				}
 				m.alert = nil
 			}
 			return m, nil
@@ -378,21 +374,18 @@ func (m Model) form() string {
 }
 
 // statusBar names the app and the view, with a slot for the running Timer,
-// and any news at the right end, cut off where it doesn't fit.
+// and, while any Messages are unseen, an unread badge at the right end
+// counting them, as in "● 3", coloured by the most serious of them.
 func (m Model) statusBar() string {
 	sep := dimStyle.Render(" · ")
 	bar := appNameStyle.Render("Cronos") + sep + "Track" + sep + dimStyle.Render("No Timer")
-	if text := m.message.text; text != "" {
-		const gap = 3
-		fill := gap
+	if kind, ok := m.history.worstUnseen(); ok {
+		badge := badgeStyles[kind].Render(fmt.Sprintf("● %d", m.history.unseen()))
+		fill := 1
 		if m.width > 0 {
-			room := m.width - statusStyle.GetHorizontalPadding() - lipgloss.Width(bar) - gap
-			text = ansi.Truncate(text, max(room, 0), "…")
-			fill += max(room-lipgloss.Width(text), 0)
+			fill = max(m.width-statusStyle.GetHorizontalPadding()-lipgloss.Width(bar)-lipgloss.Width(badge), 1)
 		}
-		if text != "" {
-			bar += strings.Repeat(" ", fill) + successStyle.Render(text)
-		}
+		bar += strings.Repeat(" ", fill) + badge
 	}
 	return statusStyle.Render(bar)
 }
