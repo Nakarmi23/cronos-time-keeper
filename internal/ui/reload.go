@@ -22,9 +22,10 @@ func tick() tea.Cmd {
 
 // reloadIfChanged reloads the panes if the data changed elsewhere since the
 // last tick, keeping each on the item it had selected, where that is still
-// listed. An error is shown once, not on every tick until it clears.
+// listed. An error lasts, so it is told once, as it starts, not on every
+// tick until it clears, and its clearing is told as news.
 func (m *Model) reloadIfChanged() {
-	changed, err := m.svc.DataChanged(context.Background())
+	changed, err := m.dataChanged(context.Background())
 	if err != nil {
 		if err.Error() != m.tickErr {
 			m.tickErr = err.Error()
@@ -32,7 +33,10 @@ func (m *Model) reloadIfChanged() {
 		}
 		return
 	}
-	m.tickErr = ""
+	if m.tickErr != "" {
+		m.tickErr = ""
+		m.messages = append(m.messages, message{"Reloading works again.", messageInfo})
+	}
 	if !changed {
 		return
 	}
