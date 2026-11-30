@@ -102,15 +102,17 @@ built once in its final home.
   with `V` or row by row with `space`, filled in so they stand apart from
   the cursor row, and archives, restores or deletes them all with one key.
   Delete asks once, naming how many. Each item is changed on its own, so
-  one that can't be, such as a Client that still has Projects, is listed
-  with why in a warning popup and the rest are still changed.
+  one that can't be, such as a Client that still has Projects, is logged
+  with why as a warning in Messages and the rest are still changed.
   **Messages:** news of what an action did, such as `Archived client
   "Acme".`, goes to the `[4] Messages` pane. Warnings, such as a rate rounded or cleared by a Currency
   change, are shown before anything is saved, in a popup that asks whether
   to go ahead: Cancel goes back to the form with the edits kept, and
   Continue saves. Archiving something already archived, or restoring
-  something that isn't, changes nothing and says so in a warning popup. Errors, such as a Client that can't be deleted, open a
-  popup that stays until continued past. The `[4] Messages` pane keeps
+  something that isn't, changes nothing and logs a warning saying so,
+  without interrupting. Errors, such as a Client that can't be deleted,
+  open a popup that stays until continued past, every time, so a failed
+  action can't go unnoticed. The `[4] Messages` pane keeps
   the session's Messages, news, warnings and errors alike, from
   actions in the panes, loading and reloading data, and the command line,
   so you can read back what happened after it has gone from the screen.
@@ -192,7 +194,7 @@ built once in its final home.
 | TUI Detail pane for Clients and Projects       | Done    |
 | TUI narrowing from the Clients pane            | Done    |
 | TUI hint bar, mode tag and help popup          | Done    |
-| TUI popups for forms, warnings and errors      | Done    |
+| TUI popups for forms, confirmations and errors | Done    |
 | TUI unread Messages badge in the status bar    | Done    |
 | TUI visual mode for bulk actions               | Done    |
 | TUI command line (`:q`, `:set`)                | Done    |
@@ -273,7 +275,7 @@ focused pane's keys, and `? help`. The mode is `NORMAL` when keys are
 commands, `VISUAL (n)` while `n` rows are selected, when they act on those
 rows, `FILTER` while typing a search, `INSERT` while a form is open and
 `COMMAND` on the command line; in the last three, keys are text. A confirmation dialog (including a
-warning), an error popup, or the help popup shows its own keys instead.
+warning before saving), an error popup, or the help popup shows its own keys instead.
 
 | Key            | Action |
 | -------------- | ------ |
@@ -344,8 +346,8 @@ acted on or cleared.
 | `esc`           | Clear the selection and go back to `NORMAL`   |
 
 Each item is changed on its own. Those that can't be, such as a Client that
-still has Projects or one already archived, are listed with why in one
-warning popup, and the rest are changed. A cancelled delete keeps the
+still has Projects or one already archived, are logged with why as
+warnings in Messages, and the rest are changed. A cancelled delete keeps the
 selection.
 
 ### Clients pane
@@ -397,5 +399,5 @@ action, such as Delete or Continue. Each button shows its shortcut. `←`/`h` an
 between them, `tab` toggles, and `enter` or space presses the focused one. `y` presses the
 action button and `n` or `esc` cancels.
 
-An error or warning popup has a Continue button. `y` or `enter` continues
+An error popup has a Continue button. `y` or `enter` continues
 (`esc` does too), and every other key is ignored until then.

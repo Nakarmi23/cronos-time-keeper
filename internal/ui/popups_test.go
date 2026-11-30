@@ -225,7 +225,7 @@ func TestErrorsOpenAPopupThatStaysUntilContinued(t *testing.T) {
 	}
 }
 
-func TestArchivingOrRestoringOneRowThatNeedsNoChangeWarns(t *testing.T) {
+func TestArchivingOrRestoringOneRowThatNeedsNoChangeLogsAWarning(t *testing.T) {
 	svc := newService(t)
 	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	if _, _, err := svc.ArchiveClient(context.Background(), c.ID); err != nil {
@@ -235,12 +235,25 @@ func TestArchivingOrRestoringOneRowThatNeedsNoChangeWarns(t *testing.T) {
 	u := start(t, svc).press(".", "j", "j")
 
 	u.press("a")
-	u.assertShows("Warning", `Client "Acme" is already archived.`, "Continue (y)")
-	u.assertStatusBarHides("already archived")
-	u.press("enter")
-	u.assertHides("Warning")
+	u.assertHides("Warning", "Continue (y)")
+	u.assertHintBar("NORMAL")
+	u.assertMessages(`! Client "Acme" is already archived.`)
 
 	u.press("2", "r")
-	u.assertShows("Warning", `Project "Site" is not archived.`)
-	u.assertStatusBarHides("not archived")
+	u.assertHides("Warning")
+	u.assertMessages(`! Project "Site" is not archived.`)
+}
+
+func TestAWarningTurnsTheBadgeYellowWhileMessagesIsCollapsed(t *testing.T) {
+	svc := newService(t)
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", Currency: "USD"})
+	u := start(t, svc).resize(80, 30).deliverNews(1)
+
+	u.press("2", "r")
+
+	u.assertHides("Warning")
+	u.assertBadge("● 2", warningSGR)
+	u.press("4")
+	u.assertMessages(`! Project "Site" is not archived.`)
+	u.assertBadge("", "")
 }
