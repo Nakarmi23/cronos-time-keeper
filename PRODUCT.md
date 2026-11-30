@@ -160,7 +160,9 @@ built once in its final home.
   **Changes made elsewhere**, with the CLI or in another TUI, show up
   within a second, without restarting: each pane reloads, keeping its
   cursor on the same item where it is still listed, and the narrowing
-  follows a renamed Client or Project.
+  follows a renamed Client or Project. If checking for changes fails, the
+  error is told once, not every second while it lasts, and
+  `Reloading works again.` is logged once it clears.
 - **The database** is created automatically on first run, and a config file
   holds preferences.
 

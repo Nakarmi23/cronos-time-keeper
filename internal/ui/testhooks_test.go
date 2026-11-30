@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -17,5 +18,13 @@ func StatusExpiry(m tea.Model) tea.Msg {
 func SetClock(m tea.Model, now func() time.Time) tea.Model {
 	model := m.(Model)
 	model.now = now
+	return model
+}
+
+// SetChangeCheck makes m check for changes made elsewhere with check, so
+// the check can fail and work again.
+func SetChangeCheck(m tea.Model, check func() (bool, error)) tea.Model {
+	model := m.(Model)
+	model.dataChanged = func(context.Context) (bool, error) { return check() }
 	return model
 }

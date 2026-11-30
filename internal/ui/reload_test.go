@@ -1,6 +1,8 @@
 package ui_test
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
@@ -164,4 +166,71 @@ func TestATickAfterTheTUIsOwnWriteDoesNotReload(t *testing.T) {
 	u.tick()
 
 	u.assertHides("Initech")
+}
+
+// checkFails makes each tick's check for changes fail with why, or work
+// again, finding no changes, when why is "".
+func (u *tui) checkFails(why string) *tui {
+	u.m = ui.SetChangeCheck(u.m, func() (bool, error) {
+		if why == "" {
+			return false, nil
+		}
+		return false, errors.New(why)
+	})
+	return u
+}
+
+// count is how many times text appears in the Messages pane.
+func (u *tui) count(text string) int {
+	return strings.Count(strings.Join(u.messages(), "\n"), text)
+}
+
+func TestAReloadErrorIsLoggedAndAlertedOnceWhileItLasts(t *testing.T) {
+	u := start(t, newService(t)).at("12:00:00").checkFails("disk on fire")
+
+	u.tick()
+	u.assertShows("Error", "disk on fire")
+	u.press("enter")
+	for range 5 {
+		u.tick()
+		u.assertHides("Error")
+	}
+
+	u.assertMessages("12:00:00", "✗ disk on fire")
+	if n := u.count("disk on fire"); n != 1 {
+		t.Errorf("reload error logged %d times, want once:\n%s", n, strings.Join(u.messages(), "\n"))
+	}
+	u.assertMessagesHide("×")
+}
+
+func TestADifferentReloadErrorIsLoggedToo(t *testing.T) {
+	u := start(t, newService(t)).at("12:00:00").checkFails("disk on fire")
+	u.tick().press("enter")
+
+	u.at("12:00:05").checkFails("disk melted").tick()
+	u.assertShows("Error", "disk melted")
+	u.press("enter")
+
+	u.assertMessages("12:00:00", "✗ disk on fire", "12:00:05", "✗ disk melted")
+}
+
+func TestReloadingWorkingAgainIsLoggedOnce(t *testing.T) {
+	u := start(t, newService(t)).at("12:00:00").checkFails("disk on fire")
+	u.tick().press("enter")
+
+	u.at("12:00:09").checkFails("").tick().tick().tick()
+
+	u.assertMessages("12:00:00", "✗ disk on fire", "12:00:09", "✓ Reloading works again.")
+	if n := u.count("Reloading works again"); n != 1 {
+		t.Errorf("recovery logged %d times, want once:\n%s", n, strings.Join(u.messages(), "\n"))
+	}
+	u.assertHides("Error")
+}
+
+func TestTicksThatWorkLogNothing(t *testing.T) {
+	u := start(t, newService(t)).checkFails("")
+
+	u.tick().tick()
+
+	u.assertMessages("No Messages yet.")
 }
