@@ -153,8 +153,7 @@ func TestMessagesKeepsWarningsAndErrorsFromPanes(t *testing.T) {
 	u.assertMessages("09:00:00", `✗ Can't delete: in use: client "Acme" has`)
 
 	u.at("09:00:05").press("2", ".", "G", "a")
-	u.assertShows("Warning")
-	u.press("enter")
+	u.assertHides("Warning") // warnings open no alert
 	u.assertMessages("09:00:05", `! Project "Old" is already archived.`)
 }
 

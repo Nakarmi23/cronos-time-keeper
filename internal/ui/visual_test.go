@@ -164,10 +164,9 @@ func TestBulkArchiveAndRestoreClients(t *testing.T) {
 			t.Errorf("%s is still archived", ref)
 		}
 	}
-	// Initech was not archived, so is listed in a warning.
+	// Initech was not archived, so is logged in a warning, with no alert.
 	u.assertShows("✓ Restored 2 clients and 1 of their projects.")
-	u.assertShows("Warning", `Client "Initech" is not archived.`)
-	u.press("enter")
+	u.assertShows(`! Client "Initech" is not archived.`)
 	u.assertHides("Warning")
 }
 
@@ -192,10 +191,8 @@ func TestBulkDeleteAsksOnceAndListsWhatWasBlocked(t *testing.T) {
 	}
 	mustClient(t, svc, "globex")
 	u.assertShows("✓ Deleted 2 clients.")
-	u.assertShows("Warning", `Can't delete client "Globex"`, "has 1 project")
-	u.assertHintBar("y/enter continue")
-
-	u.press("y")
+	u.assertShows(`! Can't delete client "Globex"`, "has 1 project")
+	u.assertHides("Warning")
 	u.assertHintBar("NORMAL")
 }
 
@@ -221,12 +218,13 @@ func TestBulkActionsOnProjects(t *testing.T) {
 	}
 	u.press(".", "V", "G", "r")
 	u.assertShows("✓ Restored 1 project.")
-	u.assertShows("Warnings", `Can't restore project "Portal"`, `Can't restore project "Site"`)
+	u.assertShows(`! Can't restore project "Portal"`, `! Can't restore project "Site"`)
+	u.assertHides("Warnings")
 	if u.project("blog").Archived() {
 		t.Error("blog is still archived")
 	}
 
-	u.press("enter", "g", "g", "V", "G", "d", "y")
+	u.press("g", "g", "V", "G", "d", "y")
 	u.assertShows("✓ Deleted 3 projects.")
 	listed := strings.Join(u.paneLines("[2] Projects"), "\n")
 	for _, name := range []string{"Blog", "Portal", "Site"} {
