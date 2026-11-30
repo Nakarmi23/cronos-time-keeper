@@ -175,7 +175,7 @@ func (m *Model) fitLists() {
 // historyLines is the history rendered width columns wide, with dates as
 // date_format says.
 func (m Model) historyLines(width int) []messageLine {
-	return renderHistory(m.history, width, m.dateLayout)
+	return renderHistory(m.history, width, m.dateLayout, m.highlighted)
 }
 
 // fitMessages fits the Messages pane to the history, in the pane it has, or

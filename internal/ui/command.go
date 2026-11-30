@@ -119,12 +119,12 @@ func (m Model) runCommand() (Model, tea.Cmd) {
 }
 
 // failCommand keeps the command line open, showing why it failed, and
-// keeps why in the history as an error, which the command line has already shown, so it
+// logs why as an error, which the command line has already shown, so it
 // opens no alert.
 func (m Model) failCommand(why string) (Model, tea.Cmd) {
-	m.history.add(m.now(), []message{{why, messageError}})
+	logged := m.logMessages([]message{{why, messageError}})
 	c := *m.command
 	c.err = why
 	m.command = &c
-	return m, nil
+	return m, logged
 }

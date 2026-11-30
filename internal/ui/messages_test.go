@@ -2,9 +2,13 @@ package ui_test
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
@@ -498,4 +502,79 @@ func TestMessagesShowsTheDateWhenTheDayChanges(t *testing.T) {
 		"29/10/2026 00:00:01", "✓ Set default_currency to USD.",
 		"00:00:02", "✓ Set default_currency to EUR.",
 	)
+}
+
+// highlighted is whether the Messages pane line reading line is drawn
+// highlighted, in reverse video.
+func (u *tui) highlighted(line string) bool {
+	u.t.Helper()
+	for _, raw := range strings.Split(u.m.View().Content, "\n") {
+		plain := ansi.Strip(raw)
+		if !strings.Contains(plain, "│ "+line+" ") {
+			continue
+		}
+		// The last style set before the line's text is the one it is
+		// drawn in.
+		before := raw[:strings.Index(raw, line)]
+		styles := sgr.FindAllStringSubmatch(before, -1)
+		if len(styles) == 0 {
+			return false
+		}
+		return slices.Contains(strings.Split(styles[len(styles)-1][1], ";"), "7")
+	}
+	u.t.Fatalf("no line %q on screen:\n%s", line, u.screen())
+	return false
+}
+
+// sgr is an escape sequence setting the style of the text after it.
+var sgr = regexp.MustCompile("\x1b\\[([0-9;]*)m")
+
+// expireHighlight sends the message that ends the newest batch's
+// highlight, as its timer would.
+func (u *tui) expireHighlight() *tui {
+	u.m, u.cmd = u.m.Update(ui.HighlightExpiry(u.m))
+	return u
+}
+
+func TestMessagesHighlightsTheNewestBatchUntilItsTimerEnds(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.at("10:00:00").command("set default_currency USD")
+	if !u.highlighted("10:00:00") {
+		t.Errorf("the newest batch is not highlighted:\n%s", u.m.View().Content)
+	}
+	if u.cmd == nil {
+		t.Error("a new batch started no timer to end its highlight")
+	}
+
+	u.expireHighlight()
+	if u.highlighted("10:00:00") {
+		t.Error("the batch is still highlighted after its timer ended")
+	}
+}
+
+func TestMessagesHighlightIsEndedOnlyByItsOwnTimer(t *testing.T) {
+	u := start(t, newService(t))
+
+	u.at("10:00:00").command("set default_currency USD")
+	older := ui.HighlightExpiry(u.m)
+	u.at("10:00:01").command("set default_currency EUR")
+	if u.highlighted("10:00:00") {
+		t.Error("an older batch is still highlighted after a newer one arrived")
+	}
+
+	u.m, u.cmd = u.m.Update(older)
+	if !u.highlighted("10:00:01") {
+		t.Error("an older batch's timer ended the newest batch's highlight")
+	}
+
+	// A repeat merged into the batch before is highlighted afresh, on a
+	// timer of its own.
+	u.expireHighlight()
+	merged := ui.HighlightExpiry(u.m)
+	u.at("10:00:02").command("set default_currency EUR")
+	u.m, u.cmd = u.m.Update(merged)
+	if !u.highlighted("10:00:02 ×2") {
+		t.Error("a repeated batch is not highlighted until its own timer ends")
+	}
 }
