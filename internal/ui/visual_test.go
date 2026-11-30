@@ -155,7 +155,7 @@ func TestBulkArchiveAndRestoreClients(t *testing.T) {
 	if u.client("initech").Archived() {
 		t.Error("initech was archived but was not selected")
 	}
-	u.assertStatusBar("Archived 2 clients and 1 of their projects.")
+	u.assertShows("✓ Archived 2 clients and 1 of their projects.")
 	u.assertHintBar("NORMAL")
 
 	u.press(".", "g", "g", "j", "j", "V", "G", "r")
@@ -165,7 +165,7 @@ func TestBulkArchiveAndRestoreClients(t *testing.T) {
 		}
 	}
 	// Initech was not archived, so is listed in a warning.
-	u.assertStatusBar("Restored 2 clients and 1 of their projects.")
+	u.assertShows("✓ Restored 2 clients and 1 of their projects.")
 	u.assertShows("Warning", `Client "Initech" is not archived.`)
 	u.press("enter")
 	u.assertHides("Warning")
@@ -180,7 +180,7 @@ func TestBulkDeleteAsksOnceAndListsWhatWasBlocked(t *testing.T) {
 	u.assertShows("Delete 3 clients permanently?", "Delete (y)")
 
 	u.press("n")
-	u.assertStatusBar("Nothing was deleted.")
+	u.assertShows("✓ Nothing was deleted.")
 	u.assertHintBar("VISUAL (3)")
 	mustClient(t, svc, "acme")
 
@@ -191,7 +191,7 @@ func TestBulkDeleteAsksOnceAndListsWhatWasBlocked(t *testing.T) {
 		}
 	}
 	mustClient(t, svc, "globex")
-	u.assertStatusBar("Deleted 2 clients.")
+	u.assertShows("✓ Deleted 2 clients.")
 	u.assertShows("Warning", `Can't delete client "Globex"`, "has 1 project")
 	u.assertHintBar("y/enter continue")
 
@@ -208,7 +208,7 @@ func TestBulkActionsOnProjects(t *testing.T) {
 	u := start(t, svc).press("2")
 
 	u.press("V", "G", "a")
-	u.assertStatusBar("Archived 3 projects.")
+	u.assertShows("✓ Archived 3 projects.")
 	for _, ref := range []string{"blog", "portal", "site"} {
 		if !u.project(ref).Archived() {
 			t.Errorf("%s was not archived", ref)
@@ -220,14 +220,14 @@ func TestBulkActionsOnProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	u.press(".", "V", "G", "r")
-	u.assertStatusBar("Restored 1 project.")
+	u.assertShows("✓ Restored 1 project.")
 	u.assertShows("Warnings", `Can't restore project "Portal"`, `Can't restore project "Site"`)
 	if u.project("blog").Archived() {
 		t.Error("blog is still archived")
 	}
 
 	u.press("enter", "g", "g", "V", "G", "d", "y")
-	u.assertStatusBar("Deleted 3 projects.")
+	u.assertShows("✓ Deleted 3 projects.")
 	listed := strings.Join(u.paneLines("[2] Projects"), "\n")
 	for _, name := range []string{"Blog", "Portal", "Site"} {
 		if strings.Contains(listed, name) {

@@ -2,11 +2,13 @@ package ui_test
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
-	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
 )
 
 // statusBar is the top line of the screen.
@@ -28,11 +30,47 @@ func (u *tui) assertStatusBarHides(unwanted string) {
 	}
 }
 
-// expire sends the message that says the status bar's message has been up
-// long enough, as its timer would.
-func (u *tui) expire() *tui {
-	u.m, u.cmd = u.m.Update(ui.StatusExpiry(u.m))
-	return u
+// badge is the unread badge at the right end of the status bar, as in
+// "● 3", and the colour it is drawn in as an SGR parameter, such as "35",
+// or "" for both while there is none.
+func (u *tui) badge() (text, colour string) {
+	u.t.Helper()
+	raw := strings.Split(u.m.View().Content, "\n")[0]
+	i := strings.Index(raw, "●")
+	if i < 0 {
+		return "", ""
+	}
+	text = strings.TrimSpace(ansi.Strip(raw[i:]))
+	styles := sgrParams.FindAllStringSubmatch(raw[:i], -1)
+	if len(styles) > 0 {
+		for _, p := range strings.Split(styles[len(styles)-1][1], ";") {
+			if len(p) == 2 && (p[0] == '3' || p[0] == '9') {
+				colour = p
+			}
+		}
+	}
+	return text, colour
+}
+
+// sgrParams is an escape sequence setting the style of the text after
+// it, and its parameters.
+var sgrParams = regexp.MustCompile("\x1b\\[([0-9;]*)m")
+
+// SGR colour parameters of the badge's colours.
+const (
+	accentSGR  = "35" // magenta
+	errorSGR   = "91" // bright red
+	warningSGR = "33" // yellow
+)
+
+// assertBadge checks the unread badge reads want, in colour, or that there
+// is none when want is "".
+func (u *tui) assertBadge(want, colour string) {
+	u.t.Helper()
+	text, got := u.badge()
+	if text != want || (want != "" && got != colour) {
+		u.t.Errorf("badge = %q in %q, want %q in %q:\n%s", text, got, want, colour, u.statusBar())
+	}
 }
 
 func TestFormsOpenAsPopupsOverTheLayout(t *testing.T) {
@@ -48,27 +86,68 @@ func TestFormsOpenAsPopupsOverTheLayout(t *testing.T) {
 	u.assertShows(`Edit project "Site"`, "[1] Clients", "[3] Entries")
 }
 
-func TestSuccessMessagesShowInTheStatusBarAndClearThemselves(t *testing.T) {
+func TestTheStatusBarShowsNoNews(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	u := startOnFirstClient(t, svc)
 
 	u.press("a")
-	u.assertStatusBar(`Archived client "Acme"`)
+
+	u.assertStatusBarHides("Archived")
 	u.assertStatusBar("No Timer")
-	if u.cmd == nil {
-		t.Error("a success message started no timer to clear it")
+	u.assertMessages(`✓ Archived client "Acme".`)
+}
+
+func TestNoBadgeWhileMessagesFollowsTheNewestInAWideTerminal(t *testing.T) {
+	u := start(t, newService(t)).deliverNews(20)
+
+	u.assertBadge("", "")
+}
+
+func TestTheBadgeCountsMessagesArrivingBelowAScrolledUpPane(t *testing.T) {
+	u := start(t, newService(t)).deliverNews(20).press("4", "g", "g", "1")
+
+	u.command("set default_currency EUR").command("set default_currency USD")
+	u.assertBadge("● 2", accentSGR)
+
+	u.press("4", "G")
+	u.assertBadge("", "")
+}
+
+func TestTheBadgeShowsWhileMessagesIsCollapsedOrHidden(t *testing.T) {
+	for _, width := range []int{80, 50} {
+		u := start(t, newService(t)).resize(width, 30)
+
+		u.deliverNews(3)
+		u.assertBadge("● 3", accentSGR)
+
+		u.press("4")
+		u.assertBadge("", "")
+		u.press("1").deliverNews(1)
+		u.assertBadge("● 1", accentSGR)
 	}
-	archived := ui.StatusExpiry(u.m)
+}
 
-	// The timer of an older message doesn't clear a newer one.
-	u.press(".", "G", "r")
-	u.m, u.cmd = u.m.Update(archived)
-	u.assertStatusBar(`Restored client "Acme"`)
+func TestTheBadgeTakesTheColourOfTheMostSeriousUnseenMessage(t *testing.T) {
+	u := start(t, newService(t)).resize(80, 30).deliverNews(1)
+	u.assertBadge("● 1", accentSGR)
 
-	u.expire()
-	u.assertStatusBarHides("Restored")
-	u.assertStatusBar("No Timer")
+	u.command("frobnicate").press("esc")
+	u.assertBadge("● 2", errorSGR)
+}
+
+func TestDismissingAnErrorCountsItAsSeen(t *testing.T) {
+	svc := newService(t)
+	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: c.ID})
+	u := startOnFirstClient(t, svc).resize(80, 30)
+
+	u.press("d", "y", "enter")
+	u.assertBadge("", "")
+
+	// News not yet seen stays unseen.
+	u.deliverNews(1).press("j", "j").press("d", "y", "enter")
+	u.assertBadge("● 1", accentSGR)
 }
 
 func TestWarningsAskBeforeSaving(t *testing.T) {
@@ -85,7 +164,7 @@ func TestWarningsAskBeforeSaving(t *testing.T) {
 	}
 
 	// It takes every key, and doesn't fade.
-	u.press("q", "e", "j").expire()
+	u.press("q", "e", "j")
 	if u.quit() {
 		t.Error("q in the warning popup quit the TUI")
 	}
@@ -105,7 +184,7 @@ func TestWarningsAskBeforeSaving(t *testing.T) {
 		t.Errorf("client = %+v, want JPY at 61 after continuing", c)
 	}
 	u.assertHides("Edit client", "Currency changed from USD to JPY")
-	u.assertStatusBar(`Updated client "Acme"`)
+	u.assertShows(`✓ Updated client "Acme"`)
 }
 
 func TestSavingWithoutWarningsAsksNothing(t *testing.T) {
@@ -134,7 +213,7 @@ func TestErrorsOpenAPopupThatStaysUntilContinued(t *testing.T) {
 		u.assertStatusBarHides("has 1 project")
 		u.assertHintBar("y/enter continue")
 
-		u.press("q", "n", "j").expire()
+		u.press("q", "n", "j")
 		if u.quit() {
 			t.Error("q in the error popup quit the TUI")
 		}
