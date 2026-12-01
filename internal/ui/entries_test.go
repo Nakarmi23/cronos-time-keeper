@@ -58,13 +58,19 @@ func mustProject(t *testing.T, svc *service.Service, ref string) service.Project
 	return p
 }
 
-// entryLines is the text of each line in the Entries pane, with runs of
-// spaces squeezed to one, so a test can match a row's cells in order.
+// entryLines is the text of each line in the Entries pane with text on it,
+// with its bar, blank lines and the rules under day headers left out, and
+// runs of spaces squeezed to one, so a test can match an item's cells in
+// order: a day's header, or one of an Entry's two lines.
 func (u *tui) entryLines() []string {
 	u.t.Helper()
 	var lines []string
 	for _, l := range u.paneLines("[3] Entries") {
-		lines = append(lines, strings.Join(strings.Fields(strings.TrimPrefix(l, "▌")), " "))
+		l = strings.TrimLeft(l, "▌┃ ")
+		if l == "" || strings.Trim(l, "─") == "" {
+			continue
+		}
+		lines = append(lines, strings.Join(strings.Fields(l), " "))
 	}
 	return lines
 }
@@ -75,7 +81,7 @@ func (u *tui) assertEntries(want ...string) {
 	u.t.Helper()
 	got := u.entryLines()
 	if len(got) > 0 && strings.HasPrefix(got[0], "/") {
-		got = got[2:]
+		got = got[1:]
 	}
 	for i, w := range want {
 		if i >= len(got) || !strings.HasPrefix(got[i], w) {
@@ -90,13 +96,17 @@ func TestEntriesAreGroupedByDayNewestFirst(t *testing.T) {
 	u := startTUI(t, svc, c)
 
 	u.assertEntries(
-		"Today · 2026-10-28 0:30:00",
-		"(no description) No Project 08:00–08:30 0:30:00",
-		"Yesterday · 2026-10-27 2:30:00",
-		"Review PR Acme › Site 14:00–15:30 1:30:00 $",
-		"Write post Personal › Blog 10:00–11:00 1:00:00",
-		"2026-10-24 2:00:00",
-		"Deploy Globex › Portal 23:00–01:00 2:00:00",
+		"Today · Wed 2026-10-28 0:30:00",
+		"(no description) 0:30:00",
+		"No Project · 08:00 – 08:30",
+		"Yesterday · Tue 2026-10-27 2:30:00",
+		"Review PR 1:30:00",
+		"Acme › Site · 14:00 – 15:30 · $ billable",
+		"Write post 1:00:00",
+		"Personal › Blog · 10:00 – 11:00",
+		"Sat 2026-10-24 2:00:00",
+		"Deploy 2:00:00",
+		"Globex › Portal · 23:00 – 01:00 · $ billable",
 	)
 }
 
@@ -109,14 +119,15 @@ func TestTheRunningTimerIsPinnedAtTheTopAndTicks(t *testing.T) {
 
 	u := startTUI(t, svc, c)
 	u.assertEntries(
-		"● Fix login bug Acme › Site 07:30–now 1:30:00",
-		"Today · 2026-10-28 2:00:00",
-		"(no description) No Project 08:00–08:30 0:30:00",
+		"● Fix login bug 1:30:00",
+		"Acme › Site · 07:30 – now",
+		"Today · Wed 2026-10-28 2:00:00",
+		"(no description) 0:30:00",
 	)
 
 	c.now = c.now.Add(time.Second)
 	u.timerTick()
-	u.assertEntries("● Fix login bug Acme › Site 07:30–now 1:30:01", "Today · 2026-10-28 2:00:01")
+	u.assertEntries("● Fix login bug 1:30:01", "Acme › Site · 07:30 – now", "Today · Wed 2026-10-28 2:00:01")
 	u.assertShows("[3] Entries · week 4:30:01")
 }
 
@@ -149,11 +160,11 @@ func TestNarrowingFiltersEntriesAndTheirTotals(t *testing.T) {
 	u.press("j", "j", "enter")
 	u.assertShows("[3] Entries · Acme · week 2:45:00")
 	u.assertEntries(
-		"Yesterday · 2026-10-27 1:45:00",
-		"Hotfix Acme › Site",
-		"Review PR Acme › Site",
-		"2026-10-26 1:00:00",
-		"Cart Acme › Shop",
+		"Yesterday · Tue 2026-10-27 1:45:00",
+		"Hotfix", "Acme › Site",
+		"Review PR", "Acme › Site",
+		"Mon 2026-10-26 1:00:00",
+		"Cart", "Acme › Shop",
 	)
 	u.assertHides("Write post", "Deploy", "(no description)")
 
@@ -165,7 +176,7 @@ func TestNarrowingFiltersEntriesAndTheirTotals(t *testing.T) {
 	// Personal, which leaves out Entries with no Project.
 	u.press("1", "g", "g", "j", "enter")
 	u.assertShows("[3] Entries · Personal · week 1:00:00")
-	u.assertEntries("Yesterday · 2026-10-27 1:00:00", "Write post Personal › Blog")
+	u.assertEntries("Yesterday · Tue 2026-10-27 1:00:00", "Write post", "Personal › Blog")
 	u.assertHides("(no description)", "Review PR")
 }
 
@@ -200,10 +211,14 @@ func TestTheCursorMovesWithVimMotionsAndSkipsHeaders(t *testing.T) {
 	u.assertCursorOn("(no description)", "1 of 4")
 	u.press("k")
 	u.assertCursorOn("(no description)", "1 of 4")
-	u.assertEntries("Today · 2026-10-28")
+	u.assertEntries("Today · Wed 2026-10-28")
 	u.press("G")
 	u.assertCursorOn("Deploy", "4 of 4")
-	// Half the pane is more than the list, so up to its first Entry.
+	// The pane has room for seven items, so half a page is three.
+	u.press("ctrl+u")
+	u.assertCursorOn("Review PR", "2 of 4")
+	// Three more is past the top, onto a header, so down to the first
+	// Entry.
 	u.press("ctrl+u")
 	u.assertCursorOn("(no description)", "1 of 4")
 }
@@ -222,10 +237,12 @@ func TestClickingAnEntryMovesTheCursorButAHeaderDoesNot(t *testing.T) {
 
 func TestTheWheelScrollsEntriesWithoutLandingOnAHeader(t *testing.T) {
 	svc, c := entriesFixture(t)
-	// Entries has room for four lines.
-	u := startTUI(t, svc, c).resize(120, 11).press("3")
+	// Entries has room for three items: a header and two Entries.
+	u := startTUI(t, svc, c).resize(120, 20).press("3")
 
-	u.wheel("(no description)", 1)
+	// Two notches scroll two items, past the first Entry to a header,
+	// so the cursor moves on to the Entry below it.
+	u.wheel("(no description)", 2)
 
 	u.assertCursorOn("Review PR", "2 of 4")
 }
@@ -244,7 +261,7 @@ func TestSearchFiltersEntriesByDescriptionProjectOrClient(t *testing.T) {
 	u.assertHides("Review PR")
 
 	u.press("esc", "/").typeText("globex").press("enter")
-	u.assertEntries("2026-10-24 2:00:00", "Deploy")
+	u.assertEntries("Sat 2026-10-24 2:00:00", "Deploy")
 	// The week's total is the narrowing's, whatever the search.
 	u.assertShows("[3] Entries · week 3:00:00")
 	u.assertHides("Write post", "Today")
@@ -270,7 +287,7 @@ func TestEntriesFitEveryTier(t *testing.T) {
 		svc, c := entriesFixture(t)
 		u := startTUI(t, svc, c).resize(width, 30).press("3")
 
-		u.assertShows("Review PR", "1:30:00 $", "Yesterday · 2026-10-27")
+		u.assertShows("Review PR", "1:30:00", "$ billable", "Yesterday · Tue 2026-10-27")
 		for _, line := range strings.Split(u.screen(), "\n") {
 			if w := ansi.StringWidth(line); w > width {
 				t.Errorf("width %d: a line is %d columns wide: %q", width, w, line)
@@ -288,5 +305,5 @@ func TestStoppingTheTimerUnpinsIt(t *testing.T) {
 
 	u.press("S")
 
-	u.assertEntries("Today · 2026-10-28 0:45:00", "Fix login bug No Project 08:45–09:00 0:15:00")
+	u.assertEntries("Today · Wed 2026-10-28 0:45:00", "Fix login bug 0:15:00", "No Project · 08:45 – 09:00")
 }

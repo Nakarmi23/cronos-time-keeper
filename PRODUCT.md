@@ -112,14 +112,17 @@ starting a Timer from the TUI comes next.
   (see below), above **Detail** and, beside it, `[4] Messages` (see
   below).
   **Entries** lists every Entry inside the narrowing, newest first, all
-  of them with no paging, under a header for each day: its date in
-  `date_format`, as `Today · 2026-10-28` or `Yesterday · 2026-10-27`
-  where they apply, and the day's total. An Entry past midnight sits
-  under the day it started. Each row shows the Description (or a dim
-  `(no description)`), its Client and Project dimmed (or `No Project`),
-  its times as `09:00–10:30`, its duration as `h:mm:ss`, and `$` when it
-  is Billable; a narrow pane leaves out the times. The running Timer is
-  pinned above the days, marked `●` and ticking, and counts towards its
+  of them with no paging, under a header for each day: its weekday and
+  date in `date_format`, as `Today · Wed 2026-10-28` or
+  `Yesterday · Tue 2026-10-27` where they apply, with the day's total on
+  the right, over a rule. An Entry past midnight sits under the day it
+  started. Each Entry is a two-line card beside a bar: its Description
+  (or a dim `(no description)`) with its duration as `h:mm:ss` on the
+  right, then, dimmed, its Client and Project (or `No Project`) and its
+  times, as `Acme › Site · 09:00 – 10:30`, with `$ billable` when it is
+  Billable. The cursor's card has the cursor's bar and is filled in. The
+  running Timer is pinned above the days, marked `●` with a green bar and
+  ticking, and counts towards its
   day's total. The pane's title shows the week's total, counting from
   `week_start`, after the breadcrumb, as in
   `[3] Entries · Acme · week 12:30:00`. Totals follow the narrowing; a
