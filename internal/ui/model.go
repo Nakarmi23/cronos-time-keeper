@@ -132,7 +132,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// After delivering, so the pane follows what was just delivered, and
 	// what it shows counts as seen.
 	m.fitMessages()
-	return m, tea.Batch(cmd, deliver, m.scheduleTimerTick())
+	// Before returning m, so the returned model records the tick as due:
+	// Go leaves unspecified whether m is read before or after a method
+	// call in the same return statement.
+	timerTick := m.scheduleTimerTick()
+	return m, tea.Batch(cmd, deliver, timerTick)
 }
 
 func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
