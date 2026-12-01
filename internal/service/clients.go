@@ -469,8 +469,21 @@ func generatedSlugBase(name, fallback string) string {
 // ArchiveClient archives the Client with the given ID together with its
 // active Projects, which are marked as archived with it. It returns the
 // Client and how many Projects were archived with it. Archiving an archived
-// Client changes nothing.
-func (s *Service) ArchiveClient(ctx context.Context, id int64) (Client, int, error) {
+// Client changes nothing. A Timer running on one of its Projects keeps
+// running, with a warning.
+func (s *Service) ArchiveClient(ctx context.Context, id int64) (Client, int, []Warning, error) {
+	c, n, err := s.archiveClient(ctx, id)
+	if err != nil || n == 0 {
+		return c, n, nil, err
+	}
+	warnings, err := s.timerKeepsRunning(ctx, `p.client_id = ? AND p.archived_with_client = 1`, c.ID)
+	if err != nil {
+		return Client{}, 0, nil, fmt.Errorf("archive client: %w", err)
+	}
+	return c, n, warnings, nil
+}
+
+func (s *Service) archiveClient(ctx context.Context, id int64) (Client, int, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Client{}, 0, fmt.Errorf("archive client: %w", err)

@@ -47,7 +47,7 @@ func TestProjectsListShowsEveryProjectWithItsClient(t *testing.T) {
 	mustCreateProject(t, svc, service.NewProject{Name: "Portal", ClientID: globex.ID})
 	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR"})
 	old := mustCreateProject(t, svc, service.NewProject{Name: "Legacy", ClientID: acme.ID})
-	if _, err := svc.ArchiveProject(context.Background(), old.ID); err != nil {
+	if _, _, err := svc.ArchiveProject(context.Background(), old.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -99,7 +99,7 @@ func TestRestoreProjectUnderArchivedClientShowsTheError(t *testing.T) {
 	svc := newService(t)
 	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: c.ID})
-	if _, _, err := svc.ArchiveClient(context.Background(), c.ID); err != nil {
+	if _, _, _, err := svc.ArchiveClient(context.Background(), c.ID); err != nil {
 		t.Fatal(err)
 	}
 	u := start(t, svc).press("2")

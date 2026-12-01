@@ -18,6 +18,9 @@ var (
 	ErrAmbiguous       = errors.New("ambiguous reference")
 	ErrArchived        = errors.New("archived")
 	ErrInUse           = errors.New("in use")
+	ErrInvalidTime     = errors.New("invalid time")
+	ErrNoTimer         = errors.New("no Timer is running")
+	ErrNotBillable     = errors.New("not billable")
 )
 
 // AmbiguousError is returned when a reference matches more than one Client.

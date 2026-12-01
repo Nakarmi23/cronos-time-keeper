@@ -811,7 +811,7 @@ func TestUpdateProjectRejectsBadMove(t *testing.T) {
 
 func mustArchiveProject(t *testing.T, svc *service.Service, id int64) service.Project {
 	t.Helper()
-	p, err := svc.ArchiveProject(context.Background(), id)
+	p, _, err := svc.ArchiveProject(context.Background(), id)
 	if err != nil {
 		t.Fatalf("ArchiveProject(%d): %v", id, err)
 	}
@@ -994,9 +994,9 @@ func TestArchiveUnknownIDs(t *testing.T) {
 	svc := newService(t)
 	ctx := context.Background()
 
-	_, _, archiveClient := svc.ArchiveClient(ctx, 42)
+	_, _, _, archiveClient := svc.ArchiveClient(ctx, 42)
 	_, _, restoreClient := svc.RestoreClient(ctx, 42)
-	_, archiveProject := svc.ArchiveProject(ctx, 42)
+	_, _, archiveProject := svc.ArchiveProject(ctx, 42)
 	_, restoreProject := svc.RestoreProject(ctx, 42)
 
 	for name, err := range map[string]error{
@@ -1118,7 +1118,7 @@ func TestPreviewClientProjectsListsAFewActiveOnesFirst(t *testing.T) {
 		mustCreateProject(t, svc, service.NewProject{Name: name, ClientID: acme.ID})
 	}
 	old := mustCreateProject(t, svc, service.NewProject{Name: "Archive me", ClientID: acme.ID})
-	if _, err := svc.ArchiveProject(ctx, old.ID); err != nil {
+	if _, _, err := svc.ArchiveProject(ctx, old.ID); err != nil {
 		t.Fatal(err)
 	}
 	mustCreateProject(t, svc, service.NewProject{Name: "Portal", ClientID: globex.ID})

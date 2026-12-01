@@ -328,7 +328,7 @@ func TestClientAndNameProjectLookupsUseAnIndex(t *testing.T) {
 			return err
 		}},
 		{"archiving a Client", func() error {
-			_, _, err := svc.ArchiveClient(ctx, globex.ID)
+			_, _, _, err := svc.ArchiveClient(ctx, globex.ID)
 			return err
 		}},
 		{"restoring a Client", func() error {

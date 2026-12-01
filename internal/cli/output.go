@@ -10,6 +10,8 @@ import (
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
 // emptyCell stands in for an empty value in human output.
@@ -71,4 +73,11 @@ func writeJSON(w io.Writer, v any) error {
 // mixes into --json output on stdout.
 func warn(w io.Writer, format string, args ...any) {
 	fmt.Fprintf(w, "cronos: warning: "+format+"\n", args...)
+}
+
+// warnAll reports each of the service's warnings, as warn does.
+func warnAll(w io.Writer, warnings []service.Warning) {
+	for _, warning := range warnings {
+		warn(w, "%s", warning.Message)
+	}
 }
