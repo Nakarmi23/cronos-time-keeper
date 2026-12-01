@@ -8,13 +8,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
-func newService(t *testing.T) *service.Service {
+func newService(t *testing.T, opts ...service.Option) *service.Service {
 	t.Helper()
-	svc, err := service.Open(filepath.Join(t.TempDir(), "cronos.db"))
+	svc, err := service.Open(filepath.Join(t.TempDir(), "cronos.db"), opts...)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -872,4 +873,22 @@ func TestHasArchivedClientsOnlyOnceOneIsArchived(t *testing.T) {
 	assertHasArchived("with an archived Client", true)
 	mustRestoreClient(t, svc, acme.ID)
 	assertHasArchived("once it is restored", false)
+}
+
+func TestCreateClientTakesCreationTimeFromTheClock(t *testing.T) {
+	fixed := time.Date(2026, 3, 14, 9, 26, 53, 0, time.UTC)
+	svc := newService(t, service.WithClock(func() time.Time { return fixed }))
+
+	created := mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD"})
+
+	if !created.CreatedAt.Equal(fixed) {
+		t.Errorf("CreatedAt = %v, want %v", created.CreatedAt, fixed)
+	}
+	got, err := svc.ResolveClient(context.Background(), "acme-corp")
+	if err != nil {
+		t.Fatalf("ResolveClient: %v", err)
+	}
+	if !got.CreatedAt.Equal(fixed) {
+		t.Errorf("stored CreatedAt = %v, want %v", got.CreatedAt, fixed)
+	}
 }
