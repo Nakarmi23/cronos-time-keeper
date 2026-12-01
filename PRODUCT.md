@@ -234,8 +234,9 @@ built once in its final home.
 | `cronos config get <key>`     | Print a setting from the config file           |
 | `cronos config set <key> <v>` | Change a setting, creating the file if needed  |
 
-Commands print a table by default; add `--json` for JSON. Warnings, such as
-after a Currency change, go to stderr so they never mix into JSON output.
+Commands print a table by default; add `--json` for JSON. A Client's JSON
+includes when it was created (`created_at`). Warnings, such as after a
+Currency change, go to stderr so they never mix into JSON output.
 
 A name used by several Projects (or a Client name that is also another
 Client's Slug) is ambiguous: the command fails and lists the matches with
