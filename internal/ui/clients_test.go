@@ -29,10 +29,10 @@ type tui struct {
 // dbPaths is the database file of each service newService opened.
 var dbPaths = map[*service.Service]string{}
 
-func newService(t *testing.T) *service.Service {
+func newService(t *testing.T, opts ...service.Option) *service.Service {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "cronos.db")
-	svc, err := service.Open(path)
+	svc, err := service.Open(path, opts...)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
