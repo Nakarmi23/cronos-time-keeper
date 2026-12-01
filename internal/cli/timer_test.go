@@ -1,0 +1,254 @@
+package cli_test
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// at is 14:00 on Saturday 24 October 2026 plus d, local time: the fixed
+// "now" of the Timer and Entry tests.
+func at(d time.Duration) time.Time {
+	return time.Date(2026, 10, 24, 14, 0, 0, 0, time.Local).Add(d)
+}
+
+// mustRunAt is mustRun with the clock fixed at now.
+func mustRunAt(t *testing.T, db string, now time.Time, args ...string) result {
+	t.Helper()
+	r := runCLIAtTime(t, db, now, args...)
+	if r.code != 0 {
+		t.Fatalf("cronos %s: exit %d, stderr: %s", strings.Join(args, " "), r.code, r.stderr)
+	}
+	return r
+}
+
+// timerFixture is a database with Client Acme (EUR, Default Rate 60) and
+// its Project Website.
+func timerFixture(t *testing.T) string {
+	t.Helper()
+	db := tempDB(t)
+	mustRun(t, db, "client", "add", "Acme", "--currency", "EUR", "--rate", "60")
+	mustRun(t, db, "project", "add", "Website", "--client", "acme")
+	return db
+}
+
+func TestStartJSON(t *testing.T) {
+	db := timerFixture(t)
+
+	r := mustRunAt(t, db, at(0), "start", "website", "-d", "Fix login bug", "--json")
+
+	got := decodeJSON[map[string]any](t, r.stdout)
+	want := map[string]any{
+		"id": 1.0, "description": "Fix login bug",
+		"project":  map[string]any{"id": 1.0, "name": "Website", "slug": "website"},
+		"client":   map[string]any{"id": 1.0, "name": "Acme", "slug": "acme"},
+		"start":    at(0).UTC().Format(time.RFC3339),
+		"end":      nil,
+		"running":  true,
+		"duration": 0.0,
+		"billable": true, "rate": "60.00", "currency": "EUR",
+	}
+	assertJSON(t, got, want)
+	if r.stderr != "" {
+		t.Errorf("stderr = %q, want empty", r.stderr)
+	}
+}
+
+func TestStartWithoutProject(t *testing.T) {
+	db := tempDB(t)
+
+	r := mustRunAt(t, db, at(0), "start", "--json")
+
+	got := decodeJSON[map[string]any](t, r.stdout)
+	want := map[string]any{
+		"id": 1.0, "description": nil, "project": nil, "client": nil,
+		"start": at(0).UTC().Format(time.RFC3339), "end": nil, "running": true, "duration": 0.0,
+		"billable": false, "rate": nil, "currency": nil,
+	}
+	assertJSON(t, got, want)
+}
+
+func TestStartWithoutProjectRefusesBillable(t *testing.T) {
+	r := runCLIAtTime(t, tempDB(t), at(0), "start", "--billable")
+
+	if r.code == 0 || !strings.Contains(r.stderr, "Billable") {
+		t.Errorf("exit %d, stderr %q; want an error that an Entry with no Project is never Billable", r.code, r.stderr)
+	}
+}
+
+func TestStartBillableFlags(t *testing.T) {
+	db := timerFixture(t)
+
+	for _, flag := range []string{"--not-billable", "--no-billable"} {
+		r := mustRunAt(t, db, at(0), "start", "website", flag, "--json")
+		if got := decodeJSON[map[string]any](t, r.stdout)["billable"]; got != false {
+			t.Errorf("%s: billable = %#v, want false", flag, got)
+		}
+	}
+}
+
+func TestStartTable(t *testing.T) {
+	db := timerFixture(t)
+
+	r := mustRunAt(t, db, at(0), "start", "website", "-d", "Fix login bug", "--at", "09:15")
+
+	for _, want := range []string{"Fix login bug", "Website", "Acme", "2026-10-24 09:15", "4:45:00", "60.00 EUR"} {
+		if !strings.Contains(r.stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, r.stdout)
+		}
+	}
+}
+
+func TestStartUsesDateFormat(t *testing.T) {
+	db := timerFixture(t)
+	mustRun(t, db, "config", "set", "date_format", "dmy")
+
+	r := mustRunAt(t, db, at(0), "start")
+
+	if !strings.Contains(r.stdout, "24/10/2026 14:00") {
+		t.Errorf("stdout lacks the start in date_format:\n%s", r.stdout)
+	}
+}
+
+func TestStartWhileRunningSwitchesAndReportsIt(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(0), "start", "-d", "first")
+
+	table := mustRunAt(t, db, at(90*time.Minute), "start", "website", "-d", "second")
+	if !strings.Contains(table.stdout, `Stopped entry 1 "first" after 1:30:00`) {
+		t.Errorf("stdout does not report the switch:\n%s", table.stdout)
+	}
+
+	asJSON := mustRunAt(t, db, at(2*time.Hour), "start", "-d", "third", "--json")
+	if got := decodeJSON[map[string]any](t, asJSON.stdout)["description"]; got != "third" {
+		t.Errorf("JSON description = %#v, want third", got)
+	}
+	if !strings.Contains(asJSON.stderr, `Stopped entry 2 "second" on Website after 0:30:00`) {
+		t.Errorf("stderr does not report the switch in --json mode:\n%s", asJSON.stderr)
+	}
+}
+
+func TestStartRefusals(t *testing.T) {
+	db := timerFixture(t)
+	mustRun(t, db, "project", "add", "Old", "--client", "acme")
+	mustRun(t, db, "project", "archive", "old")
+
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"start", "old"}, "archived"},
+		{[]string{"start", "nope"}, "no project matches"},
+		{[]string{"start", "--at", "14:01"}, "future"},
+		{[]string{"start", "--at", "9am"}, "HH:MM"},
+		{[]string{"start", "--at", "25:00"}, "HH:MM"},
+	} {
+		r := runCLIAtTime(t, db, at(0), tt.args...)
+		if r.code == 0 || r.stdout != "" || !strings.Contains(r.stderr, tt.want) {
+			t.Errorf("cronos %s: exit %d, stdout %q, stderr %q; want an error mentioning %q",
+				strings.Join(tt.args, " "), r.code, r.stdout, r.stderr, tt.want)
+		}
+	}
+}
+
+func TestStartResolvesProjectWithClient(t *testing.T) {
+	db := timerFixture(t)
+	mustRun(t, db, "client", "add", "Globex")
+	mustRun(t, db, "project", "add", "Website", "--client", "globex")
+
+	if r := runCLIAtTime(t, db, at(0), "start", "Website"); r.code == 0 || !strings.Contains(r.stderr, "--client") {
+		t.Errorf("ambiguous name: exit %d, stderr %q; want candidates and a hint at --client", r.code, r.stderr)
+	}
+	r := mustRunAt(t, db, at(0), "start", "Website", "--client", "globex", "--json")
+	if got := decodeJSON[map[string]any](t, r.stdout)["client"].(map[string]any)["slug"]; got != "globex" {
+		t.Errorf("client = %#v, want globex", got)
+	}
+}
+
+func TestStopJSON(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(0), "start", "website")
+
+	r := mustRunAt(t, db, at(45*time.Minute), "stop", "--json")
+
+	got := decodeJSON[map[string]any](t, r.stdout)
+	if got["end"] != at(45*time.Minute).UTC().Format(time.RFC3339) || got["running"] != false || got["duration"] != 2700.0 {
+		t.Errorf("stopped = %v, want ended 45 minutes in", got)
+	}
+}
+
+func TestStopAtEarlierTimeTable(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(-5*time.Hour), "start", "-d", "morning")
+
+	r := mustRunAt(t, db, at(0), "stop", "--at", "12:30")
+
+	for _, want := range []string{"morning", "2026-10-24 12:30", "3:30:00"} {
+		if !strings.Contains(r.stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, r.stdout)
+		}
+	}
+}
+
+func TestStopRefusals(t *testing.T) {
+	db := tempDB(t)
+	if r := runCLIAtTime(t, db, at(0), "stop"); r.code == 0 || !strings.Contains(r.stderr, "no Timer is running") {
+		t.Errorf("no Timer: exit %d, stderr %q; want a clear error", r.code, r.stderr)
+	}
+
+	mustRunAt(t, db, at(0), "start", "--at", "10:00")
+	for _, atFlag := range []string{"09:59", "14:00:01"} {
+		if r := runCLIAtTime(t, db, at(0), "stop", "--at", atFlag); r.code == 0 {
+			t.Errorf("stop --at %s: exit 0, want refused", atFlag)
+		}
+	}
+}
+
+func TestStatus(t *testing.T) {
+	db := timerFixture(t)
+
+	none := mustRunAt(t, db, at(0), "status")
+	if !strings.Contains(none.stdout, "No Timer") {
+		t.Errorf("stdout = %q, want it to say no Timer runs", none.stdout)
+	}
+	if got := strings.TrimSpace(mustRunAt(t, db, at(0), "status", "--json").stdout); got != "null" {
+		t.Errorf("JSON with no Timer = %s, want null", got)
+	}
+
+	mustRunAt(t, db, at(0), "start", "website", "-d", "Fix login bug")
+	r := mustRunAt(t, db, at(83*time.Minute+45*time.Second), "status")
+	for _, want := range []string{"Fix login bug", "Website", "Acme", "2026-10-24 14:00", "1:23:45"} {
+		if !strings.Contains(r.stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, r.stdout)
+		}
+	}
+	asJSON := mustRunAt(t, db, at(time.Minute), "status", "--json")
+	if got := decodeJSON[map[string]any](t, asJSON.stdout)["duration"]; got != 60.0 {
+		t.Errorf("JSON duration = %#v, want 60", got)
+	}
+}
+
+func TestArchivingWithRunningTimerWarns(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(0), "start", "website")
+
+	r := mustRunAt(t, db, at(time.Minute), "project", "archive", "website", "--json")
+
+	if !strings.Contains(r.stderr, "warning") || !strings.Contains(r.stderr, "keeps running") {
+		t.Errorf("stderr = %q, want a warning that the Timer keeps running", r.stderr)
+	}
+	if status := mustRunAt(t, db, at(time.Minute), "status"); !strings.Contains(status.stdout, "Website") {
+		t.Errorf("Timer stopped after archiving:\n%s", status.stdout)
+	}
+}
+
+func TestDeleteProjectWithEntriesIsRefused(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(0), "start", "website")
+
+	r := runCLIAtTime(t, db, at(0), "project", "delete", "website", "--yes")
+
+	if r.code == 0 || !strings.Contains(r.stderr, "tracked time") {
+		t.Errorf("exit %d, stderr %q; want refused for its tracked time", r.code, r.stderr)
+	}
+}

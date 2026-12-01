@@ -32,9 +32,9 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 ## Status
 
-Clients and Projects are complete, in both the TUI and the CLI. The TUI is
-being redesigned as a panel layout, so that time tracking, which is next, is
-built once in its final home.
+Clients and Projects are complete, in both the TUI and the CLI. Time
+tracking has started in the CLI with the **Timer**; managing Entries by
+hand, and time tracking in the TUI, come next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -52,9 +52,24 @@ built once in its final home.
   Archiving a Client also archives its active Projects, and restoring it
   brings back only those. An archived Client takes no new or moved-in
   Projects.
-- **Tracked time stays safe:** archiving a Project or Client while a
-  Timer runs on it works, with a warning that the Timer keeps running. A
-  Project with Entries can't be deleted.
+- **The Timer** is the Entry still running. `cronos start` starts it on a
+  Project, or with no Project yet so time can be sorted later, with an
+  optional Description, and `cronos stop` ends it; `--at` on either gives
+  an earlier time today instead of now. Only one Timer runs at a time:
+  starting another ends the running one where the new one starts (a
+  switch) and says which it ended. It lives in the database, so it keeps
+  running whether or not Cronos is open, and `cronos status` shows it.
+  Times in the future, and ends before starts, are refused.
+- **Rate Snapshots:** each Entry takes its Project's Rate, Currency and
+  Billable when it is created, so later Rate changes never touch it, not
+  even a running Timer. A Project that is "not billable yet" gives no
+  Rate. An Entry with no Project is never Billable and has no Rate.
+  `--billable` and `--no-billable` (or `--not-billable`) override the
+  Project's Billable.
+- **Tracked time stays safe:** starting a Timer on an archived Project,
+  or one whose Client is archived, is refused. Archiving a Project or
+  Client while its Timer runs works, with a warning that the Timer keeps
+  running. A Project with Entries can't be deleted.
 - **Deleting** removes an item for good and frees its name and Slug. A Client
   can only be deleted once it has no Projects, and deleting always asks for
   confirmation (or `--yes` in scripts).
@@ -206,8 +221,10 @@ built once in its final home.
 | TUI picks up changes made elsewhere            | Done    |
 | TUI Messages pane with the session's Messages  | Done    |
 | Table or JSON output from every command        | Done    |
-| Time tracking (timers and time entries)        | Later   |
-| Rate Snapshots on tracked time                 | Later   |
+| Timer from the CLI (start, stop, status)       | Done    |
+| Rate Snapshots on tracked time                 | Done    |
+| Manage Entries by hand from the CLI            | Later   |
+| Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
 | Backup and restore                             | Later   |
@@ -220,6 +237,9 @@ built once in its final home.
 | Command                       | What it does                                   |
 | ----------------------------- | ---------------------------------------------- |
 | `cronos`                      | Open the TUI                                   |
+| `cronos start [project]`      | Start the Timer, on a Project or with no Project (`-d` Description, `--at` an earlier time today, `--billable`/`--no-billable`); switches if one is running |
+| `cronos stop`                 | Stop the Timer (`--at` an earlier time today)  |
+| `cronos status`               | Show the running Timer and how long it has run |
 | `cronos client add <name>`    | Add a Client with its Currency and Default Rate |
 | `cronos client list`          | List active Clients (`--archived` includes archived ones) |
 | `cronos client show <client>` | Show one Client, by ID, Slug or name           |
@@ -238,8 +258,11 @@ built once in its final home.
 | `cronos config set <key> <v>` | Change a setting, creating the file if needed  |
 
 Commands print a table by default; add `--json` for JSON. A Client's JSON
-includes when it was created (`created_at`). Warnings, such as after a
-Currency change, go to stderr so they never mix into JSON output.
+includes when it was created (`created_at`). An Entry's JSON gives its
+start and end in UTC and its `duration` in seconds; `status --json` prints
+`null` when no Timer runs. Warnings, such as after a Currency change or an
+overlap with another Entry, go to stderr so they never mix into JSON
+output, and so does the Entry a `start --json` switched away from.
 
 A name used by several Projects (or a Client name that is also another
 Client's Slug) is ambiguous: the command fails and lists the matches with
