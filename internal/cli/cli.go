@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -27,6 +28,9 @@ type Env struct {
 	DBPath string
 	// ConfigPath is the config file. main passes config.DefaultPath().
 	ConfigPath string
+	// Now reads the current time for the service. Nil, as main leaves it,
+	// means the real clock.
+	Now func() time.Time
 	// RunTUI launches the interactive UI over the opened service, with the
 	// config loaded from the file at the path it is given.
 	RunTUI func(svc *service.Service, cfg config.Config, configPath string) error
@@ -83,7 +87,11 @@ type app struct {
 }
 
 func (a *app) open(*cobra.Command, []string) error {
-	svc, err := service.Open(a.env.DBPath)
+	var opts []service.Option
+	if a.env.Now != nil {
+		opts = append(opts, service.WithClock(a.env.Now))
+	}
+	svc, err := service.Open(a.env.DBPath, opts...)
 	if err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -17,6 +18,8 @@ import (
 // Close.
 type Service struct {
 	db *sql.DB
+	// now reads the current time; see WithClock.
+	now func() time.Time
 
 	// watch is a connection of its own for DataChanged, as SQLite's
 	// data_version counts only the commits of other connections.
@@ -38,13 +41,22 @@ func DefaultPath() (string, error) {
 	return filepath.Join(home, ".local", "share", "cronos", "cronos.db"), nil
 }
 
+// Option configures a Service when it is opened.
+type Option func(*Service)
+
+// WithClock makes the Service read the current time from now instead of the
+// real clock, so tests can fix it.
+func WithClock(now func() time.Time) Option {
+	return func(s *Service) { s.now = now }
+}
+
 // Open opens the database at path, creating its directory and the database
-// itself on first use.
-func Open(path string) (*Service, error) { return open("sqlite", path) }
+// itself on first use. It uses the real clock unless WithClock is given.
+func Open(path string, opts ...Option) (*Service, error) { return open("sqlite", path, opts...) }
 
 // open is Open through the named database/sql driver, so tests can wrap
 // SQLite's.
-func open(driver, path string) (*Service, error) {
+func open(driver, path string, opts ...Option) (*Service, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("create data directory: %w", err)
 	}
@@ -62,7 +74,10 @@ func open(driver, path string) (*Service, error) {
 		return nil, fmt.Errorf("migrate database: %w", err)
 	}
 
-	s := &Service{db: db}
+	s := &Service{db: db, now: time.Now}
+	for _, opt := range opts {
+		opt(s)
+	}
 	if s.watch, err = db.Conn(context.Background()); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("open database: %w", err)
@@ -72,6 +87,12 @@ func open(driver, path string) (*Service, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	return s, nil
+}
+
+// timestamp is the current time as the service stores it: UTC, to the
+// second.
+func (s *Service) timestamp() time.Time {
+	return s.now().UTC().Truncate(time.Second)
 }
 
 // Close releases the database.
