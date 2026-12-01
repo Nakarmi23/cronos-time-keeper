@@ -44,7 +44,7 @@ func TestOpensOnTheTrackView(t *testing.T) {
 func TestEmptyPanesSayWhatToDoNext(t *testing.T) {
 	u := start(t, newService(t))
 
-	u.assertShows("No Clients yet. Press n to add one.", "No Projects yet. Press n to add one.", "Time tracking is coming")
+	u.assertShows("No Clients yet. Press n to add one.", "No Projects yet. Press n to add one.", "No Entries yet. Press s to start a Timer")
 }
 
 func TestEmptyPanesMentionArchivedItems(t *testing.T) {

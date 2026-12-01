@@ -22,6 +22,8 @@ func (m *Model) mousePane(p pane) (mouseList, bool) {
 		return &m.track.clients, true
 	case projectsPaneID:
 		return &m.track.projects, true
+	case entriesPaneID:
+		return &m.track.entries, true
 	case messagesPaneID:
 		return &m.messagesPane, true
 	}

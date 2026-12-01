@@ -35,7 +35,8 @@ See `CONTEXT.md` for the exact meaning of these terms.
 Clients and Projects are complete, in both the TUI and the CLI. Time
 tracking works in the CLI, with the **Timer** and Entries managed by hand.
 Time tracking in the TUI is under way: the status bar shows the running
-Timer, and `S` stops it; starting a Timer and the Entries list come next.
+Timer, `S` stops it, and the Entries pane lists tracked time by day;
+starting a Timer from the TUI comes next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -107,9 +108,25 @@ Timer, and `S` stops it; starting a Timer and the Entries list come next.
   on the pane's right edge, either cut off with `…` when they don't both
   fit. Clients sets its
   All and Personal rows apart from the Clients with a rule, and an
-  archived row is dimmed with a `◌` before its name. The right column gives most of its height to `[3] Entries`,
-  a placeholder until time tracking lands, above **Detail** and, beside
-  it, `[4] Messages` (see below). Detail follows
+  archived row is dimmed with a `◌` before its name. The right column gives most of its height to `[3] Entries`
+  (see below), above **Detail** and, beside it, `[4] Messages` (see
+  below).
+  **Entries** lists every Entry inside the narrowing, newest first, all
+  of them with no paging, under a header for each day: its date in
+  `date_format`, as `Today · 2026-10-28` or `Yesterday · 2026-10-27`
+  where they apply, and the day's total. An Entry past midnight sits
+  under the day it started. Each row shows the Description (or a dim
+  `(no description)`), its Client and Project dimmed (or `No Project`),
+  its times as `09:00–10:30`, its duration as `h:mm:ss`, and `$` when it
+  is Billable; a narrow pane leaves out the times. The running Timer is
+  pinned above the days, marked `●` and ticking, and counts towards its
+  day's total. The pane's title shows the week's total, counting from
+  `week_start`, after the breadcrumb, as in
+  `[3] Entries · Acme · week 12:30:00`. Totals count what is listed, so
+  they follow the narrowing and the search. The cursor moves over Entries
+  only, skipping headers, and `/` searches by Description, Project or
+  Client name. With nothing tracked it suggests `s` to start a Timer and
+  `n` to add an Entry. Detail follows
   the cursor in the focused pane. It heads with the name, whether it is a
   Client or Project, its Slug and ID, then lists its fields in two columns
   (one in a narrow terminal) with any notes below. Both show whether they
@@ -249,6 +266,7 @@ Timer, and `S` stops it; starting a Timer and the Entries list come next.
 | Rate Snapshots on tracked time                 | Done    |
 | Manage Entries by hand from the CLI            | Done    |
 | TUI Timer in the status bar, `S` to stop       | Done    |
+| TUI Entries list by day, with totals          | Done    |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
@@ -378,9 +396,11 @@ fails shows why beside it and stays open, with what was typed, to fix.
 
 ### Lists
 
-Clients and Projects scroll inside their pane, keeping the cursor in view,
-and show its position in the bottom border, such as `12 of 240`. Clients
-counts its All and Personal rows too, and starts on All.
+Clients, Projects and Entries scroll inside their pane, keeping the
+cursor in view, and show its position in the bottom border, such as
+`12 of 240`. Clients counts its All and Personal rows too, and starts on
+All. Entries counts Entries only, not day headers, which the cursor
+skips.
 
 | Key                   | Action                                  |
 | --------------------- | --------------------------------------- |
@@ -444,9 +464,8 @@ selection.
 
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
+| `/`             | Search by Description, Project or Client name (`enter` keeps the search, `esc` clears it) |
 | `x`             | Widen the narrowing one level: from a Project to its Client (or Personal), then to everything |
-
-The Entries pane has no other keys until time tracking lands.
 
 The add and edit forms open as a popup over the layout and take typing
 straight away. `tab`/`↓` and `shift+tab`/`↑` move between fields,

@@ -11,7 +11,7 @@ import (
 func TestWideTerminalShowsBothColumnsInFull(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t)).resize(100, 30)
 
-	u.assertShows("[1] Clients", "[2] Projects", "[3] Entries", "Detail", "Globex", "Portal", "Time tracking is coming")
+	u.assertShows("[1] Clients", "[2] Projects", "[3] Entries", "Detail", "Globex", "Portal", "No Entries yet. Press s to start a Timer")
 	u.press("3")
 	u.assertShows("[1] Clients", "[2] Projects", "Detail", "Globex", "Portal")
 }
@@ -34,7 +34,7 @@ func TestMediumTerminalShowsDetailOnlyBesideTheLeftColumn(t *testing.T) {
 
 	u.press("2", "3")
 
-	u.assertShows("[1] Clients", "[2] Projects", "[3] Entries", "Time tracking is coming", "Portal")
+	u.assertShows("[1] Clients", "[2] Projects", "[3] Entries", "No Entries yet. Press s to start a Timer", "Portal")
 	u.assertHides("Detail")
 	if u.rowLine("Globex") >= 0 {
 		t.Errorf("Clients rows shown while Projects was the last left pane focused:\n%s", u.screen())
@@ -42,7 +42,7 @@ func TestMediumTerminalShowsDetailOnlyBesideTheLeftColumn(t *testing.T) {
 
 	u.press("1")
 	u.assertShows("Detail", "Globex")
-	u.assertHides("Time tracking is coming")
+	u.assertHides("No Entries yet. Press s to start a Timer")
 }
 
 func TestNarrowTerminalShowsOnlyTheFocusedPane(t *testing.T) {
@@ -56,7 +56,7 @@ func TestNarrowTerminalShowsOnlyTheFocusedPane(t *testing.T) {
 	u.assertHides("[1] Clients", "[3] Entries", "Detail")
 
 	u.press("3")
-	u.assertShows("[3] Entries", "Time tracking is coming")
+	u.assertShows("[3] Entries", "No Entries yet. Press s to start a Timer")
 	u.assertHides("[1] Clients", "[2] Projects", "Detail")
 }
 
