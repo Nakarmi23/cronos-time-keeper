@@ -49,15 +49,28 @@ that individual time can override.
 _Avoid_: Chargeable, invoiceable
 
 **Rate Snapshot**:
-The rate recorded on tracked time when it is logged. Later rate changes never
-alter time that is already tracked.
+The Rate, Currency and Billable an Entry takes from its Project when the Entry is
+created, and again only when the Entry is moved to another Project. Later
+rate changes never alter an Entry that already exists, even a running Timer.
 
 ### Time tracking
 
 **Entry**:
-One stretch of time spent on a Project, from a start to an end. It is the
-unit of tracked time.
+One stretch of time spent on work, from a start to an end, kept to the
+second. It is the unit of tracked time. It usually belongs to a Project, but
+may have none yet, so time can be tracked first and sorted later; an Entry
+with no Project is never Billable. An Entry that runs past midnight belongs to
+the day it started. Entries may overlap.
 _Avoid_: Time entry, log, record, session
+
+**Description**:
+Optional free text on an Entry saying what was done, such as "Fix login bug".
+_Avoid_: Note, title, task, comment
+
+**Continue**:
+Starting a new Timer with a past Entry's Description, Project and Billable.
+The past Entry itself is never reopened.
+_Avoid_: Resume, restart, reopen
 
 **Timer**:
 The Entry that is still running: it has started but has no end yet. Its
@@ -72,7 +85,9 @@ _Avoid_: Stopwatch, active entry, clock
 What the Projects or Entries pane is filtered to: a Client, or Personal
 work, and for Entries maybe one of its Projects. Projects and Entries each
 have their own, which can differ, such as Entries narrowed to one Project
-while Projects lists all of its Client's.
+while Projects lists all of its Client's. Entries can also be narrowed to
+**No Project**, the Entries that have no Project yet; they are not Personal
+work, so narrowing to Personal leaves them out.
 _Avoid_: Filter, scope, drill-down
 
 ### Terminal UI
