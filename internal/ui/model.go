@@ -85,6 +85,11 @@ type Model struct {
 	// tickErr is the error the last tick met checking for changes, so it
 	// is shown once.
 	tickErr string
+	// timer is the running Timer, or nil when none runs.
+	timer *service.Entry
+	// timerTicking is whether a timerTickMsg is on its way, so only one
+	// is at a time.
+	timerTicking bool
 }
 
 // New returns the root model over svc. cfg, loaded from the config file
@@ -100,6 +105,7 @@ func New(svc *service.Service, cfg config.Config, configPath string) Model {
 	}
 	m.track, m.messages = newTrackData(svc)
 	m.applyConfig()
+	m.loadTimer()
 	m.messages = append(m.messages, m.track.previewSelectedClient(m.focus)...)
 	return m
 }
@@ -126,7 +132,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// After delivering, so the pane follows what was just delivered, and
 	// what it shows counts as seen.
 	m.fitMessages()
-	return m, tea.Batch(cmd, deliver)
+	return m, tea.Batch(cmd, deliver, m.scheduleTimerTick())
 }
 
 func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
@@ -146,6 +152,9 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	case TickMsg:
 		m.reloadIfChanged()
 		return m, tick()
+	case timerTickMsg:
+		m.timerTicking = false
+		return m, nil
 	case tea.MouseClickMsg:
 		return m.click(msg.Mouse()), nil
 	case tea.MouseWheelMsg:
@@ -193,6 +202,9 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 				return m, tea.Quit
 			case key.Matches(msg, keys.help):
 				m.helpOpen = true
+				return m, nil
+			case key.Matches(msg, keys.stopTimer):
+				m.stopTimer()
 				return m, nil
 			case key.Matches(msg, keys.openCommand):
 				c, cmd := newCommandLine()
@@ -319,6 +331,10 @@ func (m Model) updateFocused(msg tea.Msg) (Model, tea.Cmd) {
 		m.dialog = e.ask
 	}
 	m.messages = append(m.messages, m.track.apply(m.focus, e)...)
+	if e.wrote != wroteNothing {
+		// The write may have renamed the Timer's Project or Client.
+		m.loadTimer()
+	}
 	return m, cmd
 }
 
@@ -369,19 +385,35 @@ func (m Model) form() string {
 	return ""
 }
 
-// statusBar names the app and the view, with a slot for the running Timer,
-// and, while any Messages are unseen, an unread badge at the right end
-// counting them, as in "● 3", coloured by the most serious of them.
+// statusBar names the app and the view, then the running Timer or
+// "No Timer", and, while any Messages are unseen, an unread badge at the
+// right end counting them, as in "● 3", coloured by the most serious of
+// them. The Timer is cut short with "…" so the bar never wraps and the
+// badge always shows.
 func (m Model) statusBar() string {
 	sep := dimStyle.Render(" · ")
-	bar := appNameStyle.Render("Cronos") + sep + "Track" + sep + dimStyle.Render("No Timer")
+	bar := appNameStyle.Render("Cronos") + sep + "Track" + sep
+	timer := m.timerStatus()
+	badge := ""
 	if kind, ok := m.history.worstUnseen(); ok {
-		badge := badgeStyles[kind].Render(fmt.Sprintf("● %d", m.history.unseen()))
-		fill := 1
-		if m.width > 0 {
-			fill = max(m.width-statusStyle.GetHorizontalPadding()-lipgloss.Width(bar)-lipgloss.Width(badge), 1)
+		badge = badgeStyles[kind].Render(fmt.Sprintf("● %d", m.history.unseen()))
+	}
+	if m.width == 0 {
+		bar += timer
+		if badge != "" {
+			bar += " " + badge
 		}
-		bar += strings.Repeat(" ", fill) + badge
+		return statusStyle.Render(bar)
+	}
+	// The room left of the badge, with a space before it.
+	room := m.width - statusStyle.GetHorizontalPadding() - lipgloss.Width(bar)
+	if badge != "" {
+		room -= lipgloss.Width(badge) + 1
+	}
+	timer = ansi.Truncate(timer, max(room, 0), "…")
+	bar += timer
+	if badge != "" {
+		bar += strings.Repeat(" ", max(room-lipgloss.Width(timer), 0)+1) + badge
 	}
 	return statusStyle.Render(bar)
 }
@@ -484,7 +516,7 @@ func fitHints(bindings []key.Binding, width int, style, keyStyle lipgloss.Style)
 func (m Model) helpPopup() string {
 	next := keys.nextPane
 	next.SetHelp("tab", strings.ToLower(paneNames[(m.focus+1)%paneCount]))
-	bindings := append(m.focused().fullHelp(), keys.focusPane, next, keys.prevPane, keys.column, keys.openCommand, keys.quit, keys.forceQuit)
+	bindings := append(m.focused().fullHelp(), keys.focusPane, next, keys.prevPane, keys.column, keys.stopTimer, keys.openCommand, keys.quit, keys.forceQuit)
 
 	keyWidth := 0
 	for _, b := range bindings {

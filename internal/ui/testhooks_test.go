@@ -28,3 +28,14 @@ func SetChangeCheck(m tea.Model, check func() (bool, error)) tea.Model {
 func HighlightExpiry(m tea.Model) tea.Msg {
 	return highlightExpiredMsg{id: m.(Model).highlight}
 }
+
+// TimerTicking reports whether m has a tick due to move the Timer on.
+func TimerTicking(m tea.Model) bool {
+	return m.(Model).timerTicking
+}
+
+// TimerTick is the message that moves the Timer on, as its tick sends
+// every second while it runs.
+func TimerTick() tea.Msg {
+	return timerTickMsg{}
+}
