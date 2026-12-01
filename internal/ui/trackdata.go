@@ -54,6 +54,8 @@ func newTrackData(svc *service.Service) (trackData, []message) {
 	messages = noteErr(messages, err)
 	d.projects, err = newProjectsPane(svc)
 	messages = noteErr(messages, err)
+	d.entries, err = newEntriesPane(svc)
+	messages = noteErr(messages, err)
 	return d, messages
 }
 
@@ -93,15 +95,16 @@ func (d *trackData) narrow(from pane, intent narrowIntent) []message {
 		messages = noteErr(messages, d.projects.clearNarrowing())
 	case from == entriesPaneID && intent.act == widenNarrowing:
 		d.entriesNarrowing = d.entriesNarrowing.widen()
+	default:
+		return messages
 	}
-	d.entries.narrowing = d.entriesNarrowing
-	return messages
+	return noteErr(messages, d.entries.narrowTo(d.entriesNarrowing))
 }
 
 // refresh fetches the narrowings again, then reloads the panes in reload,
 // each keeping the item it had selected, where that is still listed.
-// Entries' narrowing is always fetched again, and Projects' when its pane
-// reloads. Detail's preview is fetched again when next shown. It serves
+// Entries, and its narrowing, are always fetched again, and Projects'
+// narrowing when its pane reloads. Detail's preview is fetched again when next shown. It serves
 // local writes and the tick alike.
 func (d *trackData) refresh(reload ...pane) []message {
 	var messages []message
@@ -111,6 +114,7 @@ func (d *trackData) refresh(reload ...pane) []message {
 		d.entriesNarrowing = n
 		d.entries.narrowing = n
 	}
+	messages = noteErr(messages, d.entries.reloadKeeping())
 	for _, p := range reload {
 		switch p {
 		case clientsPaneID:

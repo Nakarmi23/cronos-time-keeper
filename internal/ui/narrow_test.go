@@ -56,7 +56,7 @@ func TestEnterOnAllClearsTheNarrowing(t *testing.T) {
 
 	u.press("j", "j", "enter", "2", "enter", "1", "g", "g", "enter")
 
-	u.assertShows("[2] Projects ─", "[3] Entries ─", "Site", "Portal", "Blog")
+	u.assertShows("[2] Projects ─", "[3] Entries · week", "Site", "Portal", "Blog")
 	u.assertHides("· All", "x clear narrowing")
 	u.assertFocus("Clients")
 }
@@ -78,10 +78,10 @@ func TestMovingTheCursorChangesNoOtherPane(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
 
 	u.press("j", "k", "k", "k")
-	u.assertShows("[2] Projects ─", "[3] Entries ─", "Site", "Portal", "Blog")
+	u.assertShows("[2] Projects ─", "[3] Entries · week", "Site", "Portal", "Blog")
 
 	u.press("j", "j", "enter", "2", "j", "k")
-	u.assertShows("[2] Projects · Acme", "[3] Entries · Acme ─")
+	u.assertShows("[2] Projects · Acme", "[3] Entries · Acme · week")
 }
 
 func TestXInEntriesWidensOneLevelAtATime(t *testing.T) {
@@ -91,10 +91,10 @@ func TestXInEntriesWidensOneLevelAtATime(t *testing.T) {
 	u.assertShows("[3] Entries · Acme › Site", "x widen to Acme")
 
 	u.press("x")
-	u.assertShows("[3] Entries · Acme ─", "[2] Projects · Acme", "x clear narrowing")
+	u.assertShows("[3] Entries · Acme · week", "[2] Projects · Acme", "x clear narrowing")
 
 	u.press("x")
-	u.assertShows("[3] Entries ─", "[2] Projects · Acme")
+	u.assertShows("[3] Entries · week", "[2] Projects · Acme")
 	u.assertHides("x clear narrowing", "x widen")
 }
 
@@ -105,7 +105,7 @@ func TestXInProjectsClearsEntriesToo(t *testing.T) {
 	u.assertShows("x clear narrowing")
 	u.press("x")
 
-	u.assertShows("[2] Projects ─", "[3] Entries ─", "Site", "Portal", "Blog")
+	u.assertShows("[2] Projects ─", "[3] Entries · week", "Site", "Portal", "Blog")
 	u.assertHides("x clear narrowing")
 }
 
@@ -168,7 +168,7 @@ func TestAnEmptyNarrowedPaneSaysWhatItIsNarrowedTo(t *testing.T) {
 	u.assertShows(`No Projects for "Acme" match "zz". Press esc to clear the search, or x to show every Project.`)
 
 	u.press("1", "j", "enter", "2", "enter")
-	u.assertShows(`No Entries for "Globex › Portal" yet. Press x to widen to Globex.`)
+	u.assertShows(`No Entries for "Globex › Portal" yet. Press s to start a Timer, or x to widen to Globex.`)
 }
 
 func TestProjectsAnswerToEOnlyForEditing(t *testing.T) {
@@ -190,7 +190,7 @@ func TestNarrowingFollowsARenamedClientAndForgetsADeletedProject(t *testing.T) {
 	u.assertShows("[2] Projects · Globex Corp", "[3] Entries · Globex Corp › Portal")
 
 	u.press("2", "d", "y")
-	u.assertShows("[3] Entries · Globex Corp ─")
+	u.assertShows("[3] Entries · Globex Corp · week")
 }
 
 func TestDeletingTheNarrowedClientClearsTheNarrowing(t *testing.T) {
@@ -202,6 +202,6 @@ func TestDeletingTheNarrowedClientClearsTheNarrowing(t *testing.T) {
 	u.assertShows("[2] Projects · Initech", "[3] Entries · Initech")
 
 	u.press("d", "y")
-	u.assertShows(`Deleted client "Initech"`, "[2] Projects ─", "[3] Entries ─", "Site", "Portal", "Blog")
+	u.assertShows(`Deleted client "Initech"`, "[2] Projects ─", "[3] Entries · week", "Site", "Portal", "Blog")
 	u.assertHides("· Initech")
 }
