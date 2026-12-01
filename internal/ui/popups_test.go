@@ -32,11 +32,12 @@ func (u *tui) assertStatusBarHides(unwanted string) {
 
 // badge is the unread badge at the right end of the status bar, as in
 // "● 3", and the colour it is drawn in as an SGR parameter, such as "35",
-// or "" for both while there is none.
+// or "" for both while there is none. It is the last ●, after the
+// running Timer's.
 func (u *tui) badge() (text, colour string) {
 	u.t.Helper()
 	raw := strings.Split(u.m.View().Content, "\n")[0]
-	i := strings.Index(raw, "●")
+	i := strings.LastIndex(raw, "●")
 	if i < 0 {
 		return "", ""
 	}

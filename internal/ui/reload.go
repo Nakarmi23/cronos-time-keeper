@@ -11,7 +11,8 @@ import (
 const tickInterval = time.Second
 
 // TickMsg is the TUI's tick, sent every tickInterval. On each, the panes
-// are reloaded if the data changed elsewhere, by the CLI or another TUI.
+// and the running Timer are reloaded if the data changed elsewhere, by the
+// CLI or another TUI.
 // It is exported so tests can send one without waiting.
 type TickMsg struct{}
 
@@ -41,4 +42,5 @@ func (m *Model) reloadIfChanged() {
 		return
 	}
 	m.messages = append(m.messages, m.track.refresh(clientsPaneID, projectsPaneID)...)
+	m.loadTimer()
 }

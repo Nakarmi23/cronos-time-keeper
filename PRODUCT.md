@@ -33,8 +33,9 @@ See `CONTEXT.md` for the exact meaning of these terms.
 ## Status
 
 Clients and Projects are complete, in both the TUI and the CLI. Time
-tracking works in the CLI, with the **Timer** and Entries managed by hand;
-time tracking in the TUI comes next.
+tracking works in the CLI, with the **Timer** and Entries managed by hand.
+Time tracking in the TUI is under way: the status bar shows the running
+Timer, and `S` stops it; starting a Timer and the Entries list come next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -90,7 +91,15 @@ time tracking in the TUI comes next.
   confirmation (or `--yes` in scripts).
 - **The TUI** opens on the **Track** view: a status bar at the top
   (`Cronos · Track · No Timer`), two columns of boxed panes, and a one-line
-  hint bar at the bottom. The left column, a quarter of the width (at
+  hint bar at the bottom. While a Timer runs, the status bar shows it in
+  place of `No Timer`, as `● 1:23:45 Fix login bug · Acme › Site $`: its
+  elapsed time, ticking every second, its Description (or
+  `(no description)`), its Client and Project (`Personal › Blog`, or
+  `No Project`), and `$` when it is Billable. In a narrow terminal it is
+  cut short with `…`, so the unread badge still shows. `S` stops it from
+  any pane, logging news such as `Stopped "Fix login bug" after 1:23:45.`,
+  or a warning when no Timer runs. A Timer started or stopped from the CLI
+  shows within a second. The left column, a quarter of the width (at
   least 24 columns and at most 40, so a wide terminal gives the rest to
   Entries), has `[1] Clients` above `[2] Projects`, laid out as sidebar
   lists with no header row. Clients lists just names, leaving their Currency to Detail,
@@ -239,6 +248,7 @@ time tracking in the TUI comes next.
 | Timer from the CLI (start, stop, status)       | Done    |
 | Rate Snapshots on tracked time                 | Done    |
 | Manage Entries by hand from the CLI            | Done    |
+| TUI Timer in the status bar, `S` to stop       | Done    |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
@@ -331,6 +341,7 @@ warning before saving), an error popup, or the help popup shows its own keys ins
 | -------------- | ------ |
 | `?`            | Show every key for the focused pane in a popup (`?` or `esc` closes it) |
 | `:`            | Open the command line, in `NORMAL` mode only (see below) |
+| `S`            | Stop the running Timer, from any pane in `NORMAL` mode |
 | `esc`          | Close the innermost layer: the popup, form or dialog, then the selection, then the search. It never quits |
 | `q`            | Quit, in `NORMAL` mode only (it types a letter in a form or search, and does nothing in a popup or dialog) |
 | `ctrl+c`       | Quit, always |
