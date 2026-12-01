@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // tempDB returns a database path for tests that run several commands
@@ -44,7 +45,8 @@ func TestClientAddPrintsCreatedClient(t *testing.T) {
 }
 
 func TestClientAddJSON(t *testing.T) {
-	r := runCLI(t, "client", "add", "Acme Corp", "--currency", "USD", "--rate", "60", "--slug", "acme", "--json")
+	now := time.Date(2026, 3, 14, 9, 26, 53, 0, time.UTC)
+	r := runCLIAtTime(t, tempDB(t), now, "client", "add", "Acme Corp", "--currency", "USD", "--rate", "60", "--slug", "acme", "--json")
 
 	if r.code != 0 {
 		t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
@@ -53,6 +55,7 @@ func TestClientAddJSON(t *testing.T) {
 	want := map[string]any{
 		"id": 1.0, "name": "Acme Corp", "slug": "acme", "currency": "USD",
 		"default_rate": "60.00", "notes": "", "archived": false,
+		"created_at": "2026-03-14T09:26:53Z",
 	}
 	if len(got) != len(want) {
 		t.Errorf("keys = %v, want exactly %v", got, want)
@@ -215,6 +218,20 @@ func TestClientShowJSON(t *testing.T) {
 	got := decodeJSON[map[string]any](t, r.stdout)
 	if got["slug"] != "acme-corp" || got["name"] != "Acme Corp" {
 		t.Errorf("JSON = %v, want Acme Corp / acme-corp", got)
+	}
+}
+
+func TestClientShowJSONHasCreationTimeFromTheClock(t *testing.T) {
+	db := tempDB(t)
+	fixed := time.Date(2026, 3, 14, 9, 26, 53, 0, time.UTC)
+	if r := runCLIAtTime(t, db, fixed, "client", "add", "Acme Corp", "--currency", "USD"); r.code != 0 {
+		t.Fatalf("client add: exit %d, stderr: %s", r.code, r.stderr)
+	}
+
+	got := decodeJSON[map[string]any](t, mustRun(t, db, "client", "show", "acme-corp", "--json").stdout)
+
+	if got["created_at"] != "2026-03-14T09:26:53Z" {
+		t.Errorf("created_at = %v, want 2026-03-14T09:26:53Z", got["created_at"])
 	}
 }
 
