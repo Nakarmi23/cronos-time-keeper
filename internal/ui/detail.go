@@ -75,9 +75,6 @@ func (m Model) detail(width, height int) string {
 	return dimStyle.Render(wrap(m.summary(), width))
 }
 
-// dateLayouts is the layout of each date_format.
-var dateLayouts = map[string]string{"iso": "2006-01-02", "dmy": "02/01/2006", "mdy": "01/02/2006"}
-
 // formatTime is t where the user is: its date, as date_format says, and
 // its time to the minute on a 24-hour clock.
 func (m Model) formatTime(t time.Time) string {

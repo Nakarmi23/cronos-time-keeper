@@ -107,11 +107,7 @@ func New(svc *service.Service, cfg config.Config, configPath string) Model {
 // applyConfig puts the settings in cfg to use, for the items added and
 // the dates shown from now on.
 func (m *Model) applyConfig() {
-	layout, ok := dateLayouts[m.cfg.DateFormat]
-	if !ok {
-		layout = dateLayouts["iso"]
-	}
-	m.dateLayout = layout
+	m.dateLayout = m.cfg.DateLayout()
 	m.track.clients.defaultCurrency = m.cfg.DefaultCurrency
 	m.track.projects.defaultCurrency = m.cfg.DefaultCurrency
 }
