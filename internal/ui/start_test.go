@@ -207,3 +207,16 @@ func TestSIsInTheHintBarAndTheHelpPopup(t *testing.T) {
 
 	u.assertHelpLists("s start a Timer")
 }
+
+func TestSPicksTheNarrowedClientsOwnProjectNotOneNamedLikeIt(t *testing.T) {
+	svc, c := startFixture(t)
+	// Acme's, listed before Globex's Projects, but not Globex's.
+	mustCreateProject(t, svc, service.NewProject{Name: "Globex Integration", ClientID: mustClient(t, svc, "acme").ID})
+	u := startTUI(t, svc, c).press("j", "j", "j", "enter")
+
+	u.press("s", "enter")
+
+	if got := u.timerProjectName(); got != "Marketing" {
+		t.Errorf("Timer on %q, want Globex's Marketing", got)
+	}
+}
