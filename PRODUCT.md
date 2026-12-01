@@ -122,8 +122,9 @@ starting a Timer from the TUI comes next.
   pinned above the days, marked `●` and ticking, and counts towards its
   day's total. The pane's title shows the week's total, counting from
   `week_start`, after the breadcrumb, as in
-  `[3] Entries · Acme · week 12:30:00`. Totals count what is listed, so
-  they follow the narrowing and the search. The cursor moves over Entries
+  `[3] Entries · Acme · week 12:30:00`. Totals follow the narrowing; a
+  day's total counts what the search lists, while the week's counts the
+  whole narrowing. The cursor moves over Entries
   only, skipping headers, and `/` searches by Description, Project or
   Client name. With nothing tracked it suggests `s` to start a Timer and
   `n` to add an Entry. Detail follows
@@ -266,7 +267,7 @@ starting a Timer from the TUI comes next.
 | Rate Snapshots on tracked time                 | Done    |
 | Manage Entries by hand from the CLI            | Done    |
 | TUI Timer in the status bar, `S` to stop       | Done    |
-| TUI Entries list by day, with totals          | Done    |
+| TUI Entries list by day, with totals           | Done    |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |

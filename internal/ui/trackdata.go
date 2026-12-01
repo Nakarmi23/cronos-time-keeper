@@ -104,8 +104,8 @@ func (d *trackData) narrow(from pane, intent narrowIntent) []message {
 // refresh fetches the narrowings again, then reloads the panes in reload,
 // each keeping the item it had selected, where that is still listed.
 // Entries, and its narrowing, are always fetched again, and Projects'
-// narrowing when its pane reloads. Detail's preview is fetched again when next shown. It serves
-// local writes and the tick alike.
+// narrowing when its pane reloads. Detail's preview is fetched again
+// when next shown. It serves local writes and the tick alike.
 func (d *trackData) refresh(reload ...pane) []message {
 	var messages []message
 	r := resolver{lookups: d.lookups}

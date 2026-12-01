@@ -328,12 +328,13 @@ func (t entriesPane) position() string {
 }
 
 // title is the pane's title: its narrowing's breadcrumb, then how long
-// the Entries listed this week, from weekStart, come to by now.
+// its Entries this week, from weekStart, come to by now, whatever the
+// search.
 func (t entriesPane) title(now time.Time) string {
 	from := timeinput.WeekStart(now, t.weekStart)
 	to := from.AddDate(0, 0, 7)
 	var total time.Duration
-	for _, e := range t.visible() {
+	for _, e := range t.entries {
 		if !e.Start.Before(from) && e.Start.Before(to) {
 			total += e.Duration(now)
 		}
