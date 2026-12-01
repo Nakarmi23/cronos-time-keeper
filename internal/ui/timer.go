@@ -93,14 +93,10 @@ func (m Model) timerStatus() string {
 // timerProject is the Timer's Client and Project, as in "Acme › Site",
 // "Personal › Blog" or "No Project".
 func timerProject(t service.Entry) string {
-	p := t.Project
-	switch {
-	case p == nil:
-		return "No Project"
-	case p.Personal():
-		return "Personal › " + p.Name
+	if p := t.Project; p != nil {
+		return projectOwner(*p) + " › " + p.Name
 	}
-	return p.Client.Name + " › " + p.Name
+	return noProjectChoice
 }
 
 // formatElapsed is d as h:mm:ss, e.g. 1:23:45, to the second.
@@ -111,18 +107,15 @@ func formatElapsed(d time.Duration) string {
 
 // openStart opens the Start popup, with the Project picked that the
 // cursor or the Entries narrowing is on: the Project row in Projects, or
-// else the narrowing's Project, or its Client's or Personal Projects,
-// searched for, or No Project with nothing narrowed.
+// else the narrowing's Project, or the first of its Client's or Personal
+// Projects, or No Project with nothing narrowed.
 func (m Model) openStart() (Model, tea.Cmd) {
 	projects, err := m.svc.ListProjects(context.Background(), service.ProjectFilter{})
 	if err != nil {
 		m.messages = noteErr(m.messages, err)
 		return m, nil
 	}
-	var (
-		chosen *service.Project
-		query  string
-	)
+	var chosen *service.Project
 	n := m.track.entriesNarrowing
 	p, onProject := m.track.projects.selected()
 	switch {
@@ -131,9 +124,14 @@ func (m Model) openStart() (Model, tea.Cmd) {
 	case n.project != nil:
 		chosen = n.project
 	case n.on():
-		query = n.label()
+		for i := range projects {
+			if n.matches(projects[i]) {
+				chosen = &projects[i]
+				break
+			}
+		}
 	}
-	f, cmd := newStartForm(newProjectPicker(projects, chosen, query))
+	f, cmd := newStartForm(newProjectPicker(projects, chosen))
 	m.start = &f
 	return m, cmd
 }

@@ -104,9 +104,9 @@ day; adding and editing Entries by hand in the TUI comes next.
   picked from a list of the active Projects, each with its Client dim,
   and **No Project**, searched as you type by Project name, Client name
   (or Personal) or Slug. It starts on the Project under the cursor in
-  Projects, or else on the Project Entries is narrowed to, or searching
-  for the Client (or Personal) it is narrowed to, or on No Project with
-  nothing narrowed. Billable starts as the picked Project's and can be
+  Projects, or else on the Project Entries is narrowed to, or the first
+  Project of the Client (or of Personal) it is narrowed to, or on No
+  Project with nothing narrowed. Billable starts as the picked Project's and can be
   flipped, but is off, and fixed, for No Project. `enter` starts the
   Timer, switching from any running one, and logs news such as
   `Started "Fix login bug".`, after `Stopped "Old" after 0:10:00.` on a
