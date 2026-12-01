@@ -47,6 +47,18 @@ var keys = []key{
 		oneOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), "monday"},
 }
 
+// dateLayouts is the time.Format layout of each date_format.
+var dateLayouts = map[string]string{"iso": "2006-01-02", "dmy": "02/01/2006", "mdy": "01/02/2006"}
+
+// DateLayout is the time.Format layout of the date_format setting, ISO
+// when it is unset.
+func (c Config) DateLayout() string {
+	if layout, ok := dateLayouts[c.DateFormat]; ok {
+		return layout
+	}
+	return dateLayouts["iso"]
+}
+
 // Keys lists the setting names, in file order.
 func Keys() []string {
 	names := make([]string, len(keys))
