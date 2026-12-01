@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -422,5 +423,271 @@ func TestStartTimerWarnsAboutOverlap(t *testing.T) {
 	}
 	if len(warnings) != 1 {
 		t.Errorf("warnings = %v, want one naming the overlapped Entry", warnings)
+	}
+}
+
+func mustCreateEntry(t *testing.T, svc *service.Service, in service.NewEntry) service.Entry {
+	t.Helper()
+	e, _, err := svc.CreateEntry(context.Background(), in)
+	if err != nil {
+		t.Fatalf("CreateEntry(%+v): %v", in, err)
+	}
+	return e
+}
+
+func mustUpdateEntry(t *testing.T, svc *service.Service, id int64, ch service.EntryChanges) (service.Entry, []service.Warning) {
+	t.Helper()
+	e, warnings, err := svc.UpdateEntry(context.Background(), id, ch)
+	if err != nil {
+		t.Fatalf("UpdateEntry(%d, %+v): %v", id, ch, err)
+	}
+	return e, warnings
+}
+
+func mustEntry(t *testing.T, svc *service.Service, id int64) service.Entry {
+	t.Helper()
+	e, err := svc.Entry(context.Background(), id)
+	if err != nil {
+		t.Fatalf("Entry(%d): %v", id, err)
+	}
+	return e
+}
+
+func TestCreateEntryOnProjectTakesSnapshot(t *testing.T) {
+	svc, clk := newClockedService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "EUR", DefaultRate: "60"})
+	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+
+	created := mustCreateEntry(t, svc, service.NewEntry{ProjectID: site.ID, Description: "Design", Start: clk.at(9, 0), End: clk.at(10, 30)})
+
+	got := mustEntry(t, svc, created.ID)
+	if got.Description != "Design" || got.Project == nil || got.Project.ID != site.ID {
+		t.Errorf("Entry = %+v, want Design on Site", got)
+	}
+	if !got.Start.Equal(clk.at(9, 0)) || got.End == nil || !got.End.Equal(clk.at(10, 30)) {
+		t.Errorf("times = %v–%v, want 09:00–10:30", got.Start, got.End)
+	}
+	if !got.Billable || got.Rate == nil || got.Rate.String() != "60.00" || got.Currency != "EUR" {
+		t.Errorf("Snapshot = %v %q billable %v; want 60.00 EUR billable", got.Rate, got.Currency, got.Billable)
+	}
+}
+
+func TestCreateEntryWithoutProject(t *testing.T) {
+	svc, clk := newClockedService(t)
+
+	e := mustCreateEntry(t, svc, service.NewEntry{Start: clk.at(9, 0), End: clk.at(10, 0)})
+	if e.Project != nil || e.Billable || e.Rate != nil || e.Currency != "" {
+		t.Errorf("Entry = %+v, want no Project, not Billable, no Rate", e)
+	}
+	if _, _, err := svc.CreateEntry(context.Background(), service.NewEntry{Start: clk.at(9, 0), End: clk.at(10, 0), Billable: new(true)}); !errors.Is(err, service.ErrNotBillable) {
+		t.Errorf("Billable with no Project: err = %v, want ErrNotBillable", err)
+	}
+}
+
+func TestCreateEntryRefusals(t *testing.T) {
+	svc, clk := newClockedService(t)
+	ctx := context.Background()
+	old := mustCreateProject(t, svc, service.NewProject{Name: "Old", Currency: "USD"})
+	if _, _, err := svc.ArchiveProject(ctx, old.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tt := range []struct {
+		name string
+		in   service.NewEntry
+		want error
+	}{
+		{"end before start", service.NewEntry{Start: clk.at(10, 0), End: clk.at(9, 0)}, service.ErrInvalidTime},
+		{"future end", service.NewEntry{Start: clk.at(13, 0), End: clk.at(15, 0)}, service.ErrInvalidTime},
+		{"archived project", service.NewEntry{ProjectID: old.ID, Start: clk.at(9, 0), End: clk.at(10, 0)}, service.ErrArchived},
+	} {
+		if _, _, err := svc.CreateEntry(ctx, tt.in); !errors.Is(err, tt.want) {
+			t.Errorf("%s: err = %v, want %v", tt.name, err, tt.want)
+		}
+	}
+}
+
+func TestCreateEntryWarnsAboutEachOverlap(t *testing.T) {
+	svc, clk := newClockedService(t)
+	morning := mustCreateEntry(t, svc, service.NewEntry{Description: "morning", Start: clk.at(9, 0), End: clk.at(11, 0)})
+	mustCreateEntry(t, svc, service.NewEntry{Description: "after", Start: clk.at(12, 0), End: clk.at(13, 0)})
+
+	_, warnings, err := svc.CreateEntry(context.Background(), service.NewEntry{Start: clk.at(10, 0), End: clk.at(12, 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0].Message, "morning") {
+		t.Errorf("warnings = %v, want one naming %q (touching ends don't overlap)", warnings, morning.Description)
+	}
+}
+
+func TestUpdateEntryKeepsSnapshotUnlessProjectChanges(t *testing.T) {
+	svc, clk := newClockedService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
+	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+	blog := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR", Rate: "1500"})
+	e := mustCreateEntry(t, svc, service.NewEntry{ProjectID: site.ID, Start: clk.at(9, 0), End: clk.at(10, 0)})
+	mustUpdateClient(t, svc, acme.ID, service.ClientChanges{DefaultRate: ptr("75")})
+
+	kept, _ := mustUpdateEntry(t, svc, e.ID, service.EntryChanges{Description: ptr("Design"), End: new(clk.at(10, 30))})
+	if kept.Rate == nil || kept.Rate.String() != "60.00" || kept.Description != "Design" || !kept.End.Equal(clk.at(10, 30)) {
+		t.Errorf("after other edits = %+v, want the 60.00 Snapshot kept and the edits made", kept)
+	}
+
+	moved, _ := mustUpdateEntry(t, svc, e.ID, service.EntryChanges{ProjectID: new(blog.ID)})
+	if moved.Project.ID != blog.ID || moved.Rate == nil || moved.Rate.String() != "1500.00" || moved.Currency != "NPR" || moved.Billable {
+		t.Errorf("moved = %v %q billable %v, want Blog's 1500.00 NPR, not billable", moved.Rate, moved.Currency, moved.Billable)
+	}
+
+	none, _ := mustUpdateEntry(t, svc, e.ID, service.EntryChanges{ProjectID: new(int64(0))})
+	if none.Project != nil || none.Rate != nil || none.Currency != "" || none.Billable {
+		t.Errorf("moved to no Project = %+v, want no Snapshot", none)
+	}
+}
+
+func TestUpdateEntryRefusesArchivedProject(t *testing.T) {
+	svc, clk := newClockedService(t)
+	old := mustCreateProject(t, svc, service.NewProject{Name: "Old", Currency: "USD"})
+	if _, _, err := svc.ArchiveProject(context.Background(), old.ID); err != nil {
+		t.Fatal(err)
+	}
+	e := mustCreateEntry(t, svc, service.NewEntry{Start: clk.at(9, 0), End: clk.at(10, 0)})
+
+	if _, _, err := svc.UpdateEntry(context.Background(), e.ID, service.EntryChanges{ProjectID: new(old.ID)}); !errors.Is(err, service.ErrArchived) {
+		t.Errorf("err = %v, want ErrArchived", err)
+	}
+}
+
+func TestUpdateEntryRefusesBadTimes(t *testing.T) {
+	svc, clk := newClockedService(t)
+	e := mustCreateEntry(t, svc, service.NewEntry{Start: clk.at(9, 0), End: clk.at(10, 0)})
+
+	for name, ch := range map[string]service.EntryChanges{
+		"start after end": {Start: new(clk.at(10, 1))},
+		"future end":      {End: new(clk.now.Add(time.Second))},
+	} {
+		if _, _, err := svc.UpdateEntry(context.Background(), e.ID, ch); !errors.Is(err, service.ErrInvalidTime) {
+			t.Errorf("%s: err = %v, want ErrInvalidTime", name, err)
+		}
+	}
+}
+
+func TestUpdateRunningTimerCanMoveStartButNotEnd(t *testing.T) {
+	svc, clk := newClockedService(t)
+	started := mustStartTimer(t, svc, service.NewTimer{})
+
+	moved, _ := mustUpdateEntry(t, svc, started.Timer.ID, service.EntryChanges{Start: new(clk.at(9, 0))})
+	if !moved.Start.Equal(clk.at(9, 0)) || !moved.Running() {
+		t.Errorf("Timer = %+v, want running from 09:00", moved)
+	}
+	if _, _, err := svc.UpdateEntry(context.Background(), started.Timer.ID, service.EntryChanges{End: new(clk.at(10, 0))}); !errors.Is(err, service.ErrInvalidTime) {
+		t.Errorf("giving the Timer an end: err = %v, want ErrInvalidTime", err)
+	}
+	if _, _, err := svc.UpdateEntry(context.Background(), started.Timer.ID, service.EntryChanges{Start: new(clk.now.Add(time.Minute))}); !errors.Is(err, service.ErrInvalidTime) {
+		t.Errorf("moving the Timer's start to the future: err = %v, want ErrInvalidTime", err)
+	}
+}
+
+func TestUpdateEntryWarnsAboutOverlap(t *testing.T) {
+	svc, clk := newClockedService(t)
+	mustCreateEntry(t, svc, service.NewEntry{Description: "morning", Start: clk.at(9, 0), End: clk.at(11, 0)})
+	e := mustCreateEntry(t, svc, service.NewEntry{Start: clk.at(11, 0), End: clk.at(12, 0)})
+
+	_, warnings := mustUpdateEntry(t, svc, e.ID, service.EntryChanges{Start: new(clk.at(10, 0))})
+	if len(warnings) != 1 || !strings.Contains(warnings[0].Message, "morning") {
+		t.Errorf("warnings = %v, want one naming morning", warnings)
+	}
+}
+
+func TestMovingProjectToClientWithOtherCurrencyKeepsEntrySnapshot(t *testing.T) {
+	svc, clk := newClockedService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "80"})
+	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "EUR"})
+	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+	e := mustCreateEntry(t, svc, service.NewEntry{ProjectID: site.ID, Start: clk.at(9, 0), End: clk.at(10, 0)})
+
+	if _, _, err := svc.UpdateProject(context.Background(), site.ID, service.ProjectChanges{ClientID: new(globex.ID)}); err != nil {
+		t.Fatal(err)
+	}
+
+	got := mustEntry(t, svc, e.ID)
+	if got.Currency != "USD" || got.Rate == nil || got.Rate.String() != "80.00" || got.Rate.Currency != "USD" {
+		t.Errorf("Snapshot = %v %q, want 80.00 USD as taken", got.Rate, got.Currency)
+	}
+}
+
+func TestDeleteEntry(t *testing.T) {
+	svc, clk := newClockedService(t)
+	e := mustCreateEntry(t, svc, service.NewEntry{Start: clk.at(9, 0), End: clk.at(10, 0)})
+
+	if _, err := svc.DeleteEntry(context.Background(), e.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Entry(context.Background(), e.ID); !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("Entry after delete: err = %v, want ErrNotFound", err)
+	}
+	if _, err := svc.DeleteEntry(context.Background(), e.ID); !errors.Is(err, service.ErrNotFound) {
+		t.Errorf("deleting again: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestListEntriesFilters(t *testing.T) {
+	svc, clk := newClockedService(t)
+	ctx := context.Background()
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
+	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+	shop := mustCreateProject(t, svc, service.NewProject{Name: "Shop", ClientID: acme.ID})
+	blog := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
+	add := func(desc string, projectID int64, hour int) {
+		mustCreateEntry(t, svc, service.NewEntry{Description: desc, ProjectID: projectID, Start: clk.at(hour, 0), End: clk.at(hour, 30)})
+	}
+	add("site", site.ID, 8)
+	add("shop", shop.ID, 9)
+	add("blog", blog.ID, 10)
+	add("loose", 0, 11)
+
+	for _, tt := range []struct {
+		name   string
+		filter service.EntryFilter
+		want   []string
+	}{
+		{"all, newest first", service.EntryFilter{}, []string{"loose", "blog", "shop", "site"}},
+		{"client", service.EntryFilter{ClientID: acme.ID}, []string{"shop", "site"}},
+		{"project", service.EntryFilter{ProjectID: shop.ID}, []string{"shop"}},
+		{"personal", service.EntryFilter{Personal: true}, []string{"blog"}},
+		{"no project", service.EntryFilter{NoProject: true}, []string{"loose"}},
+		{"from", service.EntryFilter{From: clk.at(9, 0)}, []string{"loose", "blog", "shop"}},
+		{"to", service.EntryFilter{To: clk.at(9, 0)}, []string{"site"}},
+	} {
+		entries, err := svc.ListEntries(ctx, tt.filter)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		var got []string
+		for _, e := range entries {
+			got = append(got, e.Description)
+		}
+		if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+			t.Errorf("%s: got %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestListEntriesByStartDayIncludesPastMidnight(t *testing.T) {
+	svc, clk := newClockedService(t)
+	friday := clk.now.AddDate(0, 0, -1)
+	lateStart := time.Date(friday.Year(), friday.Month(), friday.Day(), 23, 0, 0, 0, time.Local)
+	mustCreateEntry(t, svc, service.NewEntry{Description: "late", Start: lateStart, End: lateStart.Add(2 * time.Hour)})
+
+	saturday, err := svc.ListEntries(context.Background(), service.EntryFilter{From: clk.at(0, 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fridayEntries, err := svc.ListEntries(context.Background(), service.EntryFilter{From: lateStart.Add(-23 * time.Hour), To: clk.at(0, 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saturday) != 0 || len(fridayEntries) != 1 {
+		t.Errorf("Saturday has %d, Friday %d; want the late Entry under Friday only", len(saturday), len(fridayEntries))
 	}
 }
