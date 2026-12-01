@@ -172,6 +172,238 @@ func (s *Service) StopTimer(ctx context.Context, end *time.Time) (Entry, error) 
 	return *e, nil
 }
 
+// NewEntry is the input for CreateEntry, an Entry logged by hand.
+type NewEntry struct {
+	ProjectID   int64 // 0 for an Entry with no Project
+	Description string
+	Billable    *bool // nil for the Project's; never true with no Project
+	Start, End  time.Time
+}
+
+// CreateEntry adds an Entry that has already ended, taking a Rate Snapshot
+// from its Project as StartTimer does. A time in the future, or an end
+// before the start, is refused, as is an archived Project or one whose
+// Client is archived, and Billable with no Project. Overlaps with other
+// Entries are allowed, with a warning naming each.
+func (s *Service) CreateEntry(ctx context.Context, in NewEntry) (Entry, []Warning, error) {
+	if in.ProjectID == 0 {
+		if err := checkNoProjectBillable(in.Billable); err != nil {
+			return Entry{}, nil, err
+		}
+	}
+	now := s.timestamp()
+	end := in.End.UTC().Truncate(time.Second)
+	e := Entry{Description: strings.TrimSpace(in.Description), Start: in.Start.UTC().Truncate(time.Second), End: &end,
+		CreatedAt: now, UpdatedAt: now}
+	if err := e.checkTimes(now); err != nil {
+		return Entry{}, nil, err
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Entry{}, nil, fmt.Errorf("add entry: %w", err)
+	}
+	defer tx.Rollback()
+	if in.ProjectID != 0 {
+		p, err := activeProjectByID(ctx, tx, in.ProjectID)
+		if err != nil {
+			return Entry{}, nil, err
+		}
+		e.takeSnapshot(p, in.Billable)
+	}
+	if e.ID, err = insertEntry(ctx, tx, e); err != nil {
+		return Entry{}, nil, fmt.Errorf("add entry: %w", err)
+	}
+	warnings, err := overlaps(ctx, tx, e)
+	if err != nil {
+		return Entry{}, nil, fmt.Errorf("add entry: %w", err)
+	}
+	if err := s.commit(ctx, tx); err != nil {
+		return Entry{}, nil, fmt.Errorf("add entry: %w", err)
+	}
+	return e, warnings, nil
+}
+
+// checkTimes refuses an Entry that starts or ends after now, or ends
+// before it starts.
+func (e Entry) checkTimes(now time.Time) error {
+	switch {
+	case e.Start.After(now):
+		return fmt.Errorf("%w: an Entry can't start in the future", ErrInvalidTime)
+	case e.End == nil:
+		return nil
+	case e.End.After(now):
+		return fmt.Errorf("%w: an Entry can't end in the future", ErrInvalidTime)
+	case e.End.Before(e.Start):
+		return fmt.Errorf("%w: the end, %s, is before the start, %s", ErrInvalidTime,
+			e.End.Local().Format(time.DateTime), e.Start.Local().Format(time.DateTime))
+	}
+	return nil
+}
+
+// EntryChanges is the input for UpdateEntry. A nil field is left as it is.
+type EntryChanges struct {
+	Description *string // "" clears it
+	ProjectID   *int64  // the Project to move the Entry to; 0 for none
+	Billable    *bool
+	Start, End  *time.Time
+}
+
+// UpdateEntry changes the Entry with the given ID, under CreateEntry's
+// rules. Moving it to another Project takes a new Rate Snapshot from that
+// Project, Billable included unless the same change sets it; other changes
+// keep the Snapshot. The running Timer can't be given an end; stop it
+// instead.
+func (s *Service) UpdateEntry(ctx context.Context, id int64, ch EntryChanges) (Entry, []Warning, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Entry{}, nil, fmt.Errorf("update entry: %w", err)
+	}
+	defer tx.Rollback()
+
+	e, err := entryByID(ctx, tx, id)
+	if err != nil {
+		return Entry{}, nil, err
+	}
+	if ch.End != nil && e.Running() {
+		return Entry{}, nil, fmt.Errorf("%w: the running Timer can't be given an end; stop it instead", ErrInvalidTime)
+	}
+	if ch.Description != nil {
+		e.Description = strings.TrimSpace(*ch.Description)
+	}
+	if ch.ProjectID != nil && *ch.ProjectID != e.projectID() {
+		if *ch.ProjectID == 0 {
+			e.Project, e.Rate, e.Currency, e.Billable = nil, nil, "", false
+		} else {
+			p, err := activeProjectByID(ctx, tx, *ch.ProjectID)
+			if err != nil {
+				return Entry{}, nil, err
+			}
+			e.takeSnapshot(p, nil)
+		}
+	}
+	if ch.Billable != nil {
+		if e.Project == nil {
+			if err := checkNoProjectBillable(ch.Billable); err != nil {
+				return Entry{}, nil, err
+			}
+		}
+		e.Billable = *ch.Billable
+	}
+	if ch.Start != nil {
+		e.Start = ch.Start.UTC().Truncate(time.Second)
+	}
+	if ch.End != nil {
+		end := ch.End.UTC().Truncate(time.Second)
+		e.End = &end
+	}
+	now := s.timestamp()
+	if err := e.checkTimes(now); err != nil {
+		return Entry{}, nil, err
+	}
+	e.UpdatedAt = now
+
+	if _, err := tx.ExecContext(ctx, `UPDATE entries SET project_id = ?, description = ?, started_at = ?, ended_at = ?,
+			billable = ?, rate = ?, currency = ?, created_at = ?, updated_at = ?
+		WHERE id = ?`, append(e.columns(), e.ID)...); err != nil {
+		return Entry{}, nil, fmt.Errorf("update entry: %w", err)
+	}
+	warnings, err := overlaps(ctx, tx, e)
+	if err != nil {
+		return Entry{}, nil, fmt.Errorf("update entry: %w", err)
+	}
+	if err := s.commit(ctx, tx); err != nil {
+		return Entry{}, nil, fmt.Errorf("update entry: %w", err)
+	}
+	return e, warnings, nil
+}
+
+// projectID is the ID of the Entry's Project, or 0 when it has none.
+func (e Entry) projectID() int64 {
+	if e.Project == nil {
+		return 0
+	}
+	return e.Project.ID
+}
+
+// DeleteEntry permanently removes the Entry with the given ID, the running
+// Timer included, and returns it.
+func (s *Service) DeleteEntry(ctx context.Context, id int64) (Entry, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Entry{}, fmt.Errorf("delete entry: %w", err)
+	}
+	defer tx.Rollback()
+
+	e, err := entryByID(ctx, tx, id)
+	if err != nil {
+		return Entry{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM entries WHERE id = ?`, e.ID); err != nil {
+		return Entry{}, fmt.Errorf("delete entry: %w", err)
+	}
+	if err := s.commit(ctx, tx); err != nil {
+		return Entry{}, fmt.Errorf("delete entry: %w", err)
+	}
+	return e, nil
+}
+
+// Entry reads the Entry with the given ID.
+func (s *Service) Entry(ctx context.Context, id int64) (Entry, error) {
+	return entryByID(ctx, s.db, id)
+}
+
+// EntryFilter narrows ListEntries. Its narrowings combine, and the zero
+// filter keeps every Entry.
+type EntryFilter struct {
+	ClientID  int64 // only Entries on this Client's Projects
+	ProjectID int64 // only Entries on this Project
+	Personal  bool  // only Entries on Personal Projects, not those with no Project
+	NoProject bool  // only Entries with no Project
+	// From and To keep the Entries that start in [From, To), when not
+	// zero. An Entry belongs to the time it starts, so one that runs past
+	// midnight belongs to the day it started.
+	From, To time.Time
+}
+
+// ListEntries returns the Entries that pass the filter, newest first.
+func (s *Service) ListEntries(ctx context.Context, f EntryFilter) ([]Entry, error) {
+	var where []string
+	var args []any
+	add := func(cond string, arg ...any) { where, args = append(where, cond), append(args, arg...) }
+	if f.ClientID != 0 {
+		add(`p.client_id = ?`, f.ClientID)
+	}
+	if f.ProjectID != 0 {
+		add(`e.project_id = ?`, f.ProjectID)
+	}
+	if f.Personal {
+		add(`e.project_id IS NOT NULL AND p.client_id IS NULL`)
+	}
+	if f.NoProject {
+		add(`e.project_id IS NULL`)
+	}
+	if !f.From.IsZero() {
+		add(`e.started_at >= ?`, formatTime(f.From))
+	}
+	if !f.To.IsZero() {
+		add(`e.started_at < ?`, formatTime(f.To))
+	}
+	query := entrySelect
+	if len(where) > 0 {
+		query += ` WHERE ` + strings.Join(where, ` AND `)
+	}
+	rows, err := s.db.QueryContext(ctx, query+` ORDER BY e.started_at DESC, e.id DESC`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list entries: %w", err)
+	}
+	entries, err := scanEntries(rows)
+	if err != nil {
+		return nil, fmt.Errorf("list entries: %w", err)
+	}
+	return entries, nil
+}
+
 // Timer returns the running Timer, or nil when none runs.
 func (s *Service) Timer(ctx context.Context) (*Entry, error) {
 	e, err := timer(ctx, s.db)
