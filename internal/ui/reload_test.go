@@ -47,10 +47,10 @@ func TestTickShowsEditsAndArchivesMadeElsewhere(t *testing.T) {
 	if _, _, err := other.UpdateClient(t.Context(), u.client("acme").ID, service.ClientChanges{Name: &name}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := other.ArchiveClient(t.Context(), u.client("globex").ID); err != nil {
+	if _, _, _, err := other.ArchiveClient(t.Context(), u.client("globex").ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := other.ArchiveProject(t.Context(), u.project("blog").ID); err != nil {
+	if _, _, err := other.ArchiveProject(t.Context(), u.project("blog").ID); err != nil {
 		t.Fatal(err)
 	}
 	mustCreateProject(t, other, service.NewProject{Name: "Wiki", Currency: "USD"})

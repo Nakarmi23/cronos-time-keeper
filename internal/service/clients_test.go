@@ -624,7 +624,7 @@ func TestUpdateClientSameCurrencyDoesNotWarn(t *testing.T) {
 
 func mustArchiveClient(t *testing.T, svc *service.Service, id int64) (service.Client, int) {
 	t.Helper()
-	c, n, err := svc.ArchiveClient(context.Background(), id)
+	c, n, _, err := svc.ArchiveClient(context.Background(), id)
 	if err != nil {
 		t.Fatalf("ArchiveClient(%d): %v", id, err)
 	}

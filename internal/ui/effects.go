@@ -1,5 +1,7 @@
 package ui
 
+import "github.com/Nakarmi23/cronos-time-keeper/internal/service"
+
 // effects is what a pane's update asks of the rest of the Track view,
 // returned next to the pane and its command. A pane says only what it did
 // and what it wants for itself; trackData decides what that means for the
@@ -19,6 +21,15 @@ type effects struct {
 // messageEffects is effects with only the message text, of kind.
 func messageEffects(text string, kind messageKind) effects {
 	return effects{messages: []message{{text, kind}}}
+}
+
+// warningMessages are the service's warnings as Messages.
+func warningMessages(warnings []service.Warning) []message {
+	messages := make([]message, len(warnings))
+	for i, w := range warnings {
+		messages[i] = message{w.Message, messageWarning}
+	}
+	return messages
 }
 
 // noteErr adds err, if any, to e's messages.

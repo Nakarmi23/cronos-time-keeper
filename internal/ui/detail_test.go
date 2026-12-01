@@ -125,7 +125,7 @@ func TestDetailListsAClientsArchivedProjectsLast(t *testing.T) {
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
 	old := mustCreateProject(t, svc, service.NewProject{Name: "Old", ClientID: acme.ID})
-	if _, err := svc.ArchiveProject(t.Context(), old.ID); err != nil {
+	if _, _, err := svc.ArchiveProject(t.Context(), old.ID); err != nil {
 		t.Fatal(err)
 	}
 	u := startOnFirstClient(t, svc)
@@ -336,11 +336,11 @@ func TestDetailShowsWhetherAClientOrProjectIsArchived(t *testing.T) {
 	u.press("2")
 	u.assertDetail("Status", "active")
 
-	archived, _, err := svc.ArchiveClient(t.Context(), acme.ID)
+	archived, _, _, err := svc.ArchiveClient(t.Context(), acme.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	blog, err = svc.ArchiveProject(t.Context(), blog.ID)
+	blog, _, err = svc.ArchiveProject(t.Context(), blog.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

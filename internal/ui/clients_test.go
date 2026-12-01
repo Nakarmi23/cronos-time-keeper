@@ -221,7 +221,7 @@ func TestListShowsActiveClientsByNameOnly(t *testing.T) {
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD"})
 	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "JPY"})
 	old := mustCreateClient(t, svc, service.NewClient{Name: "Initech", Currency: "USD"})
-	if _, _, err := svc.ArchiveClient(context.Background(), old.ID); err != nil {
+	if _, _, _, err := svc.ArchiveClient(context.Background(), old.ID); err != nil {
 		t.Fatal(err)
 	}
 

@@ -52,6 +52,9 @@ built once in its final home.
   Archiving a Client also archives its active Projects, and restoring it
   brings back only those. An archived Client takes no new or moved-in
   Projects.
+- **Tracked time stays safe:** archiving a Project or Client while a
+  Timer runs on it works, with a warning that the Timer keeps running. A
+  Project with Entries can't be deleted.
 - **Deleting** removes an item for good and frees its name and Slug. A Client
   can only be deleted once it has no Projects, and deleting always asks for
   confirmation (or `--yes` in scripts).

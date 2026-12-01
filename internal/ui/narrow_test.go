@@ -111,7 +111,7 @@ func TestXInProjectsClearsEntriesToo(t *testing.T) {
 
 func TestNarrowingToAnArchivedClientShowsItsArchivedProjects(t *testing.T) {
 	svc := twoClientsAndPersonal(t)
-	if _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
+	if _, _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
 		t.Fatal(err)
 	}
 	u := start(t, svc)
@@ -127,7 +127,7 @@ func TestNarrowingToAnArchivedClientShowsItsArchivedProjects(t *testing.T) {
 
 func TestNarrowingElsewhereAfterAnArchivedClientHidesArchivedProjectsAgain(t *testing.T) {
 	svc := twoClientsAndPersonal(t)
-	if _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
+	if _, _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
 		t.Fatal(err)
 	}
 	u := start(t, svc)
@@ -140,7 +140,7 @@ func TestNarrowingElsewhereAfterAnArchivedClientHidesArchivedProjectsAgain(t *te
 
 func TestClearingKeepsArchivedProjectsShownIfTheyWereAlready(t *testing.T) {
 	svc := twoClientsAndPersonal(t)
-	if _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
+	if _, _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
 		t.Fatal(err)
 	}
 	u := start(t, svc)
@@ -156,7 +156,7 @@ func TestAnEmptyNarrowedPaneSaysWhatItIsNarrowedTo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.ArchiveProject(context.Background(), site.ID); err != nil {
+	if _, _, err := svc.ArchiveProject(context.Background(), site.ID); err != nil {
 		t.Fatal(err)
 	}
 	u := start(t, svc)

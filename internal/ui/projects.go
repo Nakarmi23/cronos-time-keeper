@@ -400,11 +400,12 @@ func (t *projectsPane) archive(p service.Project) effects {
 	if p.Archived() {
 		return messageEffects(fmt.Sprintf("Project %q is already archived.", p.Name), messageWarning)
 	}
-	p, err := t.svc.ArchiveProject(context.Background(), p.ID)
+	p, warnings, err := t.svc.ArchiveProject(context.Background(), p.ID)
 	if err != nil {
 		return messageEffects(err.Error(), messageError)
 	}
 	e := messageEffects(fmt.Sprintf("Archived project %q.", p.Name), messageInfo)
+	e.messages = append(e.messages, warningMessages(warnings)...)
 	e.wrote = wroteProjects
 	e.noteErr(t.reload(p.ID))
 	return e
@@ -446,10 +447,12 @@ func (t *projectsPane) archiveAll(ps []service.Project) effects {
 			outcome.fail("Project %q is already archived.", p.Name)
 			continue
 		}
-		if _, err := t.svc.ArchiveProject(context.Background(), p.ID); err != nil {
+		_, warnings, err := t.svc.ArchiveProject(context.Background(), p.ID)
+		if err != nil {
 			outcome.fail("Can't archive project %q: %v", p.Name, err)
 			continue
 		}
+		outcome.warnings = append(outcome.warnings, warningMessages(warnings)...)
 		outcome.done++
 	}
 	return t.finishAll(outcome, fmt.Sprintf("Archived %s.", count(outcome.done, "project")))

@@ -142,7 +142,7 @@ func TestMessagesKeepsWarningsAndErrorsFromPanes(t *testing.T) {
 	svc := newService(t)
 	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: c.ID})
-	if _, err := svc.ArchiveProject(t.Context(), mustCreateProject(t, svc, service.NewProject{Name: "Old", Currency: "USD"}).ID); err != nil {
+	if _, _, err := svc.ArchiveProject(t.Context(), mustCreateProject(t, svc, service.NewProject{Name: "Old", Currency: "USD"}).ID); err != nil {
 		t.Fatal(err)
 	}
 	u := startOnFirstClient(t, svc)
