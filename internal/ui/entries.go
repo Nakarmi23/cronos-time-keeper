@@ -29,12 +29,17 @@ type entriesPane struct {
 	narrowing narrowing
 	entries   []service.Entry // as loaded for the narrowing, newest first, before the search
 	search    textinput.Model
-	scroll    scroller // the cursor, an index into lines(), and the lines in view
+	scroll    scroller // the cursor, an index into items(), and the items in view
 }
 
-// entryLine is a line of the Entries list: an Entry, or the header of the
-// day that the Entries below it started on.
-type entryLine struct {
+// entryItemHeight is how many lines each item of the Entries list takes:
+// an Entry's two lines, or a day's header over a rule, and a blank line
+// after either. Every item is as tall, so the list scrolls by items.
+const entryItemHeight = 3
+
+// entryItem is an item of the Entries list: an Entry, or the header of
+// the day that the Entries below it started on.
+type entryItem struct {
 	entry *service.Entry // nil for a day's header
 	day   time.Time      // the local midnight starting the day
 	// pinned is whether entry is the running Timer, pinned above the days.
@@ -100,14 +105,14 @@ func (t *entriesPane) narrowTo(n narrowing) error {
 // cursorTo puts the cursor on the Entry with id, if it is listed, then
 // on an Entry near where it was.
 func (t *entriesPane) cursorTo(id int64) {
-	lines := t.lines()
-	for i, l := range lines {
+	items := t.items()
+	for i, l := range items {
 		if l.entry != nil && l.entry.ID == id {
 			t.scroll.moveTo(i)
 			break
 		}
 	}
-	t.fitTo(lines, t.scroll.height)
+	t.fitTo(items, t.scroll.height)
 }
 
 // visible is the loaded Entries whose Description, Project or Client
@@ -136,33 +141,33 @@ func (t entriesPane) visible() []service.Entry {
 	return matches
 }
 
-// lines lays out the visible Entries: the running Timer pinned first,
+// items lays out the visible Entries: the running Timer pinned first,
 // then each day's header followed by its Entries, newest first.
-func (t entriesPane) lines() []entryLine {
+func (t entriesPane) items() []entryItem {
 	visible := t.visible()
-	var lines []entryLine
+	var items []entryItem
 	for i := range visible {
 		if visible[i].Running() {
-			lines = append(lines, entryLine{entry: &visible[i], day: startDay(visible[i]), pinned: true})
+			items = append(items, entryItem{entry: &visible[i], day: startDay(visible[i]), pinned: true})
 		}
 	}
 	header := -1
 	for i := range visible {
 		e := &visible[i]
 		day := startDay(*e)
-		if header < 0 || !lines[header].day.Equal(day) {
-			header = len(lines)
-			lines = append(lines, entryLine{day: day})
+		if header < 0 || !items[header].day.Equal(day) {
+			header = len(items)
+			items = append(items, entryItem{day: day})
 		}
-		lines[header].dayEntries = append(lines[header].dayEntries, *e)
+		items[header].dayEntries = append(items[header].dayEntries, *e)
 		if !e.Running() {
-			lines = append(lines, entryLine{entry: e, day: day})
+			items = append(items, entryItem{entry: e, day: day})
 		}
 	}
 	// A day with only the Timer has no Entries under its header.
-	shown := lines[:0]
-	for i, l := range lines {
-		if l.entry == nil && (i+1 == len(lines) || lines[i+1].entry == nil) {
+	shown := items[:0]
+	for i, l := range items {
+		if l.entry == nil && (i+1 == len(items) || items[i+1].entry == nil) {
 			continue
 		}
 		shown = append(shown, l)
@@ -179,9 +184,9 @@ func startDay(e service.Entry) time.Time {
 
 // selected is the Entry under the cursor.
 func (t entriesPane) selected() (service.Entry, bool) {
-	lines := t.lines()
-	if c := t.scroll.cursor; c < len(lines) && lines[c].entry != nil {
-		return *lines[c].entry, true
+	items := t.items()
+	if c := t.scroll.cursor; c < len(items) && items[c].entry != nil {
+		return *items[c].entry, true
 	}
 	return service.Entry{}, false
 }
@@ -194,10 +199,10 @@ func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 	if !ok {
 		return t, nil, effects{}
 	}
-	lines := t.lines()
+	items := t.items()
 	before := t.scroll.cursor
-	if t.scroll.update(press, len(lines)) {
-		t.snap(lines, t.scroll.cursor-before)
+	if t.scroll.update(press, len(items)) {
+		t.snap(items, t.scroll.cursor-before)
 		return t, nil, effects{}
 	}
 	var e effects
@@ -207,17 +212,17 @@ func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 		return t, t.search.Focus(), effects{}
 	case key.Matches(press, keys.clearSearch):
 		t.search.SetValue("")
-		t.cursorTo(t.selectedID(lines))
+		t.cursorTo(t.selectedID(items))
 	case key.Matches(press, keys.clearNarrowing):
 		e.narrow = narrowIntent{act: widenNarrowing}
 	}
 	return t, nil, e
 }
 
-// selectedID is the ID of the Entry under the cursor in lines, or 0.
-func (t entriesPane) selectedID(lines []entryLine) int64 {
-	if c := t.scroll.cursor; c < len(lines) && lines[c].entry != nil {
-		return lines[c].entry.ID
+// selectedID is the ID of the Entry under the cursor in items, or 0.
+func (t entriesPane) selectedID(items []entryItem) int64 {
+	if c := t.scroll.cursor; c < len(items) && items[c].entry != nil {
+		return items[c].entry.ID
 	}
 	return 0
 }
@@ -249,8 +254,8 @@ func (t entriesPane) updateSearch(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 // snap moves the cursor off a header onto the nearest Entry, looking dir
 // first (down when it is 0), and scrolls the header of the cursor's day
 // into view when it is just above the window.
-func (t *entriesPane) snap(lines []entryLine, dir int) {
-	if len(lines) == 0 {
+func (t *entriesPane) snap(items []entryItem, dir int) {
+	if len(items) == 0 {
 		return
 	}
 	step := 1
@@ -259,11 +264,11 @@ func (t *entriesPane) snap(lines []entryLine, dir int) {
 	}
 	c := t.scroll.cursor
 	for _, s := range []int{step, -step} {
-		for i := c; i >= 0 && i < len(lines); i += s {
-			if lines[i].entry != nil {
+		for i := c; i >= 0 && i < len(items); i += s {
+			if items[i].entry != nil {
 				t.scroll.cursor = i
-				t.scroll.fit(len(lines), t.scroll.height)
-				if above := t.scroll.cursor - 1; above >= 0 && lines[above].entry == nil &&
+				t.scroll.fit(len(items), t.scroll.height)
+				if above := t.scroll.cursor - 1; above >= 0 && items[above].entry == nil &&
 					t.scroll.offset > above && t.scroll.height > 1 {
 					t.scroll.offset = above
 				}
@@ -274,45 +279,63 @@ func (t *entriesPane) snap(lines []entryLine, dir int) {
 }
 
 // fit scrolls the list to fit a pane with room for content height lines
-// tall.
+// tall, as many items as fit whole.
 func (t *entriesPane) fit(height int) {
-	t.fitTo(t.lines(), listRows(height, t.above(), nil, false))
+	t.fitTo(t.items(), max(listRows(height, t.above(), nil, false)/entryItemHeight, 1))
 }
 
-// fitTo scrolls lines into a window height lines tall, keeping the
+// fitTo scrolls items into a window height items tall, keeping the
 // cursor on an Entry.
-func (t *entriesPane) fitTo(lines []entryLine, height int) {
-	t.scroll.fit(len(lines), height)
-	if c := t.scroll.cursor; c < len(lines) && lines[c].entry == nil {
-		t.snap(lines, 1)
+func (t *entriesPane) fitTo(items []entryItem, height int) {
+	t.scroll.fit(len(items), height)
+	if c := t.scroll.cursor; c < len(items) && items[c].entry == nil {
+		t.snap(items, 1)
 	}
 }
 
 // click moves the cursor to the Entry on line of the pane's content, if
 // one is on that line.
 func (t *entriesPane) click(_, line int) {
-	lines := t.lines()
-	if r, ok := listRowAt(line, t.above(), t.scroll, len(lines), 0); ok && lines[r].entry != nil {
+	for _, section := range t.above() {
+		line -= lipgloss.Height(section) + 1
+	}
+	items := t.items()
+	from, to := t.scroll.window(len(items))
+	if r := from + line/entryItemHeight; line >= 0 && r < to && items[r].entry != nil {
 		t.scroll.moveTo(r)
 	}
 }
 
-// wheel scrolls the list n lines down, or up when n is negative.
+// wheel scrolls the list by about n lines down, or up when n is negative:
+// by whole items, at least one.
 func (t *entriesPane) wheel(n int) {
-	lines := t.lines()
-	t.scroll.scrollBy(n, len(lines))
-	if c := t.scroll.cursor; c < len(lines) && lines[c].entry == nil {
-		// Into the window, which scrolled the way the wheel turned.
-		t.snap(lines, -n)
+	step := max(abs(n)/entryItemHeight, 1)
+	if n < 0 {
+		step = -step
 	}
+	items := t.items()
+	t.scroll.scrollBy(step, len(items))
+	if c := t.scroll.cursor; c < len(items) && items[c].entry == nil {
+		// The cursor was pushed to the window's edge the wheel turned
+		// towards, so further that way stays in the window.
+		t.snap(items, step)
+	}
+}
+
+// abs is n without its sign.
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 // position is the footer for the pane, such as "3 of 12", counting
 // Entries only.
 func (t entriesPane) position() string {
-	lines := t.lines()
+	items := t.items()
 	n, at := 0, 0
-	for i, l := range lines {
+	for i, l := range items {
 		if l.entry == nil {
 			continue
 		}
@@ -393,28 +416,28 @@ func (t entriesPane) above() []string {
 }
 
 // View is the pane's content, width columns wide, with the times worked
-// out by now and the cursor's row filled with fill, if the terminal said
+// out by now and the cursor's item filled with fill, if the terminal said
 // what that is.
 func (t entriesPane) View(width int, now time.Time, fill color.Color) string {
-	lines := t.lines()
-	if len(lines) == 0 {
+	items := t.items()
+	if len(items) == 0 {
 		return stackList(t.above(), dimStyle.Render(wrap(t.empty(), width)), nil)
 	}
 	cursor := t.scroll.cursor
 	if t.mode == searching {
 		cursor = -1
 	}
-	from, to := t.scroll.window(len(lines))
-	var rows []string
+	from, to := t.scroll.window(len(items))
+	var lines []string
 	for i := from; i < to; i++ {
-		l := lines[i]
-		if l.entry == nil {
-			rows = append(rows, t.headerRow(l, width, now))
+		if items[i].entry == nil {
+			lines = append(lines, t.headerItem(items[i], width, now)...)
 		} else {
-			rows = append(rows, entryRow(l, width, now, i == cursor, fill))
+			lines = append(lines, entryCard(items[i], width, now, i == cursor, fill)...)
 		}
+		lines = append(lines, "")
 	}
-	return stackList(t.above(), strings.Join(rows, "\n"), nil)
+	return stackList(t.above(), strings.Join(lines, "\n"), nil)
 }
 
 // empty is what the pane says when it lists nothing.
@@ -432,10 +455,11 @@ func (t entriesPane) empty() string {
 	return "No Entries yet. Press s to start a Timer, or n to add an Entry."
 }
 
-// headerRow is a day's header: its date, as "Today" or "Yesterday" where
-// they apply, and on the right the day's total by now.
-func (t entriesPane) headerRow(l entryLine, width int, now time.Time) string {
-	label := l.day.Format(t.dateLayout)
+// headerItem is a day's header: its weekday and date, after "Today" or
+// "Yesterday" where they apply, and on the right the day's total by now,
+// over a dim rule.
+func (t entriesPane) headerItem(l entryItem, width int, now time.Time) []string {
+	label := l.day.Format("Mon ") + l.day.Format(t.dateLayout)
 	switch y, m, d := now.Local().Date(); {
 	case l.day.Equal(time.Date(y, m, d, 0, 0, 0, 0, time.Local)):
 		label = "Today · " + label
@@ -446,21 +470,28 @@ func (t entriesPane) headerRow(l entryLine, width int, now time.Time) string {
 	for _, e := range l.dayEntries {
 		total += e.Duration(now)
 	}
-	return " " + spread(headerStyle.Render(label), headerStyle.Render(formatElapsed(total))+"  ", width-1, lipgloss.NewStyle())
+	return []string{
+		spread(headerStyle.Render(label), headerStyle.Render(formatElapsed(total)), width, lipgloss.NewStyle()),
+		dimStyle.Render(strings.Repeat("─", width)),
+	}
 }
 
-// entryRow is an Entry's row: its Description and, dim, its Client and
-// Project on the left, and on the right its times, its duration by now
-// and $ when it is Billable. The running Timer is marked with ● and runs
-// until now. The times are left out when the row is too narrow for them.
-func entryRow(l entryLine, width int, now time.Time, cursor bool, fill color.Color) string {
+// entryCard is an Entry's two lines, beside a bar: its Description and,
+// on the right, its duration by now; then, dim, its Client and Project,
+// its times, and "$ billable" when it is Billable. The running Timer is
+// marked with ● and runs until now. The cursor's card has the cursor's
+// bar and is filled with fill.
+func entryCard(l entryItem, width int, now time.Time, cursor bool, fill color.Color) []string {
 	e := *l.entry
-	base, nameStyle, metaStyle := lipgloss.NewStyle(), lipgloss.NewStyle(), dimStyle
-	if cursor {
-		nameStyle = selectedStyle
+	base, nameStyle, metaStyle, bar := lipgloss.NewStyle(), lipgloss.NewStyle(), dimStyle, dimStyle.Render("┃")
+	switch {
+	case cursor:
+		nameStyle, bar = selectedStyle, selectedStyle.Render("▌")
 		if fill != nil {
 			base, nameStyle, metaStyle = base.Background(fill), nameStyle.Background(fill), metaStyle.Background(fill)
 		}
+	case l.pinned:
+		bar = successStyle.Render("┃")
 	}
 	name := nameStyle.Render(e.Description)
 	if e.Description == "" {
@@ -469,28 +500,23 @@ func entryRow(l entryLine, width int, now time.Time, cursor bool, fill color.Col
 	if l.pinned {
 		name = successStyle.Inherit(base).Render("● ") + name
 	}
-	left := name + metaStyle.Render("  "+timerProject(e))
+	duration := headerStyle.Inherit(base).Render(formatElapsed(e.Duration(now)))
 
 	end := "now"
 	if e.End != nil {
 		end = e.End.Local().Format("15:04")
 	}
-	billable := base.Render(" ")
+	details := metaStyle.Render(timerProject(e) + " · " + e.Start.Local().Format("15:04") + " – " + end)
 	if e.Billable {
-		billable = successStyle.Inherit(base).Render("$")
-	}
-	duration := base.Render(fmt.Sprintf(" %8s ", formatElapsed(e.Duration(now)))) + billable
-	right := base.Render(e.Start.Local().Format("15:04")+"–"+end) + duration
-	body := width - listGutter
-	if lipgloss.Width(right)+12 > body {
-		right = duration
+		details += metaStyle.Render(" · ") + successStyle.Inherit(base).Render("$ billable")
 	}
 
-	bar := " "
-	if cursor {
-		bar = selectedStyle.Render("▌")
+	// After the bar and a space, so durations line up with day totals.
+	body := width - 2
+	return []string{
+		bar + base.Render(" ") + spread(name, duration, body, base),
+		bar + base.Render(" ") + spread(details, "", body, base),
 	}
-	return bar + base.Render(" ") + spread(left, right, body, base)
 }
 
 // spread is left and right on a line width columns wide, with left cut
@@ -498,7 +524,13 @@ func entryRow(l entryLine, width int, now time.Time, cursor bool, fill color.Col
 // in style.
 func spread(left, right string, width int, style lipgloss.Style) string {
 	room := max(width-lipgloss.Width(right)-1, 1)
+	if right == "" {
+		room = max(width, 1)
+	}
 	left = ansi.Truncate(left, room, "…")
-	gap := max(width-lipgloss.Width(left)-lipgloss.Width(right), 1)
+	gap := max(width-lipgloss.Width(left)-lipgloss.Width(right), 0)
+	if right != "" {
+		gap = max(gap, 1)
+	}
 	return left + style.Render(strings.Repeat(" ", gap)) + right
 }
