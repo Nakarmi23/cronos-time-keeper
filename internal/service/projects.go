@@ -98,7 +98,7 @@ func (s *Service) CreateProject(ctx context.Context, in NewProject) (Project, er
 		}
 	}
 
-	p.CreatedAt = time.Now().UTC().Truncate(time.Second)
+	p.CreatedAt = s.timestamp()
 	p.UpdatedAt = p.CreatedAt
 
 	base := chosenSlug
@@ -279,7 +279,7 @@ func (s *Service) updateProject(ctx context.Context, id int64, ch ProjectChanges
 	if ch.Billable != nil {
 		p.Billable = *ch.Billable
 	}
-	p.UpdatedAt = time.Now().UTC().Truncate(time.Second)
+	p.UpdatedAt = s.timestamp()
 
 	clientID, currency := p.ownerColumns()
 	_, err = tx.ExecContext(ctx, `
@@ -514,7 +514,7 @@ func (s *Service) ArchiveProject(ctx context.Context, id int64) (Project, error)
 	if err != nil || p.Archived() {
 		return p, err
 	}
-	now := time.Now().UTC().Truncate(time.Second)
+	now := s.timestamp()
 	p.ArchivedAt, p.UpdatedAt = &now, now
 
 	if _, err := s.exec(ctx, `UPDATE projects SET archived_at = ?, updated_at = ? WHERE id = ?`,
@@ -542,7 +542,7 @@ func (s *Service) RestoreProject(ctx context.Context, id int64) (Project, error)
 		return Project{}, fmt.Errorf("%w: project %q belongs to archived client %q; restore the client first",
 			ErrArchived, p.Name, p.Client.Name)
 	}
-	now := time.Now().UTC().Truncate(time.Second)
+	now := s.timestamp()
 	p.ArchivedAt, p.ArchivedWithClient, p.UpdatedAt = nil, false, now
 
 	if _, err := tx.ExecContext(ctx, `UPDATE projects SET archived_at = NULL, archived_with_client = 0, updated_at = ? WHERE id = ?`,

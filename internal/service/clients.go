@@ -66,7 +66,7 @@ func (s *Service) CreateClient(ctx context.Context, in NewClient) (Client, error
 		}
 	}
 
-	c.CreatedAt = time.Now().UTC().Truncate(time.Second)
+	c.CreatedAt = s.timestamp()
 	c.UpdatedAt = c.CreatedAt
 
 	base := chosenSlug
@@ -190,7 +190,7 @@ func (s *Service) updateClient(ctx context.Context, id int64, ch ClientChanges, 
 			c.DefaultRate = &rate
 		}
 	}
-	c.UpdatedAt = time.Now().UTC().Truncate(time.Second)
+	c.UpdatedAt = s.timestamp()
 
 	_, err = tx.ExecContext(ctx, `
 		UPDATE clients SET name = ?, name_key = ?, slug = ?, currency = ?, default_rate = ?, notes = ?, updated_at = ?
@@ -481,7 +481,7 @@ func (s *Service) ArchiveClient(ctx context.Context, id int64) (Client, int, err
 	if err != nil || c.Archived() {
 		return c, 0, err
 	}
-	now := time.Now().UTC().Truncate(time.Second)
+	now := s.timestamp()
 	c.ArchivedAt, c.UpdatedAt = &now, now
 
 	if _, err := tx.ExecContext(ctx, `UPDATE clients SET archived_at = ?, updated_at = ? WHERE id = ?`,
@@ -514,7 +514,7 @@ func (s *Service) RestoreClient(ctx context.Context, id int64) (Client, int, err
 	if err != nil || !c.Archived() {
 		return c, 0, err
 	}
-	now := time.Now().UTC().Truncate(time.Second)
+	now := s.timestamp()
 	c.ArchivedAt, c.UpdatedAt = nil, now
 
 	if _, err := tx.ExecContext(ctx, `UPDATE clients SET archived_at = NULL, updated_at = ? WHERE id = ?`,
