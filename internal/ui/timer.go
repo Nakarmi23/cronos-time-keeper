@@ -48,6 +48,7 @@ func (m *Model) stopTimer() {
 		return
 	}
 	m.timer = nil
+	m.messages = noteErr(m.messages, m.track.entries.reloadKeeping())
 	if err != nil {
 		m.messages = append(m.messages, message{"No Timer is running.", messageWarning})
 		return

@@ -168,8 +168,10 @@ func (l layout) box(p pane) box {
 func (m *Model) fitLists() {
 	clients := m.focusOn(clientsPaneID).layout().clients
 	projects := m.focusOn(projectsPaneID).layout().projects
+	entries := m.focusOn(entriesPaneID).layout().entries
 	m.track.clients.fit(paneTextWidth(clients.width), paneTextHeight(clients.height))
 	m.track.projects.fit(paneTextHeight(projects.height))
+	m.track.entries.fit(paneTextHeight(entries.height))
 }
 
 // historyLines is the history rendered width columns wide, with dates as
@@ -218,8 +220,8 @@ func (m Model) screen() string {
 			func(width, _ int) string { return m.track.clients.View(width, m.stripColor) }},
 		{l.projects, m.track.projects.narrowing.breadcrumb("[2] Projects"), m.track.projects.position(), m.focus == projectsPaneID,
 			func(width, _ int) string { return m.track.projects.View(width, m.stripColor) }},
-		{l.entries, m.track.entries.narrowing.breadcrumb("[3] Entries"), "", m.focus == entriesPaneID,
-			func(width, _ int) string { return m.track.entries.View(width) }},
+		{l.entries, m.track.entries.title(m.now()), m.track.entries.position(), m.focus == entriesPaneID,
+			func(width, _ int) string { return m.track.entries.View(width, m.now(), m.stripColor) }},
 		{l.detail, "Detail", "", false, m.detail},
 		{l.messages, "[4] Messages", m.messagesPane.footer(m.history.unseen()), m.focus == messagesPaneID,
 			func(width, _ int) string { return m.messagesPane.View(m.historyLines(width), width) }},

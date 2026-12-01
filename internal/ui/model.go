@@ -116,6 +116,8 @@ func (m *Model) applyConfig() {
 	m.dateLayout = m.cfg.DateLayout()
 	m.track.clients.defaultCurrency = m.cfg.DefaultCurrency
 	m.track.projects.defaultCurrency = m.cfg.DefaultCurrency
+	m.track.entries.dateLayout = m.dateLayout
+	m.track.entries.weekStart = m.cfg.FirstWeekday()
 }
 
 func (m Model) Init() tea.Cmd {
@@ -297,6 +299,7 @@ func (m Model) focusOn(p pane) Model {
 	m.focus = p
 	m.track.clients.scroll.cancelPending()
 	m.track.projects.scroll.cancelPending()
+	m.track.entries.scroll.cancelPending()
 	m.messagesPane.cancelPending()
 	if m.inRightColumn() {
 		m.lastRight = p

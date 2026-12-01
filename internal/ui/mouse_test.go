@@ -58,7 +58,7 @@ func TestClickingAPaneFocusesIt(t *testing.T) {
 
 	u.click("[2] Projects")
 	u.assertFocus("Projects")
-	u.click("Time tracking is coming")
+	u.click("No Entries yet. Press s to start a Timer")
 	u.assertFocus("Entries")
 	u.click("[1] Clients")
 	u.assertFocus("Clients")

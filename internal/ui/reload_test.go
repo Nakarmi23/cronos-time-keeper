@@ -116,7 +116,7 @@ func TestTickClearsNarrowingToAClientDeletedElsewhere(t *testing.T) {
 	}
 	u.tick()
 
-	u.assertShows("[2] Projects ─", "[3] Entries ─", "Site", "Portal", "Blog")
+	u.assertShows("[2] Projects ─", "[3] Entries · week", "Site", "Portal", "Blog")
 	u.assertHides("· Initech")
 }
 

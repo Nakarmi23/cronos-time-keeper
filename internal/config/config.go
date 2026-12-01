@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/BurntSushi/toml"
 
@@ -57,6 +58,17 @@ func (c Config) DateLayout() string {
 		return layout
 	}
 	return dateLayouts["iso"]
+}
+
+// FirstWeekday is the first day of the week, from the week_start setting,
+// Monday when it is unset.
+func (c Config) FirstWeekday() time.Weekday {
+	for d := time.Sunday; d <= time.Saturday; d++ {
+		if strings.EqualFold(d.String(), c.WeekStart) {
+			return d
+		}
+	}
+	return time.Monday
 }
 
 // Keys lists the setting names, in file order.
