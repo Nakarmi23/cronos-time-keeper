@@ -7,6 +7,7 @@ import "charm.land/bubbles/v2/key"
 type keyMap struct {
 	quit, forceQuit key.Binding
 	help, closeHelp key.Binding
+	stopTimer       key.Binding
 
 	openCommand, runCommand, cancelCommand key.Binding
 
@@ -55,6 +56,7 @@ var keys = keyMap{
 	forceQuit: key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "quit, even while typing")),
 	help:      key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
 	closeHelp: key.NewBinding(key.WithKeys("esc", "?"), key.WithHelp("esc", "close")),
+	stopTimer: key.NewBinding(key.WithKeys("S"), key.WithHelp("S", "stop the Timer")),
 
 	openCommand:   key.NewBinding(key.WithKeys(":"), key.WithHelp(":", "command line (:q, :set <key> <value>)")),
 	runCommand:    key.NewBinding(key.WithKeys("enter")),
