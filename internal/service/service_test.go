@@ -144,13 +144,13 @@ func TestDataChangedIgnoresTheServicesOwnWrites(t *testing.T) {
 			return err
 		}},
 		{name: "ArchiveClient", write: func(svc *service.Service, c service.Client, _ service.Project) error {
-			_, _, err := svc.ArchiveClient(ctx, c.ID)
+			_, _, _, err := svc.ArchiveClient(ctx, c.ID)
 			return err
 		}},
 		{
 			name: "RestoreClient",
 			prepare: func(svc *service.Service, c service.Client, _ service.Project) error {
-				_, _, err := svc.ArchiveClient(ctx, c.ID)
+				_, _, _, err := svc.ArchiveClient(ctx, c.ID)
 				return err
 			},
 			write: func(svc *service.Service, c service.Client, _ service.Project) error {
@@ -179,13 +179,13 @@ func TestDataChangedIgnoresTheServicesOwnWrites(t *testing.T) {
 			return err
 		}},
 		{name: "ArchiveProject", write: func(svc *service.Service, _ service.Client, p service.Project) error {
-			_, err := svc.ArchiveProject(ctx, p.ID)
+			_, _, err := svc.ArchiveProject(ctx, p.ID)
 			return err
 		}},
 		{
 			name: "RestoreProject",
 			prepare: func(svc *service.Service, _ service.Client, p service.Project) error {
-				_, err := svc.ArchiveProject(ctx, p.ID)
+				_, _, err := svc.ArchiveProject(ctx, p.ID)
 				return err
 			},
 			write: func(svc *service.Service, _ service.Client, p service.Project) error {

@@ -407,11 +407,12 @@ func (t *clientsPane) archive(c service.Client) effects {
 	if c.Archived() {
 		return messageEffects(fmt.Sprintf("Client %q is already archived.", c.Name), messageWarning)
 	}
-	c, n, err := t.svc.ArchiveClient(context.Background(), c.ID)
+	c, n, warnings, err := t.svc.ArchiveClient(context.Background(), c.ID)
 	if err != nil {
 		return messageEffects(err.Error(), messageError)
 	}
 	e := messageEffects(fmt.Sprintf("Archived client %q%s.", c.Name, withProjects(n)), messageInfo)
+	e.messages = append(e.messages, warningMessages(warnings)...)
 	e.wrote = wroteClients
 	e.noteErr(t.reload(c.ID))
 	return e
@@ -455,11 +456,12 @@ func (t *clientsPane) archiveAll(cs []service.Client) effects {
 			outcome.fail("Client %q is already archived.", c.Name)
 			continue
 		}
-		_, n, err := t.svc.ArchiveClient(context.Background(), c.ID)
+		_, n, warnings, err := t.svc.ArchiveClient(context.Background(), c.ID)
 		if err != nil {
 			outcome.fail("Can't archive client %q: %v", c.Name, err)
 			continue
 		}
+		outcome.warnings = append(outcome.warnings, warningMessages(warnings)...)
 		outcome.done++
 		projects += n
 	}

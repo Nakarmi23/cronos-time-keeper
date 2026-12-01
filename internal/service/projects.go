@@ -456,72 +456,103 @@ func prefixed(prefix, columns string) string {
 var projectSelect = `SELECT ` + prefixed("p.", projectColumns) + `, ` + prefixed("c.", clientColumns) + `
 	FROM projects p LEFT JOIN clients c ON c.id = p.client_id`
 
-// scanProjects reads the rows of projectSelect. A Client Project takes its
-// Client's Currency.
+// scanProjects reads the rows of projectSelect.
 func scanProjects(rows *sql.Rows) ([]Project, error) {
 	defer rows.Close()
 	var projects []Project
 	for rows.Next() {
 		var (
-			p                Project
-			clientID         sql.NullInt64
-			currency         sql.NullString
-			rate             sql.NullInt64
-			archived         sql.NullString
-			created, updated string
-			joined           clientFields
+			p      projectFields
+			joined clientFields
 		)
-		dest := []any{&p.ID, &p.Name, &p.Slug, &clientID, &currency, &rate,
-			&p.Billable, &archived, &p.ArchivedWithClient, &created, &updated}
-		if err := rows.Scan(append(dest, joined.dest()...)...); err != nil {
+		if err := rows.Scan(append(p.dest(), joined.dest()...)...); err != nil {
 			return nil, err
 		}
-		if archived.Valid {
-			t, err := parseTime(archived.String)
-			if err != nil {
-				return nil, err
-			}
-			p.ArchivedAt = &t
-		}
-		var err error
-		if p.CreatedAt, err = parseTime(created); err != nil {
+		project, err := p.project(joined)
+		if err != nil {
 			return nil, err
 		}
-		if p.UpdatedAt, err = parseTime(updated); err != nil {
-			return nil, err
-		}
-		if p.Client, err = joined.client(); err != nil {
-			return nil, err
-		}
-		if p.Client != nil {
-			p.Currency = p.Client.Currency
-		} else {
-			p.Currency = currency.String
-		}
-		if rate.Valid {
-			p.Rate = &Money{Minor: rate.Int64, Currency: p.Currency}
-		}
-		projects = append(projects, p)
+		projects = append(projects, *project)
 	}
 	return projects, rows.Err()
 }
 
+// projectFields are what projectColumns scan into. Each may be NULL, as
+// they all are for an Entry with no Project read with its Project.
+type projectFields struct {
+	id                 sql.NullInt64
+	name, slug         sql.NullString
+	clientID           sql.NullInt64
+	currency           sql.NullString
+	rate               sql.NullInt64
+	billable           sql.NullBool
+	archived           sql.NullString
+	archivedWithClient sql.NullBool
+	created, updated   sql.NullString
+}
+
+func (f *projectFields) dest() []any {
+	return []any{&f.id, &f.name, &f.slug, &f.clientID, &f.currency, &f.rate,
+		&f.billable, &f.archived, &f.archivedWithClient, &f.created, &f.updated}
+}
+
+// project is the Project the fields hold, with the Client joined holds, or
+// nil when they are NULL. A Client Project takes its Client's Currency.
+func (f projectFields) project(joined clientFields) (*Project, error) {
+	if !f.id.Valid {
+		return nil, nil
+	}
+	p := Project{ID: f.id.Int64, Name: f.name.String, Slug: f.slug.String,
+		Billable: f.billable.Bool, ArchivedWithClient: f.archivedWithClient.Bool}
+	if f.archived.Valid {
+		t, err := parseTime(f.archived.String)
+		if err != nil {
+			return nil, err
+		}
+		p.ArchivedAt = &t
+	}
+	var err error
+	if p.CreatedAt, err = parseTime(f.created.String); err != nil {
+		return nil, err
+	}
+	if p.UpdatedAt, err = parseTime(f.updated.String); err != nil {
+		return nil, err
+	}
+	if p.Client, err = joined.client(); err != nil {
+		return nil, err
+	}
+	if p.Client != nil {
+		p.Currency = p.Client.Currency
+	} else {
+		p.Currency = f.currency.String
+	}
+	if f.rate.Valid {
+		p.Rate = &Money{Minor: f.rate.Int64, Currency: p.Currency}
+	}
+	return &p, nil
+}
+
 // ArchiveProject archives the Project with the given ID on its own, so
 // restoring its Client later leaves it archived. Archiving an archived
-// Project changes nothing.
-func (s *Service) ArchiveProject(ctx context.Context, id int64) (Project, error) {
+// Project changes nothing. A Timer running on the Project keeps running,
+// with a warning.
+func (s *Service) ArchiveProject(ctx context.Context, id int64) (Project, []Warning, error) {
 	p, err := projectByID(ctx, s.db, id)
 	if err != nil || p.Archived() {
-		return p, err
+		return p, nil, err
 	}
 	now := s.timestamp()
 	p.ArchivedAt, p.UpdatedAt = &now, now
 
 	if _, err := s.exec(ctx, `UPDATE projects SET archived_at = ?, updated_at = ? WHERE id = ?`,
 		formatTime(now), formatTime(now), p.ID); err != nil {
-		return Project{}, fmt.Errorf("archive project: %w", err)
+		return Project{}, nil, fmt.Errorf("archive project: %w", err)
 	}
-	return p, nil
+	warnings, err := s.timerKeepsRunning(ctx, `p.id = ?`, p.ID)
+	if err != nil {
+		return Project{}, nil, fmt.Errorf("archive project: %w", err)
+	}
+	return p, warnings, nil
 }
 
 // RestoreProject restores the archived Project with the given ID. A Project
@@ -592,14 +623,30 @@ func (s *Service) DeleteProject(ctx context.Context, id int64) (Project, error) 
 }
 
 // checkNoTrackedTime rejects deleting a Project that tracked time refers to,
-// as that time would lose its Project. Time entries don't exist yet, so no
-// Project has any and the check always passes.
-//
-// TODO(time tracking): fill in the query, returning ErrInUse when any time
-// refers to p, and add a service test that DeleteProject rejects such a
-// Project, which also pins that DeleteProject calls this check.
-// DeleteClient has no check of its own, as it relies on time only ever
-// being tracked against Projects; keep it that way or add one there too.
-func checkNoTrackedTime(_ context.Context, _ queryer, _ Project) error {
+// as that time would lose its Project. DeleteClient needs no check of its
+// own, as time is only ever tracked against Projects.
+func checkNoTrackedTime(ctx context.Context, q queryer, p Project) error {
+	rows, err := q.QueryContext(ctx, `SELECT count(*) FROM entries WHERE project_id = ?`, p.ID)
+	if err != nil {
+		return fmt.Errorf("delete project: %w", err)
+	}
+	defer rows.Close()
+	var n int
+	if rows.Next() {
+		if err := rows.Scan(&n); err != nil {
+			return fmt.Errorf("delete project: %w", err)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("delete project: %w", err)
+	}
+	if n > 0 {
+		entries := fmt.Sprintf("%d entries", n)
+		if n == 1 {
+			entries = "1 entry"
+		}
+		return fmt.Errorf("%w: project %q has %s of tracked time; archive it instead",
+			ErrInUse, p.Name, entries)
+	}
 	return nil
 }

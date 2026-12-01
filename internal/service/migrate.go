@@ -50,6 +50,28 @@ var schemaMigrations = []string{
 	// name whatever its Client. Within a Client, queries match
 	// projects_name_key's ifnull(client_id, 0) instead.
 	`CREATE INDEX projects_name ON projects (name_key)`,
+	// 5: entries. An Entry with no ended_at is the Timer, and
+	// entries_timer lets only one row have none. rate, currency and
+	// billable are the Rate Snapshot: rate in minor units of currency, and
+	// all empty or not billable for an Entry with no Project. Times are
+	// RFC 3339 UTC to the second, so they compare as text.
+	`CREATE TABLE entries (
+		id          INTEGER PRIMARY KEY,
+		project_id  INTEGER REFERENCES projects (id),
+		description TEXT,
+		started_at  TEXT    NOT NULL,
+		ended_at    TEXT    CHECK (ended_at >= started_at),
+		billable    INTEGER NOT NULL CHECK (billable IN (0, 1)),
+		rate        INTEGER CHECK (rate > 0),
+		currency    TEXT,
+		created_at  TEXT    NOT NULL,
+		updated_at  TEXT    NOT NULL,
+		CHECK (project_id IS NOT NULL OR (billable = 0 AND rate IS NULL AND currency IS NULL)),
+		CHECK (rate IS NULL OR currency IS NOT NULL)
+	);
+	CREATE UNIQUE INDEX entries_timer ON entries ((ended_at IS NULL)) WHERE ended_at IS NULL;
+	CREATE INDEX entries_project ON entries (project_id);
+	CREATE INDEX entries_started_at ON entries (started_at)`,
 }
 
 // migrate applies every migration newer than the database's schema version,

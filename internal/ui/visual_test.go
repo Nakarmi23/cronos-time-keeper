@@ -213,7 +213,7 @@ func TestBulkActionsOnProjects(t *testing.T) {
 	}
 
 	// A Project of an archived Client can't be restored.
-	if _, _, err := svc.ArchiveClient(context.Background(), acme.ID); err != nil {
+	if _, _, _, err := svc.ArchiveClient(context.Background(), acme.ID); err != nil {
 		t.Fatal(err)
 	}
 	u.press(".", "V", "G", "r")

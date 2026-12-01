@@ -180,9 +180,7 @@ stderr.`,
 			if err != nil {
 				return err
 			}
-			for _, w := range warnings {
-				warn(cmd.ErrOrStderr(), "%s", w.Message)
-			}
+			warnAll(cmd.ErrOrStderr(), warnings)
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), toClientJSON(c))
 			}
@@ -220,10 +218,11 @@ new Projects until it is restored.`,
 				return err
 			}
 			wasArchived := c.Archived()
-			c, n, err := a.svc.ArchiveClient(cmd.Context(), c.ID)
+			c, n, warnings, err := a.svc.ArchiveClient(cmd.Context(), c.ID)
 			if err != nil {
 				return err
 			}
+			warnAll(cmd.ErrOrStderr(), warnings)
 			out := cmd.OutOrStdout()
 			switch {
 			case asJSON:

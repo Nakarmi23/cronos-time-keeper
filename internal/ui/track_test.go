@@ -50,7 +50,7 @@ func TestEmptyPanesSayWhatToDoNext(t *testing.T) {
 func TestEmptyPanesMentionArchivedItems(t *testing.T) {
 	svc := twoClientsAndPersonal(t)
 	for _, c := range []string{"acme", "globex"} {
-		if _, _, err := svc.ArchiveClient(t.Context(), mustClient(t, svc, c).ID); err != nil {
+		if _, _, _, err := svc.ArchiveClient(t.Context(), mustClient(t, svc, c).ID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -58,7 +58,7 @@ func TestEmptyPanesMentionArchivedItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.ArchiveProject(t.Context(), blog.ID); err != nil {
+	if _, _, err := svc.ArchiveProject(t.Context(), blog.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -156,7 +156,7 @@ func TestListsFitBesideTheWideEntriesPane(t *testing.T) {
 	svc := newService(t)
 	c := mustCreateClient(t, svc, service.NewClient{Name: "Initech", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Portal", ClientID: c.ID})
-	if _, _, err := svc.ArchiveClient(t.Context(), c.ID); err != nil {
+	if _, _, _, err := svc.ArchiveClient(t.Context(), c.ID); err != nil {
 		t.Fatal(err)
 	}
 	u := start(t, svc)
@@ -182,7 +182,7 @@ func TestDotTogglesArchivedItemsAndVDoesNot(t *testing.T) {
 	svc := newService(t)
 	c := mustCreateClient(t, svc, service.NewClient{Name: "Initech", Currency: "USD"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Portal", ClientID: c.ID})
-	if _, _, err := svc.ArchiveClient(t.Context(), c.ID); err != nil {
+	if _, _, _, err := svc.ArchiveClient(t.Context(), c.ID); err != nil {
 		t.Fatal(err)
 	}
 	u := start(t, svc)

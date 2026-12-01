@@ -228,7 +228,7 @@ func TestErrorsOpenAPopupThatStaysUntilContinued(t *testing.T) {
 func TestArchivingOrRestoringOneRowThatNeedsNoChangeLogsAWarning(t *testing.T) {
 	svc := newService(t)
 	c := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
-	if _, _, err := svc.ArchiveClient(context.Background(), c.ID); err != nil {
+	if _, _, _, err := svc.ArchiveClient(context.Background(), c.ID); err != nil {
 		t.Fatal(err)
 	}
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", Currency: "USD"})

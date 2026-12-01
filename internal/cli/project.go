@@ -241,9 +241,7 @@ a warning is printed on stderr, unless --rate sets a new one.`,
 			if err != nil {
 				return err
 			}
-			for _, w := range warnings {
-				warn(cmd.ErrOrStderr(), "%s", w.Message)
-			}
+			warnAll(cmd.ErrOrStderr(), warnings)
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), toProjectJSON(p))
 			}
@@ -292,10 +290,11 @@ restored later. It keeps its name and Slug.`,
 				return err
 			}
 			wasArchived := p.Archived()
-			p, err = a.svc.ArchiveProject(cmd.Context(), p.ID)
+			p, warnings, err := a.svc.ArchiveProject(cmd.Context(), p.ID)
 			if err != nil {
 				return err
 			}
+			warnAll(cmd.ErrOrStderr(), warnings)
 			out := cmd.OutOrStdout()
 			switch {
 			case asJSON:
