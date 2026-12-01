@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -352,11 +353,13 @@ type clientJSON struct {
 	DefaultRate *string `json:"default_rate"`
 	Notes       string  `json:"notes"`
 	Archived    bool    `json:"archived"`
+	CreatedAt   string  `json:"created_at"`
 }
 
 func toClientJSON(c service.Client) clientJSON {
 	return clientJSON{
 		ID: c.ID, Name: c.Name, Slug: c.Slug, Currency: c.Currency,
 		DefaultRate: moneyJSON(c.DefaultRate), Notes: c.Notes, Archived: c.Archived(),
+		CreatedAt: c.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }

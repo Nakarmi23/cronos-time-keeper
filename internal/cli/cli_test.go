@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/cli"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
@@ -45,6 +46,17 @@ func runCLIAtTerminal(t *testing.T, dbPath, input string, args ...string) result
 
 func runCLIWithStdin(t *testing.T, dbPath, input string, terminal bool, args ...string) result {
 	t.Helper()
+	return runCLIWith(t, dbPath, input, terminal, nil, args...)
+}
+
+// runCLIAtTime is runCLIAt with the clock fixed at now.
+func runCLIAtTime(t *testing.T, dbPath string, now time.Time, args ...string) result {
+	t.Helper()
+	return runCLIWith(t, dbPath, "", false, func() time.Time { return now }, args...)
+}
+
+func runCLIWith(t *testing.T, dbPath, input string, terminal bool, now func() time.Time, args ...string) result {
+	t.Helper()
 	var stdout, stderr bytes.Buffer
 	r := result{dbPath: dbPath, configPath: filepath.Join(filepath.Dir(dbPath), "config", "config.toml")}
 
@@ -55,6 +67,7 @@ func runCLIWithStdin(t *testing.T, dbPath, input string, terminal bool, args ...
 		Stderr:          &stderr,
 		DBPath:          r.dbPath,
 		ConfigPath:      r.configPath,
+		Now:             now,
 		RunTUI: func(*service.Service, config.Config, string) error {
 			r.tuiRuns++
 			return nil
