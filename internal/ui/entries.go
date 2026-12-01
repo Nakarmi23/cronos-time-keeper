@@ -370,7 +370,8 @@ func (t entriesPane) shortHelp() []key.Binding {
 	if t.mode == searching {
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
 	}
-	bindings := []key.Binding{keys.search}
+	// Starting a Timer is what the pane is for, so it comes first.
+	bindings := []key.Binding{keys.startTimer, keys.search}
 	if n, ok := t.narrowingHelp(); ok {
 		bindings = append(bindings, n)
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
@@ -106,4 +107,78 @@ func timerProject(t service.Entry) string {
 func formatElapsed(d time.Duration) string {
 	secs := max(int64(d/time.Second), 0)
 	return fmt.Sprintf("%d:%02d:%02d", secs/3600, secs/60%60, secs%60)
+}
+
+// openStart opens the Start popup, with the Project picked that the
+// cursor or the Entries narrowing is on: the Project row in Projects, or
+// else the narrowing's Project, or its Client's or Personal Projects,
+// searched for, or No Project with nothing narrowed.
+func (m Model) openStart() (Model, tea.Cmd) {
+	projects, err := m.svc.ListProjects(context.Background(), service.ProjectFilter{})
+	if err != nil {
+		m.messages = noteErr(m.messages, err)
+		return m, nil
+	}
+	var (
+		chosen *service.Project
+		query  string
+	)
+	n := m.track.entriesNarrowing
+	p, onProject := m.track.projects.selected()
+	switch {
+	case m.focus == projectsPaneID && onProject:
+		chosen = &p
+	case n.project != nil:
+		chosen = n.project
+	case n.on():
+		query = n.label()
+	}
+	f, cmd := newStartForm(newProjectPicker(projects, chosen, query))
+	m.start = &f
+	return m, cmd
+}
+
+// updateStart passes msg to the Start popup, starting the Timer on enter
+// and closing it on esc.
+func (m Model) updateStart(msg tea.Msg) (Model, tea.Cmd) {
+	if press, ok := msg.(tea.KeyPressMsg); ok {
+		switch {
+		case key.Matches(press, keys.cancel):
+			m.start = nil
+			return m, nil
+		case key.Matches(press, keys.save):
+			return m.startTimer()
+		}
+	}
+	f, cmd := m.start.Update(msg)
+	m.start = &f
+	return m, cmd
+}
+
+// startTimer starts the Timer the Start popup describes, switching from
+// any running one, and logs news of both, or shows why it can't beside
+// the field it is about.
+func (m Model) startTimer() (Model, tea.Cmd) {
+	in, err := m.start.newTimer()
+	var started service.Started
+	var warnings []service.Warning
+	if err == nil {
+		started, warnings, err = m.svc.StartTimer(context.Background(), in)
+	}
+	if err != nil {
+		f, cmd := m.start.showError(err)
+		m.start = &f
+		return m, cmd
+	}
+	m.start = nil
+	if e := started.Ended; e != nil {
+		m.messages = append(m.messages, message{
+			fmt.Sprintf("Stopped %s after %s.", timerLabel(*e), formatElapsed(e.Duration(*e.End))), messageInfo,
+		})
+	}
+	m.messages = append(m.messages, message{fmt.Sprintf("Started %s.", timerLabel(started.Timer)), messageInfo})
+	m.messages = append(m.messages, warningMessages(warnings)...)
+	m.loadTimer()
+	m.messages = noteErr(m.messages, m.track.entries.reload(started.Timer.ID))
+	return m, nil
 }
