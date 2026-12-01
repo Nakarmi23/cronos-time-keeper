@@ -33,8 +33,8 @@ See `CONTEXT.md` for the exact meaning of these terms.
 ## Status
 
 Clients and Projects are complete, in both the TUI and the CLI. Time
-tracking has started in the CLI with the **Timer**; managing Entries by
-hand, and time tracking in the TUI, come next.
+tracking works in the CLI, with the **Timer** and Entries managed by hand;
+time tracking in the TUI comes next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -66,6 +66,21 @@ hand, and time tracking in the TUI, come next.
   Rate. An Entry with no Project is never Billable and has no Rate.
   `--billable` and `--no-billable` (or `--not-billable`) override the
   Project's Billable.
+- **Entries by hand:** `cronos entry add` logs time already spent, from a
+  start to an end or for a duration, on a Project or with no Project, on
+  today or another day. `cronos entry list` lists this week's Entries,
+  counting from `week_start`, or those between `--from` and `--to`, for a
+  Client, a Project, Personal Projects or no Project. An Entry belongs to
+  the day it started, even if it runs past midnight. `entry show`, `edit`
+  and `delete` take an Entry's ID. Editing can move an Entry to another
+  day, change its times, Description and Billable, or move it to another
+  Project, which takes that Project's Rate Snapshot; the running Timer's
+  start can be changed, but it can only be ended with `cronos stop`.
+  Entries may overlap: one that overlaps another is saved, with a warning
+  naming the other.
+- **Dates and times** are typed as in `date_format`, as ISO, or as `today`
+  or `yesterday`; times as `HH:MM` or `HH:MM:SS`; and durations as `1h30m`,
+  `90m` or `1:30`. An end can also be `+1h30m` after the start.
 - **Tracked time stays safe:** starting a Timer on an archived Project,
   or one whose Client is archived, is refused. Archiving a Project or
   Client while its Timer runs works, with a warning that the Timer keeps
@@ -223,7 +238,7 @@ hand, and time tracking in the TUI, come next.
 | Table or JSON output from every command        | Done    |
 | Timer from the CLI (start, stop, status)       | Done    |
 | Rate Snapshots on tracked time                 | Done    |
-| Manage Entries by hand from the CLI            | Later   |
+| Manage Entries by hand from the CLI            | Done    |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
@@ -240,6 +255,11 @@ hand, and time tracking in the TUI, come next.
 | `cronos start [project]`      | Start the Timer, on a Project or with no Project (`-d` Description, `--at` an earlier time today, `--billable`/`--no-billable`); switches if one is running |
 | `cronos stop`                 | Stop the Timer (`--at` an earlier time today)  |
 | `cronos status`               | Show the running Timer and how long it has run |
+| `cronos entry add`            | Log time by hand: `--start` with `--end` or `--duration`, on `--date` (today by default), with `--project`, `-d` and `--billable`/`--no-billable` |
+| `cronos entry list`           | List this week's Entries, newest first; `--from`/`--to` pick other days, and `--client`, `--project`, `--personal` or `--no-project` narrow them |
+| `cronos entry show <id>`      | Show one Entry, by its ID                      |
+| `cronos entry edit <id>`      | Change an Entry's Description, Project (`--project`, `--no-project`), date, start, end or Billable |
+| `cronos entry delete <id>`    | Permanently delete an Entry                    |
 | `cronos client add <name>`    | Add a Client with its Currency and Default Rate |
 | `cronos client list`          | List active Clients (`--archived` includes archived ones) |
 | `cronos client show <client>` | Show one Client, by ID, Slug or name           |
@@ -269,6 +289,9 @@ Client's Slug) is ambiguous: the command fails and lists the matches with
 their Client, Slug and ID, so you can retry with a Slug, an ID or `--client`
 (which every Project command that takes `<project>` accepts).
 
+Entries have no names, so they are named by the ID that `entry list`
+shows.
+
 `delete` asks for confirmation first. When stdin is not a terminal, as in
 scripts, it asks nothing and needs `--yes` instead.
 
@@ -293,7 +316,7 @@ run only.
 | ------------------ | --------------------------------------------- | --------------------------- | -------- |
 | `default_currency` | Currency for new Clients and Personal Projects without `--currency` | Any ISO 4217 code, e.g. NPR | `USD`    |
 | `date_format`      | How dates are shown: `2026-10-24`, `24/10/2026` or `10/24/2026`, followed by the time, e.g. `14:05` | `iso`, `dmy`, `mdy`         | `iso`    |
-| `week_start`       | First day of the week (not used yet)          | `monday` … `sunday`         | `monday` |
+| `week_start`       | First day of the week, for the week `cronos entry list` shows by default | `monday` … `sunday`         | `monday` |
 
 ## Keybindings
 
