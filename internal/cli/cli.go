@@ -118,7 +118,7 @@ func (a *app) newRootCmd() *cobra.Command {
 			return a.env.RunTUI(a.svc, a.cfg, a.env.ConfigPath)
 		},
 	}
-	root.AddCommand(a.newStartCmd(), a.newStopCmd(), a.newStatusCmd(),
+	root.AddCommand(a.newStartCmd(), a.newStopCmd(), a.newStatusCmd(), a.newEntryCmd(),
 		a.newClientCmd(), a.newProjectCmd(), a.newConfigCmd())
 	return root
 }
