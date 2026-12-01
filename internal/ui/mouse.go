@@ -51,7 +51,7 @@ func (m Model) paneAt(x, y int) (placedPane, bool) {
 // takesMouse reports whether the mouse does anything now: only where keys
 // are commands, with no popup or command line open.
 func (m Model) takesMouse() bool {
-	if m.tier() == tooSmall || m.alert != nil || m.helpOpen || m.dialog != nil || m.command != nil {
+	if m.tier() == tooSmall || m.alert != nil || m.helpOpen || m.dialog != nil || m.command != nil || m.start != nil {
 		return false
 	}
 	mode := m.mode()

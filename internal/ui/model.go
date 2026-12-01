@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"image/color"
+	"slices"
 	"strings"
 	"time"
 
@@ -68,6 +69,7 @@ type Model struct {
 	helpOpen     bool             // whether the help popup is open, taking every key
 	alert        *alert           // open over everything, taking every key
 	command      *commandLine     // open in the hint bar, taking every key
+	start        *startForm       // the Start popup, open over the panes, taking every key
 	messages     []message        // gathered from the panes and the root model, until delivered
 	history      messageHistory   // every Message delivered this session
 	messagesPane messagesPane     // the Messages pane, showing history
@@ -198,6 +200,9 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		if m.command != nil {
 			return m.updateCommand(msg)
 		}
+		if m.start != nil {
+			return m.updateStart(msg)
+		}
 		if m.mode() == visualMode && key.Matches(msg, keys.help) {
 			m.helpOpen = true
 			return m, nil
@@ -212,6 +217,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			case key.Matches(msg, keys.stopTimer):
 				m.stopTimer()
 				return m, nil
+			case key.Matches(msg, keys.startTimer):
+				return m.openStart()
 			case key.Matches(msg, keys.openCommand):
 				c, cmd := newCommandLine()
 				m.command = &c
@@ -244,6 +251,10 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		m, cmd = m.updateFocused(msg)
 		return m, tea.Batch(inputCmd, cmd)
 	}
+	if m.start != nil {
+		// Such as the cursor blinking.
+		return m.updateStart(msg)
+	}
 	return m.updateFocused(msg)
 }
 
@@ -268,11 +279,14 @@ func (m Model) focused() keyedPane {
 	return m.track.entries
 }
 
-// mode is what keys mean: on the command line while it is open, and in
-// the focused pane otherwise.
+// mode is what keys mean: on the command line or in the Start popup
+// while one is open, and in the focused pane otherwise.
 func (m Model) mode() inputMode {
-	if m.command != nil {
+	switch {
+	case m.command != nil:
 		return commandMode
+	case m.start != nil:
+		return insertMode
 	}
 	return m.focused().inputMode()
 }
@@ -384,6 +398,8 @@ func (m Model) popupTextWidth() int {
 // is open.
 func (m Model) form() string {
 	switch {
+	case m.start != nil:
+		return popupStyle.Render(m.start.View())
 	case m.focus == clientsPaneID && m.track.clients.editing():
 		return popupStyle.Render(m.track.clients.formView())
 	case m.focus == projectsPaneID && m.track.projects.editing():
@@ -451,6 +467,13 @@ func (m Model) hintBar() string {
 		mode := m.mode()
 		left = modeStyles[mode].Render(m.modeTag())
 		bindings = m.focused().shortHelp()
+		switch {
+		case m.start != nil:
+			bindings = m.start.help()
+		case mode == normalMode && !slices.ContainsFunc(bindings, isStartTimer):
+			// After the pane's own keys, so a narrow bar keeps those.
+			bindings = append(bindings, keys.startTimer)
+		}
 		if mode == normalMode || mode == visualMode {
 			right = modeStyles[mode].Render(keys.help.Help().Key + " " + keys.help.Help().Desc)
 		}
@@ -491,6 +514,12 @@ func (m Model) buttonStyle() lipgloss.Style {
 	return buttonStyle.Background(m.stripColor)
 }
 
+// isStartTimer is whether b is keys.startTimer, which the hint bar shows
+// in every pane that doesn't show it already.
+func isStartTimer(b key.Binding) bool {
+	return b.Help().Key == keys.startTimer.Help().Key
+}
+
 // fitHints lists bindings as "key action" pairs in width columns, in
 // style with the keys in keyStyle: from the first that doesn't fit, they
 // are left out for an ellipsis, if that fits. With a negative width, all
@@ -523,7 +552,7 @@ func fitHints(bindings []key.Binding, width int, style, keyStyle lipgloss.Style)
 func (m Model) helpPopup() string {
 	next := keys.nextPane
 	next.SetHelp("tab", strings.ToLower(paneNames[(m.focus+1)%paneCount]))
-	bindings := append(m.focused().fullHelp(), keys.focusPane, next, keys.prevPane, keys.column, keys.stopTimer, keys.openCommand, keys.quit, keys.forceQuit)
+	bindings := append(m.focused().fullHelp(), keys.focusPane, next, keys.prevPane, keys.column, keys.startTimer, keys.stopTimer, keys.openCommand, keys.quit, keys.forceQuit)
 
 	keyWidth := 0
 	for _, b := range bindings {

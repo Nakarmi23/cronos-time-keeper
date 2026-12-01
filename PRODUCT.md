@@ -34,9 +34,9 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 Clients and Projects are complete, in both the TUI and the CLI. Time
 tracking works in the CLI, with the **Timer** and Entries managed by hand.
-Time tracking in the TUI is under way: the status bar shows the running
-Timer, `S` stops it, and the Entries pane lists tracked time by day;
-starting a Timer from the TUI comes next.
+Time tracking in the TUI is under way: `s` starts a Timer, the status
+bar shows it, `S` stops it, and the Entries pane lists tracked time by
+day; adding and editing Entries by hand in the TUI comes next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -99,7 +99,19 @@ starting a Timer from the TUI comes next.
   `No Project`), and `$` when it is Billable. In a narrow terminal it is
   cut short with `…`, so the unread badge still shows. `S` stops it from
   any pane, logging news such as `Stopped "Fix login bug" after 1:23:45.`,
-  or a warning when no Timer runs. A Timer started or stopped from the CLI
+  or a warning when no Timer runs. `s` opens the **Start** popup from
+  any pane, with a Description, a Project and Billable. The Project is
+  picked from a list of the active Projects, each with its Client dim,
+  and **No Project**, searched as you type by Project name, Client name
+  (or Personal) or Slug. It starts on the Project under the cursor in
+  Projects, or else on the Project Entries is narrowed to, or searching
+  for the Client (or Personal) it is narrowed to, or on No Project with
+  nothing narrowed. Billable starts as the picked Project's and can be
+  flipped, but is off, and fixed, for No Project. `enter` starts the
+  Timer, switching from any running one, and logs news such as
+  `Started "Fix login bug".`, after `Stopped "Old" after 0:10:00.` on a
+  switch; `esc` cancels. A Timer that can't start, such as on an
+  archived Project, says why beside the field and the popup stays. A Timer started or stopped from the CLI
   shows within a second. The left column, a quarter of the width (at
   least 24 columns and at most 40, so a wide terminal gives the rest to
   Entries), has `[1] Clients` above `[2] Projects`, laid out as sidebar
@@ -271,6 +283,7 @@ starting a Timer from the TUI comes next.
 | Manage Entries by hand from the CLI            | Done    |
 | TUI Timer in the status bar, `S` to stop       | Done    |
 | TUI Entries list by day, with totals           | Done    |
+| TUI Start popup on `s`, with a Project picker  | Done    |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
@@ -363,6 +376,7 @@ warning before saving), an error popup, or the help popup shows its own keys ins
 | -------------- | ------ |
 | `?`            | Show every key for the focused pane in a popup (`?` or `esc` closes it) |
 | `:`            | Open the command line, in `NORMAL` mode only (see below) |
+| `s`            | Start a Timer in the Start popup, from any pane in `NORMAL` mode |
 | `S`            | Stop the running Timer, from any pane in `NORMAL` mode |
 | `esc`          | Close the innermost layer: the popup, form or dialog, then the selection, then the search. It never quits |
 | `q`            | Quit, in `NORMAL` mode only (it types a letter in a form or search, and does nothing in a popup or dialog) |
@@ -475,7 +489,9 @@ The add and edit forms open as a popup over the layout and take typing
 straight away. `tab`/`↓` and `shift+tab`/`↑` move between fields,
 `enter` saves and `esc` cancels. A save that fails keeps the form open with
 the error beside the field it is about. On a choice, such as a Project's Client or
-Billable, `←`/`h` and `→`/`l` change it, and space flips Billable.
+Billable, `←`/`h` and `→`/`l` change it, and space flips Billable. On a
+Project picker, such as the Start popup's, typing searches, and `↑`/`↓`
+(or `ctrl+p`/`ctrl+n`) move between the matches.
 
 A confirmation dialog, such as for a delete or for the warnings a save
 brings, has a Cancel button, focused when it opens, and a button for the

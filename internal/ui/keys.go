@@ -8,6 +8,7 @@ type keyMap struct {
 	quit, forceQuit key.Binding
 	help, closeHelp key.Binding
 	stopTimer       key.Binding
+	startTimer      key.Binding
 
 	openCommand, runCommand, cancelCommand key.Binding
 
@@ -44,6 +45,8 @@ type keyMap struct {
 
 	prevChoice, nextChoice, toggleChoice key.Binding
 
+	pickPrev, pickNext key.Binding
+
 	leftButton, rightButton   key.Binding
 	switchButton, pressButton key.Binding
 	confirm, cancelConfirm    key.Binding
@@ -52,11 +55,12 @@ type keyMap struct {
 }
 
 var keys = keyMap{
-	quit:      key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit")),
-	forceQuit: key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "quit, even while typing")),
-	help:      key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
-	closeHelp: key.NewBinding(key.WithKeys("esc", "?"), key.WithHelp("esc", "close")),
-	stopTimer: key.NewBinding(key.WithKeys("S"), key.WithHelp("S", "stop the Timer")),
+	quit:       key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit")),
+	forceQuit:  key.NewBinding(key.WithKeys("ctrl+c"), key.WithHelp("ctrl+c", "quit, even while typing")),
+	help:       key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
+	closeHelp:  key.NewBinding(key.WithKeys("esc", "?"), key.WithHelp("esc", "close")),
+	stopTimer:  key.NewBinding(key.WithKeys("S"), key.WithHelp("S", "stop the Timer")),
+	startTimer: key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "start a Timer")),
 
 	openCommand:   key.NewBinding(key.WithKeys(":"), key.WithHelp(":", "command line (:q, :set <key> <value>)")),
 	runCommand:    key.NewBinding(key.WithKeys("enter")),
@@ -109,6 +113,9 @@ var keys = keyMap{
 	prevChoice:   key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/h", "previous option")),
 	nextChoice:   key.NewBinding(key.WithKeys("right", "l"), key.WithHelp("→/l", "next option")),
 	toggleChoice: key.NewBinding(key.WithKeys("space")),
+
+	pickPrev: key.NewBinding(key.WithKeys("up", "ctrl+p")),
+	pickNext: key.NewBinding(key.WithKeys("down", "ctrl+n"), key.WithHelp("↑/↓", "pick")),
 
 	leftButton:    key.NewBinding(key.WithKeys("left", "h"), key.WithHelp("←/h", "left")),
 	rightButton:   key.NewBinding(key.WithKeys("right", "l"), key.WithHelp("→/l", "right")),
