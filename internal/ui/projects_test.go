@@ -280,12 +280,19 @@ func TestMoveProjectFromPersonalToAClient(t *testing.T) {
 func twoClientsAndPersonal(t *testing.T) *service.Service {
 	t.Helper()
 	svc := newService(t)
+	seedTwoClientsAndPersonal(t, svc)
+	return svc
+}
+
+// seedTwoClientsAndPersonal adds twoClientsAndPersonal's Clients and
+// Projects to svc.
+func seedTwoClientsAndPersonal(t *testing.T, svc *service.Service) {
+	t.Helper()
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
 	globex := mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "EUR"})
 	mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
 	mustCreateProject(t, svc, service.NewProject{Name: "Portal", ClientID: globex.ID})
 	mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR"})
-	return svc
 }
 
 func TestEnterOnAClientWithoutProjectsSaysSo(t *testing.T) {
