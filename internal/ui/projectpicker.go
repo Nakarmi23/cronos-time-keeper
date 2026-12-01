@@ -30,15 +30,14 @@ type projectPicker struct {
 }
 
 // newProjectPicker is a picker over projects, the active ones, with chosen
-// picked, or No Project when it is nil, and the search set to query. A
+// picked, or No Project when it is nil. A
 // chosen Project that is not among projects, such as an archived one, is
 // added to them, so the service can say why it can't be used.
-func newProjectPicker(projects []service.Project, chosen *service.Project, query string) projectPicker {
+func newProjectPicker(projects []service.Project, chosen *service.Project) projectPicker {
 	in := textinput.New()
 	in.Prompt = "/"
 	in.Placeholder = "project, client or slug"
 	in.SetWidth(30)
-	in.SetValue(query)
 	p := projectPicker{projects: projects, query: in}
 	if chosen != nil {
 		found := false
