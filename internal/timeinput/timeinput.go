@@ -6,6 +6,7 @@ package timeinput
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -23,11 +24,110 @@ func TimeOfDay(s string, day time.Time) (time.Time, error) {
 	limits := [3]int{23, 59, 59}
 	for i, p := range parts {
 		n, err := strconv.Atoi(p)
-		if err != nil || len(p) < 1 || len(p) > 2 || n < 0 || n > limits[i] {
+		if err != nil || !digits(p) || len(p) > 2 || n > limits[i] {
 			return time.Time{}, invalid
 		}
 		hms[i] = n
 	}
 	day = day.Local()
 	return time.Date(day.Year(), day.Month(), day.Day(), hms[0], hms[1], hms[2], 0, time.Local), nil
+}
+
+// isoLayout is the layout of an ISO date, which is always accepted.
+const isoLayout = "2006-01-02"
+
+// Date parses a date typed in layout (date_format's), as ISO, or as today
+// or yesterday relative to now, ignoring case. It is the start of that day,
+// in local time.
+func Date(s, layout string, now time.Time) (time.Time, error) {
+	s = strings.TrimSpace(s)
+	now = now.Local()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	switch strings.ToLower(s) {
+	case "today":
+		return today, nil
+	case "yesterday":
+		return today.AddDate(0, 0, -1), nil
+	}
+	for _, l := range []string{layout, isoLayout} {
+		if d, err := time.ParseInLocation(l, s, time.Local); err == nil {
+			return d, nil
+		}
+	}
+	example := today.Format(layout)
+	if layout != isoLayout {
+		example += " or " + today.Format(isoLayout)
+	}
+	return time.Time{}, fmt.Errorf("%q is not a date; use today, yesterday or a date like %s", s, example)
+}
+
+var unitDuration = regexp.MustCompile(`^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$`)
+
+// Duration parses a length of time typed with units, as 1h30m, 90m or
+// 45s, or on a clock, as 1:30 or 1:30:15.
+func Duration(s string) (time.Duration, error) {
+	s = strings.TrimSpace(s)
+	invalid := fmt.Errorf("%q is not a duration; use e.g. 1h30m, 90m or 1:30", s)
+	units := [3]time.Duration{time.Hour, time.Minute, time.Second}
+	var d time.Duration
+	if m := unitDuration.FindStringSubmatch(s); m != nil && s != "" {
+		for i, n := range m[1:] {
+			if n == "" {
+				continue
+			}
+			v, err := strconv.Atoi(n)
+			if err != nil {
+				return 0, invalid
+			}
+			d += time.Duration(v) * units[i]
+		}
+		return d, nil
+	}
+	parts := strings.Split(s, ":")
+	if len(parts) < 2 || len(parts) > 3 {
+		return 0, invalid
+	}
+	for i, p := range parts {
+		v, err := strconv.Atoi(p)
+		if err != nil || !digits(p) || (i > 0 && (len(p) != 2 || v > 59)) {
+			return 0, invalid
+		}
+		d += time.Duration(v) * units[i]
+	}
+	return d, nil
+}
+
+// End parses an end typed as a time of day, HH:MM[:SS] on start's date,
+// or as +duration after start, such as +1h30m.
+func End(s string, start time.Time) (time.Time, error) {
+	if rest, ok := strings.CutPrefix(strings.TrimSpace(s), "+"); ok {
+		d, err := Duration(rest)
+		if err != nil {
+			return time.Time{}, err
+		}
+		return start.Add(d), nil
+	}
+	end, err := TimeOfDay(s, start)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%w, or +duration such as +1h30m", err)
+	}
+	return end, nil
+}
+
+// WeekStart is the start of the week that now falls in, in local time, for
+// weeks that start on first.
+func WeekStart(now time.Time, first time.Weekday) time.Time {
+	now = now.Local()
+	back := (int(now.Weekday()) - int(first) + 7) % 7
+	return time.Date(now.Year(), now.Month(), now.Day()-back, 0, 0, 0, 0, time.Local)
+}
+
+// digits reports whether s is one or more ASCII digits, with no sign.
+func digits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return s != ""
 }
