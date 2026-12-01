@@ -245,6 +245,8 @@ func TestSearchFiltersEntriesByDescriptionProjectOrClient(t *testing.T) {
 
 	u.press("esc", "/").typeText("globex").press("enter")
 	u.assertEntries("2026-10-24 2:00:00", "Deploy")
+	// The week's total is the narrowing's, whatever the search.
+	u.assertShows("[3] Entries · week 3:00:00")
 	u.assertHides("Write post", "Today")
 
 	u.press("esc", "/").typeText("nothing")
