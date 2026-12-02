@@ -228,7 +228,7 @@ func TestStartingAsksForTheEndedTimersMissingDescription(t *testing.T) {
 	u := startTUI(t, svc, c)
 
 	u.press("s")
-	u.assertShows("Ended Timer", "the running Timer on Acme › Site, since 09:00, which has no Description.")
+	u.assertShows("Ended Timer", "Starting ends the running Timer on Acme › Site, running since 09:00, which has no Description.")
 
 	// It can't be left empty.
 	u.typeText("New").press("enter")
@@ -243,6 +243,17 @@ func TestStartingAsksForTheEndedTimersMissingDescription(t *testing.T) {
 	u.assertHides("Start Timer")
 	u.assertMessages(`✓ Stopped "Fix login bug" after 0:10:00.`, `✓ Started "New".`)
 	u.assertStatusBar("● 0:00:00 New")
+}
+
+func TestStartingNamesAnEndedTimerWithNoProjectByWhenItStarted(t *testing.T) {
+	svc, c := startFixture(t)
+	mustStartTimer(t, svc, service.NewTimer{Start: ptr(c.now.Add(-24 * time.Hour))})
+	u := startTUI(t, svc, c)
+
+	u.press("s")
+
+	u.assertShows("Starting ends the running Timer with no Project yet, running since 2026-10-27 09:00, which has no Description.")
+	u.assertHides("on No Project")
 }
 
 func TestStartingDoesNotAskWhenTheRunningTimerHasADescription(t *testing.T) {
