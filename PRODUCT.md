@@ -32,14 +32,14 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 ## Status
 
-Clients and Projects are complete, in both the TUI and the CLI. Time
-tracking works in the CLI, with the **Timer** and Entries managed by hand.
-Time tracking in the TUI is under way: `s` starts a Timer, or
-continues the Entry under the cursor in Entries, the status bar shows
-it, `S` stops it, and the Entries pane lists tracked time by day and
-adds, edits and deletes Entries by hand, one at a time or several at
-once in visual mode, and can narrow to the Entries with no Project yet,
-and Detail shows the Entry under the cursor with what it is worth.
+Clients, Projects and time tracking are complete, in both the TUI and
+the CLI. The CLI runs the **Timer** and manages Entries by hand. In the
+TUI, `s` starts a Timer, or continues the Entry under the cursor in
+Entries, the status bar shows it, and `S` stops it. The Entries pane
+lists tracked time by day with day and week totals. It adds, edits and
+deletes Entries by hand, one at a time or several at once in visual
+mode, and can narrow to the Entries with no Project yet. Detail shows
+the Entry under the cursor with what it is worth.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
