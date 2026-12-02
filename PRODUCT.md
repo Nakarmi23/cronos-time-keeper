@@ -57,7 +57,10 @@ day; adding and editing Entries by hand in the TUI comes next.
 - **The Timer** is the Entry still running. `cronos start` starts it on a
   Project, or with no Project yet so time can be sorted later, with an
   optional Description, and `cronos stop` ends it; `--at` on either gives
-  an earlier time today instead of now. Only one Timer runs at a time:
+  an earlier time today instead of now. A Timer needs a Description to
+  stop, so one started without one is stopped with
+  `cronos stop -d "Fix login bug"`, and `-d` also replaces one it has.
+  Ending a Timer by switching to another needs none. Only one Timer runs at a time:
   starting another ends the running one where the new one starts (a
   switch) and says which it ended. It lives in the database, so it keeps
   running whether or not Cronos is open, and `cronos status` shows it.
@@ -99,7 +102,11 @@ day; adding and editing Entries by hand in the TUI comes next.
   `No Project`), and `$` when it is Billable. In a narrow terminal it is
   cut short with `…`, so the unread badge still shows. `S` stops it from
   any pane, logging news such as `Stopped "Fix login bug" after 1:23:45.`,
-  or a warning when no Timer runs. `s` opens the **Start** popup from
+  or a warning when no Timer runs. A Timer with no Description opens the
+  **Stop** popup instead, which asks for one: `enter` stops the Timer
+  where `S` was pressed, so the time spent typing isn't tracked, and
+  refuses an empty Description; `esc` cancels and the Timer keeps
+  running. `s` opens the **Start** popup from
   any pane, with a Description, a Project and Billable. The Project is
   picked from a list of the active Projects, each with its Client dim,
   and **No Project**, searched as you type by Project name, Client name
@@ -298,7 +305,7 @@ day; adding and editing Entries by hand in the TUI comes next.
 | ----------------------------- | ---------------------------------------------- |
 | `cronos`                      | Open the TUI                                   |
 | `cronos start [project]`      | Start the Timer, on a Project or with no Project (`-d` Description, `--at` an earlier time today, `--billable`/`--no-billable`); switches if one is running |
-| `cronos stop`                 | Stop the Timer (`--at` an earlier time today)  |
+| `cronos stop`                 | Stop the Timer (`--at` an earlier time today, `-d` a Description, needed when it has none) |
 | `cronos status`               | Show the running Timer and how long it has run |
 | `cronos entry add`            | Log time by hand: `--start` with `--end` or `--duration`, on `--date` (today by default), with `--project`, `-d` and `--billable`/`--no-billable` |
 | `cronos entry list`           | List this week's Entries, newest first; `--from`/`--to` pick other days, and `--client`, `--project`, `--personal` or `--no-project` narrow them |
@@ -377,7 +384,7 @@ warning before saving), an error popup, or the help popup shows its own keys ins
 | `?`            | Show every key for the focused pane in a popup (`?` or `esc` closes it) |
 | `:`            | Open the command line, in `NORMAL` mode only (see below) |
 | `s`            | Start a Timer in the Start popup, from any pane in `NORMAL` mode |
-| `S`            | Stop the running Timer, from any pane in `NORMAL` mode |
+| `S`            | Stop the running Timer, from any pane in `NORMAL` mode, asking for a Description when it has none |
 | `esc`          | Close the innermost layer: the popup, form or dialog, then the selection, then the search. It never quits |
 | `q`            | Quit, in `NORMAL` mode only (it types a letter in a form or search, and does nothing in a popup or dialog) |
 | `ctrl+c`       | Quit, always |

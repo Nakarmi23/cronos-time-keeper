@@ -133,7 +133,7 @@ func TestATimerStartedAndStoppedElsewhereShowsOnTheNextTick(t *testing.T) {
 		t.Error("no Timer tick is due with a Timer running")
 	}
 
-	if _, err := other.StopTimer(t.Context(), ptr(c.now)); err != nil {
+	if _, err := other.StopTimer(t.Context(), service.Stop{End: ptr(c.now)}); err != nil {
 		t.Fatal(err)
 	}
 	u.tick()
@@ -179,7 +179,7 @@ func TestSStopsTheTimerFromAnyPane(t *testing.T) {
 	}
 }
 
-func TestSNamesATimerWithoutADescriptionByItsProject(t *testing.T) {
+func TestSAsksForADescriptionWhenTheTimerHasNone(t *testing.T) {
 	svc, c := timerFixture(t)
 	site, err := svc.ResolveProject(t.Context(), "site", 0)
 	if err != nil {
@@ -190,8 +190,48 @@ func TestSNamesATimerWithoutADescriptionByItsProject(t *testing.T) {
 	u := startTUI(t, svc, c)
 
 	u.press("S")
+	u.assertShows("Stop Timer", "has no Description", "Description")
+	u.assertHintBar("INSERT", "enter stop")
+	u.assertStatusBar("● 0:01:30")
 
-	u.assertMessages(`✓ Stopped the Timer on "Site" after`, "0:01:30.")
+	// Time spent typing is not tracked: it stops where S was pressed.
+	c.now = c.now.Add(time.Minute)
+	u.typeText("Fix login bug").press("enter")
+
+	u.assertHides("Stop Timer")
+	u.assertStatusBar("No Timer")
+	u.assertMessages(`✓ Stopped "Fix login bug" after 0:01:30.`)
+	entries, err := svc.ListEntries(t.Context(), service.EntryFilter{})
+	if err != nil || len(entries) != 1 || entries[0].Description != "Fix login bug" || entries[0].Duration(c.now) != 90*time.Second {
+		t.Errorf("Entries = %+v, %v; want one of 1:30 described as Fix login bug", entries, err)
+	}
+}
+
+func TestTheStopPopupRefusesAnEmptyDescription(t *testing.T) {
+	svc, c := timerFixture(t)
+	mustStartTimer(t, svc, service.NewTimer{})
+	u := startTUI(t, svc, c)
+
+	u.press("S", " ", "enter")
+
+	u.assertShows("Stop Timer", "Type a Description to stop the Timer.")
+	u.assertStatusBar("● 0:00:00")
+	if timer, err := svc.Timer(t.Context()); err != nil || timer == nil {
+		t.Errorf("Timer() = %+v, %v; want it still running", timer, err)
+	}
+}
+
+func TestEscCancelsTheStopPopupAndTheTimerRuns(t *testing.T) {
+	svc, c := timerFixture(t)
+	mustStartTimer(t, svc, service.NewTimer{})
+	u := startTUI(t, svc, c)
+
+	u.press("S").typeText("Nope").press("esc")
+
+	u.assertHides("Stop Timer")
+	u.assertHintBar("NORMAL")
+	u.assertStatusBar("● 0:00:00 (no description)")
+	u.assertMessagesHide("Stopped")
 }
 
 func TestSWithoutATimerWarns(t *testing.T) {

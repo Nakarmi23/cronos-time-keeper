@@ -64,7 +64,8 @@ the day it started. Entries may overlap.
 _Avoid_: Time entry, log, record, session
 
 **Description**:
-Optional free text on an Entry saying what was done, such as "Fix login bug".
+Free text on an Entry saying what was done, such as "Fix login bug". A Timer
+may start without one, but needs one to be stopped.
 _Avoid_: Note, title, task, comment
 
 **Continue**:

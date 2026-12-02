@@ -127,14 +127,23 @@ func (s *Service) StartTimer(ctx context.Context, in NewTimer) (Started, []Warni
 	return started, warnings, nil
 }
 
-// StopTimer ends the running Timer at end, or now when end is nil, and
-// returns it. It fails with ErrNoTimer when no Timer runs, and refuses an
-// end in the future or before the Timer's start.
-func (s *Service) StopTimer(ctx context.Context, end *time.Time) (Entry, error) {
+// Stop is the input for StopTimer.
+type Stop struct {
+	End *time.Time // nil for now
+	// Description replaces the Timer's when not nil. A Timer needs one to
+	// be stopped, so it must be given when the Timer has none.
+	Description *string
+}
+
+// StopTimer ends the running Timer at in.End, or now, and returns it. It
+// fails with ErrNoTimer when no Timer runs, refuses an end in the future
+// or before the Timer's start, and fails with ErrNoDescription when the
+// Timer would end with no Description.
+func (s *Service) StopTimer(ctx context.Context, in Stop) (Entry, error) {
 	now := s.timestamp()
 	stop := now
-	if end != nil {
-		stop = end.UTC().Truncate(time.Second)
+	if in.End != nil {
+		stop = in.End.UTC().Truncate(time.Second)
 		if stop.After(now) {
 			return Entry{}, fmt.Errorf("%w: a Timer can't end in the future", ErrInvalidTime)
 		}
@@ -157,9 +166,16 @@ func (s *Service) StopTimer(ctx context.Context, end *time.Time) (Entry, error) 
 		return Entry{}, fmt.Errorf("%w: the Timer started at %s, after %s",
 			ErrInvalidTime, e.Start.Local().Format(time.DateTime), stop.Local().Format(time.DateTime))
 	}
+	if in.Description != nil {
+		e.Description = strings.TrimSpace(*in.Description)
+	}
+	if e.Description == "" {
+		return Entry{}, fmt.Errorf("%w: the Timer has none, so give it one to stop it", ErrNoDescription)
+	}
 	e.End, e.UpdatedAt = &stop, now
-	n, err := execCount(ctx, tx, `UPDATE entries SET ended_at = ?, updated_at = ? WHERE id = ? AND ended_at IS NULL`,
-		formatTime(stop), formatTime(now), e.ID)
+	n, err := execCount(ctx, tx, `UPDATE entries SET description = ?, ended_at = ?, updated_at = ?
+		WHERE id = ? AND ended_at IS NULL`,
+		e.Description, formatTime(stop), formatTime(now), e.ID)
 	if err != nil {
 		return Entry{}, fmt.Errorf("stop timer: %w", err)
 	}
