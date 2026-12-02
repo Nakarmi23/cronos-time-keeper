@@ -13,15 +13,18 @@ import (
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
-// The fields of the Start popup, in tab order.
+// The fields of the Start popup, in tab order. Ended Timer is shown only
+// when starting ends a running Timer with no Description, which it needs
+// to end.
 const (
 	startFieldDescription = iota
 	startFieldProject
 	startFieldBillable
+	startFieldEnded
 	startFieldCount
 )
 
-var startFieldLabels = [startFieldCount]string{"Description", "Project", "Billable"}
+var startFieldLabels = [startFieldCount]string{"Description", "Project", "Billable", "Ended Timer"}
 
 // errNothingPicked is the Start popup's error when the Project picker's
 // search matches nothing, not even No Project.
@@ -29,9 +32,14 @@ var errNothingPicked = errors.New("nothing matches the search; change it, or pic
 
 // startForm is the Start popup: a Description, a Project picked with a
 // projectPicker, and Billable, which starts as the picked Project's and
-// is off, and fixed, for No Project. Like the other forms, it only
-// collects input and leaves checking it to the service.
+// is off, and fixed, for No Project. When starting ends a running Timer
+// with no Description, it asks for one for that Timer too. Like the other
+// forms, it only collects input and leaves checking it to the service.
 type startForm struct {
+	// ends is the running Timer that starting ends, when it has no
+	// Description, and ended is the one to give it.
+	ends        *service.Entry
+	ended       textinput.Model
 	description textinput.Model
 	picker      projectPicker
 	billable    bool
@@ -44,13 +52,18 @@ type startForm struct {
 }
 
 // newStartForm opens the popup with picker set up, its Billable the
-// picked Project's.
-func newStartForm(picker projectPicker) (startForm, tea.Cmd) {
+// picked Project's. ends is the running Timer starting ends, if it has no
+// Description, so the popup asks for one.
+func newStartForm(picker projectPicker, ends *service.Entry) (startForm, tea.Cmd) {
 	in := textinput.New()
 	in.Prompt = ""
 	in.Placeholder = "what you are working on (optional)"
 	in.SetWidth(40)
-	f := startForm{description: in, picker: picker, billableOf: -1}
+	ended := textinput.New()
+	ended.Prompt = ""
+	ended.Placeholder = "what it was for, needed to end it"
+	ended.SetWidth(40)
+	f := startForm{description: in, ended: ended, ends: ends, picker: picker, billableOf: -1}
 	f = f.followProject()
 	return f, f.description.Focus()
 }
@@ -81,15 +94,17 @@ func (f startForm) Update(msg tea.Msg) (startForm, tea.Cmd) {
 	if isKey {
 		switch {
 		case key.Matches(press, keys.nextField) && !(f.focus == startFieldProject && key.Matches(press, keys.pickNext)):
-			return f.focusField((f.focus + 1) % startFieldCount)
+			return f.focusField(f.step(1))
 		case key.Matches(press, keys.prevField) && !(f.focus == startFieldProject && key.Matches(press, keys.pickPrev)):
-			return f.focusField((f.focus + startFieldCount - 1) % startFieldCount)
+			return f.focusField(f.step(-1))
 		}
 	}
 	var cmd tea.Cmd
 	switch f.focus {
 	case startFieldDescription:
 		f.description, cmd = f.description.Update(msg)
+	case startFieldEnded:
+		f.ended, cmd = f.ended.Update(msg)
 	case startFieldProject:
 		f.picker, cmd = f.picker.Update(msg)
 		f = f.followProject()
@@ -102,14 +117,36 @@ func (f startForm) Update(msg tea.Msg) (startForm, tea.Cmd) {
 	return f, cmd
 }
 
+// shown is whether field is on the form: Ended Timer only when starting
+// ends a Timer with no Description.
+func (f startForm) shown(field int) bool {
+	return field != startFieldEnded || f.ends != nil
+}
+
+// step is the shown field dir fields away from the focused one, wrapping
+// around.
+func (f startForm) step(dir int) int {
+	field := f.focus
+	for {
+		field = (field + dir + startFieldCount) % startFieldCount
+		if f.shown(field) {
+			return field
+		}
+	}
+}
+
 func (f startForm) focusField(field int) (startForm, tea.Cmd) {
 	f.description.Blur()
+	f.ended.Blur()
 	f.picker.blur()
 	f.focus = field
 	switch field {
 	case startFieldDescription:
 		f.description.CursorEnd()
 		return f, f.description.Focus()
+	case startFieldEnded:
+		f.ended.CursorEnd()
+		return f, f.ended.Focus()
 	case startFieldProject:
 		return f, f.picker.focus()
 	}
@@ -126,6 +163,10 @@ func (f startForm) newTimer() (service.NewTimer, error) {
 	if p != nil {
 		in.ProjectID = p.ID
 	}
+	if f.ends != nil {
+		ended := f.ended.Value()
+		in.EndedDescription = &ended
+	}
 	return in, nil
 }
 
@@ -139,6 +180,7 @@ var startFieldErrors = []struct {
 	{service.ErrArchived, startFieldProject},
 	{service.ErrNotFound, startFieldProject},
 	{service.ErrNotBillable, startFieldBillable},
+	{service.ErrNoDescription, startFieldEnded},
 }
 
 // showError puts a failed start's error beside its field and moves there,
@@ -146,8 +188,11 @@ var startFieldErrors = []struct {
 func (f startForm) showError(err error) (startForm, tea.Cmd) {
 	f.fieldErr, f.formErr = [startFieldCount]string{}, ""
 	for _, fe := range startFieldErrors {
-		if errors.Is(err, fe.err) {
+		if errors.Is(err, fe.err) && f.shown(fe.field) {
 			f.fieldErr[fe.field] = err.Error()
+			if fe.field == startFieldEnded {
+				f.fieldErr[fe.field] = "Type a Description for the Timer this ends."
+			}
 			return f.focusField(fe.field)
 		}
 	}
@@ -175,6 +220,14 @@ func (f startForm) View() string {
 		lines = append(lines, errorStyle.Render(f.formErr), "")
 	}
 	for i := range startFieldCount {
+		if !f.shown(i) {
+			continue
+		}
+		if i == startFieldEnded {
+			t := *f.ends
+			lines = append(lines, "", dimStyle.Render(fmt.Sprintf("Starting ends the running Timer on %s, since %s, which has no Description.",
+				timerProject(t), t.Start.Local().Format("15:04"))))
+		}
 		label := labelStyle.Render(startFieldLabels[i])
 		if i == f.focus {
 			label = selectedStyle.Inherit(labelStyle).Render(startFieldLabels[i])
@@ -204,6 +257,8 @@ func (f startForm) fieldView(field int) string {
 			return "← " + choice + " →"
 		}
 		return choice
+	case startFieldEnded:
+		return f.ended.View()
 	}
 	return f.description.View()
 }

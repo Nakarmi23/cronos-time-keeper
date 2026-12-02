@@ -161,7 +161,13 @@ func (m Model) openStart() (Model, tea.Cmd) {
 			}
 		}
 	}
-	f, cmd := newStartForm(newProjectPicker(projects, chosen))
+	// Starting ends the running Timer, which needs a Description to end.
+	m.loadTimer()
+	var ends *service.Entry
+	if m.timer != nil && m.timer.Description == "" {
+		ends = m.timer
+	}
+	f, cmd := newStartForm(newProjectPicker(projects, chosen), ends)
 	m.timerForm = f
 	return m, cmd
 }

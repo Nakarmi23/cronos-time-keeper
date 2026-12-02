@@ -63,7 +63,8 @@ day; adding and editing Entries by hand in the TUI comes next.
   `cronos start` asks for the running Timer's Description before
   switching from one that has none, and an empty answer starts nothing;
   in scripts, where it can't ask, it needs `--stop-description` instead.
-  Switching in the TUI's Start popup doesn't ask. Only one Timer runs at a time:
+  The service refuses to end a Timer with no Description however it
+  ends. Only one Timer runs at a time:
   starting another ends the running one where the new one starts (a
   switch) and says which it ended. It lives in the database, so it keeps
   running whether or not Cronos is open, and `cronos status` shows it.
@@ -120,8 +121,11 @@ day; adding and editing Entries by hand in the TUI comes next.
   flipped, but is off, and fixed, for No Project. `enter` starts the
   Timer, switching from any running one, and logs news such as
   `Started "Fix login bug".`, after `Stopped "Old" after 0:10:00.` on a
-  switch; `esc` cancels. A Timer that can't start, such as on an
-  archived Project, says why beside the field and the popup stays. A Timer started or stopped from the CLI
+  switch; `esc` cancels. When the running Timer it would switch from has no
+  Description, the popup adds an **Ended Timer** field below the others
+  that must be filled, as a Timer can't end without one. A Timer that
+  can't start, such as on an archived Project, says why beside the
+  field and the popup stays. A Timer started or stopped from the CLI
   shows within a second. The left column, a quarter of the width (at
   least 24 columns and at most 40, so a wide terminal gives the rest to
   Entries), has `[1] Clients` above `[2] Projects`, laid out as sidebar
