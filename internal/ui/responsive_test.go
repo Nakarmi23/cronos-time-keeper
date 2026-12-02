@@ -103,7 +103,7 @@ func TestResizingKeepsFocusAndTheCursor(t *testing.T) {
 			continue
 		}
 		u.assertFocus("Projects")
-		u.assertShows("2 of 3")
+		u.assertShows("3 of 4") // below No Project and Site
 		u.assertRow("▌ Portal")
 	}
 

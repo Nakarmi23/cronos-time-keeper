@@ -89,7 +89,7 @@ func TestClickingARowInAnotherPaneFocusesItAndMovesTheCursor(t *testing.T) {
 
 	u.assertFocus("Projects")
 	u.assertRow("▌ Portal")
-	u.assertShows("1 of 4", "2 of 3")
+	u.assertShows("1 of 4", "3 of 4")
 }
 
 func TestClickingTheRuleOrBelowTheRowsKeepsTheCursor(t *testing.T) {
@@ -103,7 +103,7 @@ func TestClickingTheRuleOrBelowTheRowsKeepsTheCursor(t *testing.T) {
 	u.press("2")
 	_, y = u.locate("▌ Portal")
 	u.m, u.cmd = u.m.Update(tea.MouseClickMsg{X: 3, Y: y + 3, Button: tea.MouseLeft})
-	u.assertShows("2 of 3")
+	u.assertShows("3 of 4")
 	u.assertFocus("Projects")
 }
 
@@ -123,8 +123,8 @@ func TestTheWheelScrollsTheListUnderThePointerWithoutFocusingIt(t *testing.T) {
 
 	u.assertFocus("Clients")
 	u.assertShows("1 of 32")
-	u.assertHides("Project 06 ")
-	u.assertShows("Project 07", "7 of 30")
+	u.assertHides("Project 05 ") // below No Project
+	u.assertShows("Project 06", "7 of 31")
 }
 
 func TestTheWheelMovesTheCursorOnlyWhenItWouldLeaveTheView(t *testing.T) {
@@ -227,7 +227,7 @@ func TestTheWheelScrollsClientsWhileAnotherPaneHasFocus(t *testing.T) {
 
 	u.assertFocus("Projects")
 	u.assertHides("Client 04 ")
-	u.assertShows("▌ Client 05", "7 of 32", "1 of 30")
+	u.assertShows("▌ Client 05", "7 of 32", "2 of 31")
 }
 
 func TestTheWheelOverACollapsedPaneDoesNothing(t *testing.T) {
@@ -280,5 +280,5 @@ func TestClicksDoNothingInATooSmallTerminal(t *testing.T) {
 
 	u.resize(120, 40)
 	u.assertFocus("Projects")
-	u.assertShows("1 of 3")
+	u.assertShows("2 of 4")
 }

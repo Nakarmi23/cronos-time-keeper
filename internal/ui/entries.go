@@ -113,6 +113,8 @@ func (t entriesPane) filter() service.EntryFilter {
 		return service.EntryFilter{Personal: true}
 	case n.to == narrowClient:
 		return service.EntryFilter{ClientID: n.client.ID}
+	case n.to == narrowNoProject:
+		return service.EntryFilter{NoProject: true}
 	}
 	return service.EntryFilter{}
 }

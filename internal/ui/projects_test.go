@@ -85,7 +85,7 @@ func TestProjectsArchivedToggleArchiveAndRestore(t *testing.T) {
 	u.assertShows(`Archived project "Site"`)
 	u.assertHides("USD")
 
-	u.press(".")
+	u.press(".", "j") // off No Project, where the cursor stayed
 	u.assertRow("◌ Site")
 
 	u.press("r")
@@ -104,7 +104,7 @@ func TestRestoreProjectUnderArchivedClientShowsTheError(t *testing.T) {
 	}
 	u := start(t, svc).press("2")
 
-	u.press(".", "r")
+	u.press(".", "j", "r")
 
 	u.assertShows("restore the client first")
 	if !u.project("site").Archived() {

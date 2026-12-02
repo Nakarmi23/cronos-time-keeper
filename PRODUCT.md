@@ -38,8 +38,8 @@ Time tracking in the TUI is under way: `s` starts a Timer, or
 continues the Entry under the cursor in Entries, the status bar shows
 it, `S` stops it, and the Entries pane lists tracked time by day and
 adds, edits and deletes Entries by hand, one at a time or several at
-once in visual mode, and Detail shows the Entry under the cursor with
-what it is worth.
+once in visual mode, and can narrow to the Entries with no Project yet,
+and Detail shows the Entry under the cursor with what it is worth.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -275,12 +275,19 @@ what it is worth.
   pinned above the Clients, and starts on All, with nothing narrowed.
   `enter` on Personal or a Client narrows Projects and Entries to it, and
   `enter` on All clears the narrowing in both; `enter` on a Project
-  narrows Entries to it. Focus stays where it is, and moving the cursor
+  narrows Entries to it. While Projects isn't narrowed, a **No Project**
+  row is pinned above the Projects, set apart by a rule and counted in
+  the position footer, though the cursor starts on the first Project;
+  `enter` on it narrows Entries to the Entries with no Project yet, as
+  `[3] Entries · No Project`, with the totals following. It can't be
+  edited, archived, deleted or selected in visual mode. Personal is
+  Personal Projects only, so narrowing to it never shows Entries with no
+  Project. Focus stays where it is, and moving the cursor
   never changes another pane. The narrowing shows as a breadcrumb in the
   pane's title, as in `[2] Projects · Acme` or `[3] Entries · Acme › Site`,
   and `x` clears it: in Projects, it clears Entries too, and in Entries
   it widens one level at a time, from `Acme › Site` to `Acme` to
-  everything. Narrowing to an archived Client shows its archived
+  everything, and from `No Project` straight to everything. Narrowing to an archived Client shows its archived
   Projects, and ending that narrowing hides them again unless they were
   already shown. A narrowed pane with nothing in it
   says what it is narrowed to and that `x` clears it.
@@ -327,6 +334,7 @@ what it is worth.
 | TUI Detail pane for Clients and Projects       | Done    |
 | TUI Detail for an Entry, with its amount       | Done    |
 | TUI narrowing from the Clients pane            | Done    |
+| TUI No Project narrowing for Entries           | Done    |
 | TUI hint bar, mode tag and help popup          | Done    |
 | TUI popups for forms, confirmations and errors | Done    |
 | TUI unread Messages badge in the status bar    | Done    |
@@ -534,14 +542,14 @@ rest are changed. A cancelled delete keeps the selection.
 | --------------- | --------------------------------------------- |
 | `n`             | Add a Project                                 |
 | `e`             | Edit or move the selected Project             |
-| `enter`         | Narrow Entries to the selected Project        |
+| `enter`         | Narrow Entries to the selected Project, or on No Project to the Entries with no Project |
 | `a`             | Archive the selected Project                  |
 | `r`             | Restore the selected Project (its Client must not be archived) |
 | `d`             | Delete the selected Project, after confirming in a dialog |
 | `V` / `space`   | Select rows, in visual mode, to archive, restore or delete together |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `.`             | Show or hide archived Projects                |
-| `x`             | Clear the narrowing, in Entries too           |
+| `x`             | Clear the narrowing, in Entries too (No Project included) |
 
 ### Entries pane
 
@@ -553,7 +561,7 @@ rest are changed. A cancelled delete keeps the selection.
 | `d`             | Delete the Entry under the cursor, after confirming in a dialog |
 | `V` / `space`   | Select Entries, in visual mode, to delete, flip Billable on or move together |
 | `/`             | Search by Description, Project or Client name (`enter` keeps the search, `esc` clears it) |
-| `x`             | Widen the narrowing one level: from a Project to its Client (or Personal), then to everything |
+| `x`             | Widen the narrowing one level: from a Project to its Client (or Personal), then to everything; from No Project straight to everything |
 
 The add and edit forms open as a popup over the layout and take typing
 straight away. `tab`/`↓` and `shift+tab`/`↑` move between fields,

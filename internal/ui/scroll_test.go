@@ -96,17 +96,18 @@ func TestPageMotions(t *testing.T) {
 func TestProjectsScrollTheSameWay(t *testing.T) {
 	u := start(t, thirtyClients(t))
 
+	// The No Project row comes first.
 	u.press("2", "G")
-	u.assertShows("30 of 30", "Project 30")
+	u.assertShows("31 of 31", "Project 30")
 	u.assertHides("Project 01")
 
 	page := u.rowsShown("Project ")
 	u.press("g", "g", "ctrl+f")
-	u.assertShows(fmt.Sprintf("%d of 30", 1+page), fmt.Sprintf("Project %02d", 1+page))
+	u.assertShows(fmt.Sprintf("%d of 31", 1+page), fmt.Sprintf("Project %02d", page))
 	u.press("ctrl+b", "ctrl+d")
-	u.assertShows(fmt.Sprintf("%d of 30", 1+page/2))
+	u.assertShows(fmt.Sprintf("%d of 31", 1+page/2))
 	u.press("ctrl+u")
-	u.assertShows("1 of 30")
+	u.assertShows("1 of 31")
 }
 
 func TestScrollingLeavesTheOtherPaneAlone(t *testing.T) {
@@ -114,7 +115,7 @@ func TestScrollingLeavesTheOtherPaneAlone(t *testing.T) {
 
 	u.press("G")
 
-	u.assertShows("32 of 32", "1 of 30", "Project 01")
+	u.assertShows("32 of 32", "2 of 31", "Project 01")
 }
 
 func TestTheFooterCountsWhatTheSearchMatches(t *testing.T) {
@@ -151,11 +152,18 @@ func TestAGLeftPendingIsForgottenWhenFocusMoves(t *testing.T) {
 
 func TestTheRuleScrollsAwayWithThePinnedRows(t *testing.T) {
 	u := start(t, thirtyClients(t))
-	u.assertShows("│ ───")
+	rule := func() bool {
+		return strings.Contains(strings.Join(u.paneLines("[1] Clients"), "\n"), "───")
+	}
+	if !rule() {
+		t.Fatalf("Clients shows no rule:\n%s", u.screen())
+	}
 
 	u.press("G")
 
-	u.assertHides("│ ───")
+	if rule() {
+		t.Errorf("Clients still shows its rule:\n%s", u.screen())
+	}
 	u.assertRow("▌ Client 30")
 }
 

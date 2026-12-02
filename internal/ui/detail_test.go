@@ -350,7 +350,7 @@ func TestDetailShowsWhetherAClientOrProjectIsArchived(t *testing.T) {
 	u.press(".", "G")
 	u.assertDetail("Status", "archived")
 	u.assertDetail(on(archived.ArchivedAt))
-	u.press("2", ".")
+	u.press("2", ".", "j") // off No Project, where the cursor stayed with no active Projects
 	u.assertDetail("Site")
 	u.assertDetail("Status", "archived")
 	u.assertDetail(on(archived.ArchivedAt))

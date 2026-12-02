@@ -15,7 +15,8 @@ import (
 
 // projectsPane lists Projects, of every Client and Personal ones, and adds,
 // edits, archives, restores and deletes them through the service, as
-// clientsPane does for Clients.
+// clientsPane does for Clients. While it isn't narrowed, a No Project row
+// is pinned above them, to narrow Entries to those with no Project.
 type projectsPane struct {
 	svc             *service.Service
 	defaultCurrency string
@@ -29,7 +30,7 @@ type projectsPane struct {
 	archivedForNarrowing bool
 	hasArchived          bool // whether any Project is archived, when none are shown
 	search               textinput.Model
-	scroll               scroller  // the cursor, an index into visible(), and the rows in view
+	scroll               scroller  // the cursor, an index into the rows, and the rows in view
 	selection            selection // the rows picked while selecting
 	form                 projectForm
 }
@@ -53,6 +54,30 @@ type saveProjectMsg struct {
 	confirmed bool
 }
 
+// noProjectRow is the No Project row, pinned above the Projects while the
+// pane isn't narrowed.
+const noProjectRow = 0
+
+// pinnedRows is how many rows are pinned above the Projects: the No
+// Project row, while the pane isn't narrowed, or none.
+func (t projectsPane) pinnedRows() int {
+	if t.narrowing.on() {
+		return 0
+	}
+	return 1
+}
+
+// rows is how many rows the pane lists: any pinned ones and the visible
+// Projects.
+func (t projectsPane) rows() int {
+	return t.pinnedRows() + len(t.visible())
+}
+
+// onNoProject is whether the cursor is on the No Project row.
+func (t projectsPane) onNoProject() bool {
+	return t.pinnedRows() > 0 && t.scroll.cursor == noProjectRow
+}
+
 // newProjectsPane is the pane over svc, with the Projects loaded, or the
 // error loading them.
 func newProjectsPane(svc *service.Service) (projectsPane, error) {
@@ -60,7 +85,9 @@ func newProjectsPane(svc *service.Service) (projectsPane, error) {
 	search.Prompt = "/"
 	search.Placeholder = "name or slug"
 	t := projectsPane{svc: svc, search: search}
-	return t, t.reload(0)
+	err := t.reload(0)
+	t.toFirstProject()
+	return t, err
 }
 
 // inputMode is what keys mean in the pane.
@@ -93,14 +120,14 @@ func (t *projectsPane) reload(id int64) error {
 	}
 	for i, p := range t.visible() {
 		if p.ID == id {
-			t.scroll.moveTo(i)
+			t.scroll.moveTo(t.pinnedRows() + i)
 			break
 		}
 	}
 	t.selection.reanchor(t.rowIDs(), anchor)
 	// Keep the cursor on a row, as selected depends on it, until the
 	// next fit.
-	t.scroll.fit(len(t.visible()), t.scroll.height)
+	t.scroll.fit(t.rows(), t.scroll.height)
 	return nil
 }
 
@@ -118,9 +145,9 @@ func (t projectsPane) visible() []service.Project {
 	return matches
 }
 
-// narrowTo narrows the pane to n, with no search. For an archived Client,
-// whose Projects are archived too, archived Projects are shown until the
-// narrowing ends.
+// narrowTo narrows the pane to n, with no search and the cursor on its
+// first Project. For an archived Client, whose Projects are archived too,
+// archived Projects are shown until the narrowing ends.
 func (t *projectsPane) narrowTo(n narrowing) error {
 	t.mode = browsing
 	t.scroll.moveTo(0)
@@ -130,7 +157,9 @@ func (t *projectsPane) narrowTo(n narrowing) error {
 		t.showArchived, t.archivedForNarrowing = true, true
 	}
 	t.narrowing = n
-	return t.reload(0)
+	err := t.reload(0)
+	t.toFirstProject()
+	return err
 }
 
 // clearNarrowing ends the narrowing, keeping the selected Project
@@ -160,17 +189,20 @@ func (t *projectsPane) endNarrowing() {
 	t.narrowing = narrowing{}
 }
 
+// selected is the Project the cursor is on, if it is on one rather than
+// the No Project row.
 func (t projectsPane) selected() (service.Project, bool) {
-	visible := t.visible()
-	if len(visible) == 0 {
+	visible, i := t.visible(), t.scroll.cursor-t.pinnedRows()
+	if i < 0 || i >= len(visible) {
 		return service.Project{}, false
 	}
-	return visible[t.scroll.cursor], true
+	return visible[i], true
 }
 
-// rowIDs is the ID of each row's Project, for the selection.
+// rowIDs is the ID of each row's Project, or 0 for the No Project row,
+// which is never selected, for the selection.
 func (t projectsPane) rowIDs() []int64 {
-	var ids []int64
+	ids := make([]int64, t.pinnedRows(), t.rows())
 	for _, p := range t.visible() {
 		ids = append(ids, p.ID)
 	}
@@ -185,7 +217,7 @@ func (t projectsPane) picked() []service.Project {
 	visible := t.visible()
 	var picked []service.Project
 	for _, r := range t.selection.rows(t.rowIDs(), t.scroll.cursor) {
-		picked = append(picked, visible[r])
+		picked = append(picked, visible[r-t.pinnedRows()])
 	}
 	return picked
 }
@@ -219,7 +251,7 @@ func (t projectsPane) updateBrowse(msg tea.Msg) (projectsPane, tea.Cmd, effects)
 		return t, nil, effects{}
 	}
 	p, hasSelection := t.selected()
-	if t.scroll.update(press, len(t.visible())) {
+	if t.scroll.update(press, t.rows()) {
 		return t, nil, effects{}
 	}
 	var e effects
@@ -233,9 +265,13 @@ func (t projectsPane) updateBrowse(msg tea.Msg) (projectsPane, tea.Cmd, effects)
 	case key.Matches(press, keys.showArchived):
 		t.showArchived, t.archivedForNarrowing = !t.showArchived, false
 		e.noteErr(t.reload(p.ID))
+	case key.Matches(press, keys.narrowEntries) && t.onNoProject():
+		e.narrow = narrowIntent{act: narrowIn, to: narrowToNoProject()}
 	case key.Matches(press, keys.narrowEntries) && hasSelection:
 		e.narrow = narrowIntent{act: narrowIn, to: narrowToProject(p)}
-	case key.Matches(press, keys.clearNarrowing) && t.narrowing.on():
+	case key.Matches(press, keys.clearNarrowing):
+		// Clears Entries' narrowing too, such as to No Project, even when
+		// Projects isn't narrowed itself.
 		e.narrow = narrowIntent{act: clearNarrowing}
 	case key.Matches(press, keys.selectRange) && hasSelection, key.Matches(press, keys.toggleSelected) && hasSelection:
 		t.mode, t.selection = selecting, newSelection()
@@ -263,7 +299,7 @@ func (t projectsPane) updateBrowse(msg tea.Msg) (projectsPane, tea.Cmd, effects)
 // does.
 func (t projectsPane) updateSelect(msg tea.Msg) (projectsPane, tea.Cmd, effects) {
 	press, ok := msg.(tea.KeyPressMsg)
-	if !ok || t.scroll.update(press, len(t.visible())) {
+	if !ok || t.scroll.update(press, t.rows()) {
 		return t, nil, effects{}
 	}
 	ids, cursor := t.rowIDs(), t.scroll.cursor
@@ -312,9 +348,20 @@ func (t projectsPane) updateSearch(msg tea.Msg) (projectsPane, tea.Cmd, effects)
 	var cmd tea.Cmd
 	t.search, cmd = t.search.Update(msg)
 	if t.search.Value() != before {
-		t.scroll.moveTo(0)
+		t.toFirstProject()
 	}
 	return t, cmd, effects{}
+}
+
+// toFirstProject puts the cursor on the first visible Project, or on No
+// Project when there is none, as when the list starts or the search
+// changes.
+func (t *projectsPane) toFirstProject() {
+	if len(t.visible()) == 0 {
+		t.scroll.moveTo(0)
+		return
+	}
+	t.scroll.moveTo(t.pinnedRows())
 }
 
 // openForm opens the form to edit p, or to add a Project when p is nil.
@@ -540,9 +587,13 @@ func (t projectsPane) fullHelp() []key.Binding {
 	return bindings
 }
 
-// View is the pane's content, as on clientsPane.
+// View is the pane's content: any search, the rows, and what to say when
+// no Projects are listed.
 func (t projectsPane) View(width int, fill color.Color) string {
-	return stackList(t.above(), t.list(width, fill), nil)
+	if t.rows() == 0 {
+		return stackList(t.above(), dimStyle.Render(wrap(t.empty(), width)), nil)
+	}
+	return stackList(t.above(), t.list(width, fill), t.below(width))
 }
 
 // above is what the pane shows above its list.
@@ -553,61 +604,86 @@ func (t projectsPane) above() []string {
 	return nil
 }
 
-// fit scrolls the list to fit a pane with room for content height lines
-// tall.
-func (t *projectsPane) fit(height int) {
-	t.scroll.fit(len(t.visible()), listRows(height, t.above(), nil, false))
+// below is what the pane shows below its rows: what to say when no
+// Projects are listed under the No Project row.
+func (t projectsPane) below(width int) []string {
+	if empty := t.empty(); empty != "" && t.rows() > 0 {
+		return []string{dimStyle.Render(wrap(empty, width))}
+	}
+	return nil
+}
+
+// fit scrolls the list to fit a pane with room for content width columns
+// wide and height lines tall.
+func (t *projectsPane) fit(width, height int) {
+	t.scroll.fit(t.rows(), listRows(height, t.above(), t.below(width), t.ruleAt() > 0))
 }
 
 // click moves the cursor to the row on line of the pane's content, if a
-// row is on that line. Its sections don't depend on the pane's width.
+// row is on that line. What is above the rows doesn't depend on the
+// pane's width.
 func (t *projectsPane) click(_, line int) {
-	if r, ok := listRowAt(line, t.above(), t.scroll, len(t.visible()), 0); ok {
+	if r, ok := listRowAt(line, t.above(), t.scroll, t.rows(), t.ruleAt()); ok {
 		t.scroll.moveTo(r)
 	}
 }
 
 // wheel scrolls the list n rows down, or up when n is negative.
 func (t *projectsPane) wheel(n int) {
-	t.scroll.scrollBy(n, len(t.visible()))
+	t.scroll.scrollBy(n, t.rows())
 }
 
-// position is the footer for the pane, such as "12 of 240".
+// position is the footer for the pane, such as "12 of 240", counting the
+// No Project row.
 func (t projectsPane) position() string {
-	return t.scroll.position(len(t.visible()))
+	return t.scroll.position(t.rows())
 }
 
 func (t projectsPane) formView() string {
 	return t.form.View()
 }
 
-// list renders the visible Projects with their Client (or Personal), one
-// per row, with the selected one marked and archived ones dimmed.
-func (t projectsPane) list(width int, fill color.Color) string {
+// ruleAt is the row the rule setting the No Project row apart is drawn
+// above: the first Project, or none (0) when there is no such row or no
+// Projects are listed.
+func (t projectsPane) ruleAt() int {
+	if len(t.visible()) == 0 {
+		return 0
+	}
+	return t.pinnedRows()
+}
+
+// empty is what to say when no Projects are listed, or nothing.
+func (t projectsPane) empty() string {
 	visible := t.visible()
 	query := strings.TrimSpace(t.search.Value())
 	narrowed := t.narrowing.on()
-	var empty string // what to say instead of an empty list
 	switch {
 	case len(visible) == 0 && narrowed && query == "" && t.showArchived:
-		empty = fmt.Sprintf("No Projects for %q. Press n to add one, or x to show every Project.", t.narrowing.label())
+		return fmt.Sprintf("No Projects for %q. Press n to add one, or x to show every Project.", t.narrowing.label())
 	case len(visible) == 0 && narrowed && query == "":
-		empty = fmt.Sprintf("No active Projects for %q. Press n to add one, or x to show every Project.", t.narrowing.label())
+		return fmt.Sprintf("No active Projects for %q. Press n to add one, or x to show every Project.", t.narrowing.label())
 	case len(visible) == 0 && narrowed && len(t.projects) > 0:
-		empty = fmt.Sprintf("No Projects for %q match %q. Press esc to clear the search, or x to show every Project.", t.narrowing.label(), query)
+		return fmt.Sprintf("No Projects for %q match %q. Press esc to clear the search, or x to show every Project.", t.narrowing.label(), query)
 	case len(t.projects) == 0 && (t.showArchived || !t.hasArchived):
-		empty = "No Projects yet. Press n to add one."
+		return "No Projects yet. Press n to add one."
 	case len(t.projects) == 0:
-		empty = "No active Projects. Press n to add one, or . to show archived ones."
+		return "No active Projects. Press n to add one, or . to show archived ones."
 	case len(visible) == 0:
-		empty = fmt.Sprintf("No Projects match %q.", query)
+		return fmt.Sprintf("No Projects match %q.", query)
 	}
-	if empty != "" {
-		return dimStyle.Render(wrap(empty, width))
-	}
+	return ""
+}
 
+// list renders any No Project row, then the visible Projects with their
+// Client (or Personal), one per row, with the selected one marked and
+// archived ones dimmed.
+func (t projectsPane) list(width int, fill color.Color) string {
 	var rows []listRow
-	for _, p := range visible {
+	if t.pinnedRows() > 0 {
+		rows = append(rows, listRow{name: noProjectChoice})
+	}
+	for _, p := range t.visible() {
 		client := "Personal"
 		if !p.Personal() {
 			client = p.Client.Name
@@ -618,8 +694,8 @@ func (t projectsPane) list(width int, fill color.Color) string {
 	if t.mode == searching {
 		cursor = -1
 	}
-	from, to := t.scroll.window(len(visible))
+	from, to := t.scroll.window(len(rows))
 	ids := t.rowIDs()
 	marked := func(r int) bool { return t.mode == selecting && t.selection.has(ids, r, t.scroll.cursor) }
-	return renderList(rows, from, to, width, cursor, 0, marked, fill)
+	return renderList(rows, from, to, width, cursor, t.ruleAt(), marked, fill)
 }

@@ -177,7 +177,7 @@ func TestStartingOnAnArchivedProjectShowsWhyBesideIt(t *testing.T) {
 	if _, _, err := svc.ArchiveProject(t.Context(), mustProject(t, svc, "site").ID); err != nil {
 		t.Fatal(err)
 	}
-	u := startTUI(t, svc, c).press("2", ".", "g", "g")
+	u := startTUI(t, svc, c).press("2", ".", "g", "g", "j")
 
 	u.press("s", "enter")
 
