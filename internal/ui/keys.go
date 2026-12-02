@@ -9,6 +9,7 @@ type keyMap struct {
 	help, closeHelp key.Binding
 	stopTimer       key.Binding
 	startTimer      key.Binding
+	continueEntry   key.Binding // s on an Entry in Entries
 
 	openCommand, runCommand, cancelCommand key.Binding
 
@@ -61,6 +62,8 @@ var keys = keyMap{
 	closeHelp:  key.NewBinding(key.WithKeys("esc", "?"), key.WithHelp("esc", "close")),
 	stopTimer:  key.NewBinding(key.WithKeys("S"), key.WithHelp("S", "stop the Timer")),
 	startTimer: key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "start a Timer")),
+	// continueEntry is startTimer on an Entry that has ended, in Entries.
+	continueEntry: key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "continue")),
 
 	openCommand:   key.NewBinding(key.WithKeys(":"), key.WithHelp(":", "command line (:q, :set <key> <value>)")),
 	runCommand:    key.NewBinding(key.WithKeys("enter")),

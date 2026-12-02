@@ -371,7 +371,7 @@ func (t entriesPane) shortHelp() []key.Binding {
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
 	}
 	// Starting a Timer is what the pane is for, so it comes first.
-	bindings := []key.Binding{keys.startTimer, keys.search}
+	bindings := []key.Binding{t.startHelp(), keys.search}
 	if n, ok := t.narrowingHelp(); ok {
 		bindings = append(bindings, n)
 	}
@@ -384,7 +384,7 @@ func (t entriesPane) fullHelp() []key.Binding {
 	if t.mode == searching {
 		return t.shortHelp()
 	}
-	bindings := append(motionHelp(), keys.search)
+	bindings := append(motionHelp(), t.startHelp(), keys.search)
 	if n, ok := t.narrowingHelp(); ok {
 		bindings = append(bindings, n)
 	}
@@ -392,6 +392,22 @@ func (t entriesPane) fullHelp() []key.Binding {
 		bindings = append(bindings, keys.clearSearch)
 	}
 	return bindings
+}
+
+// continuable is the Entry under the cursor, if it has ended, so s
+// continues it.
+func (t entriesPane) continuable() (service.Entry, bool) {
+	e, ok := t.selected()
+	return e, ok && !e.Running()
+}
+
+// startHelp is what s does: continue the Entry under the cursor, or start
+// a Timer from the Start popup.
+func (t entriesPane) startHelp() key.Binding {
+	if _, ok := t.continuable(); ok {
+		return keys.continueEntry
+	}
+	return keys.startTimer
 }
 
 // narrowingHelp is what x does, if anything: widen a Project's narrowing

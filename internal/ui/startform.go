@@ -71,6 +71,16 @@ func newStartForm(picker projectPicker, ends *service.Entry, since string) (star
 	return f, f.description.Focus()
 }
 
+// fill sets the Description and Billable, such as an Entry's being
+// continued.
+func (f startForm) fill(description string, billable bool) startForm {
+	f.description.SetValue(description)
+	if !f.billableFixed() {
+		f.billable = billable
+	}
+	return f
+}
+
 // followProject sets Billable to the picked Project's, when another is
 // picked than the one it was set for.
 func (f startForm) followProject() startForm {

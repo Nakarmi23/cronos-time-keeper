@@ -34,9 +34,10 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 Clients and Projects are complete, in both the TUI and the CLI. Time
 tracking works in the CLI, with the **Timer** and Entries managed by hand.
-Time tracking in the TUI is under way: `s` starts a Timer, the status
-bar shows it, `S` stops it, and the Entries pane lists tracked time by
-day; adding and editing Entries by hand in the TUI comes next.
+Time tracking in the TUI is under way: `s` starts a Timer, or
+continues the Entry under the cursor in Entries, the status bar shows
+it, `S` stops it, and the Entries pane lists tracked time by day;
+adding and editing Entries by hand in the TUI comes next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -160,8 +161,17 @@ day; adding and editing Entries by hand in the TUI comes next.
   day's total counts what the search lists, while the week's counts the
   whole narrowing. The cursor moves over Entries
   only, skipping headers, and `/` searches by Description, Project or
-  Client name. With nothing tracked it suggests `s` to start a Timer and
-  `n` to add an Entry. Detail follows
+  Client name. `s` on an Entry **continues** it: a new Timer starts
+  straight away, with no popup, with that Entry's Description, Project
+  and Billable and a Rate Snapshot from the Project as it is now,
+  switching from any running Timer and logging news of both, as the
+  Start popup does. The Entry itself is left as it was. An Entry
+  on an archived Project can't be continued, which an error popup says.
+  When the running Timer it would switch from has no Description, the
+  Start popup opens filled in from the Entry, on its Ended Timer field.
+  On the pinned Timer, `s` opens the Start popup as in other panes.
+  With nothing tracked it suggests `s` to start a Timer and `n` to add
+  an Entry. Detail follows
   the cursor in the focused pane. It heads with the name, whether it is a
   Client or Project, its Slug and ID, then lists its fields in two columns
   (one in a narrow terminal) with any notes below. Both show whether they
@@ -303,6 +313,7 @@ day; adding and editing Entries by hand in the TUI comes next.
 | TUI Timer in the status bar, `S` to stop       | Done    |
 | TUI Entries list by day, with totals           | Done    |
 | TUI Start popup on `s`, with a Project picker  | Done    |
+| TUI Continue an Entry with `s`                 | Done    |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
@@ -395,7 +406,7 @@ warning before saving), an error popup, or the help popup shows its own keys ins
 | -------------- | ------ |
 | `?`            | Show every key for the focused pane in a popup (`?` or `esc` closes it) |
 | `:`            | Open the command line, in `NORMAL` mode only (see below) |
-| `s`            | Start a Timer in the Start popup, from any pane in `NORMAL` mode |
+| `s`            | Start a Timer in the Start popup, from any pane in `NORMAL` mode (in Entries, on an Entry that has ended, continue it instead) |
 | `S`            | Stop the running Timer, from any pane in `NORMAL` mode, asking for a Description when it has none |
 | `esc`          | Close the innermost layer: the popup, form or dialog, then the selection, then the search. It never quits |
 | `q`            | Quit, in `NORMAL` mode only (it types a letter in a form or search, and does nothing in a popup or dialog) |
@@ -501,6 +512,7 @@ selection.
 
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
+| `s`             | Continue the Entry under the cursor: start a new Timer with its Description, Project and Billable (on the running Timer, open the Start popup) |
 | `/`             | Search by Description, Project or Client name (`enter` keeps the search, `esc` clears it) |
 | `x`             | Widen the narrowing one level: from a Project to its Client (or Personal), then to everything |
 
