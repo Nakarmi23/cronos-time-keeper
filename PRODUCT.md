@@ -60,7 +60,10 @@ day; adding and editing Entries by hand in the TUI comes next.
   an earlier time today instead of now. A Timer needs a Description to
   stop, so one started without one is stopped with
   `cronos stop -d "Fix login bug"`, and `-d` also replaces one it has.
-  Ending a Timer by switching to another needs none. Only one Timer runs at a time:
+  `cronos start` asks for the running Timer's Description before
+  switching from one that has none, and an empty answer starts nothing;
+  in scripts, where it can't ask, it needs `--stop-description` instead.
+  Switching in the TUI's Start popup doesn't ask. Only one Timer runs at a time:
   starting another ends the running one where the new one starts (a
   switch) and says which it ended. It lives in the database, so it keeps
   running whether or not Cronos is open, and `cronos status` shows it.
@@ -304,7 +307,7 @@ day; adding and editing Entries by hand in the TUI comes next.
 | Command                       | What it does                                   |
 | ----------------------------- | ---------------------------------------------- |
 | `cronos`                      | Open the TUI                                   |
-| `cronos start [project]`      | Start the Timer, on a Project or with no Project (`-d` Description, `--at` an earlier time today, `--billable`/`--no-billable`); switches if one is running |
+| `cronos start [project]`      | Start the Timer, on a Project or with no Project (`-d` Description, `--at` an earlier time today, `--billable`/`--no-billable`); switches if one is running, asking for its Description first when it has none (`--stop-description` in scripts) |
 | `cronos stop`                 | Stop the Timer (`--at` an earlier time today, `-d` a Description, needed when it has none) |
 | `cronos status`               | Show the running Timer and how long it has run |
 | `cronos entry add`            | Log time by hand: `--start` with `--end` or `--duration`, on `--date` (today by default), with `--project`, `-d` and `--billable`/`--no-billable` |
