@@ -60,9 +60,12 @@ type Started struct {
 
 // StartTimer starts the Timer, taking a Rate Snapshot from its Project. If a
 // Timer is already running it switches: the running one ends at the new
-// start. A start in the future, or one before the running Timer's start,
-// is refused, as is an archived Project or one whose Client is archived,
-// and Billable with no Project. Overlaps with other Entries are allowed, with a warning.
+// start, and needs a Description, as any Timer does to end: its own, or
+// in.EndedDescription, or the switch fails with ErrNoDescription. A start
+// in the future, or one before the running Timer's start, is refused, as
+// is an archived Project or one whose Client is archived, and Billable
+// with no Project. Overlaps with other Entries are allowed, with a
+// warning.
 func (s *Service) StartTimer(ctx context.Context, in NewTimer) (Started, []Warning, error) {
 	if in.ProjectID == 0 {
 		if err := checkNoProjectBillable(in.Billable); err != nil {
@@ -95,6 +98,14 @@ func (s *Service) StartTimer(ctx context.Context, in NewTimer) (Started, []Warni
 		_, err = tx.ExecContext(ctx, `UPDATE entries SET description = ? WHERE id = ?`,
 			sql.NullString{String: d, Valid: d != ""}, endedID)
 	}
+	var ended *Entry
+	if err == nil && endedID != 0 {
+		var e Entry
+		if e, err = entryByID(ctx, tx, endedID); err == nil && e.Description == "" {
+			return Started{}, nil, fmt.Errorf("%w: the running Timer has none, so give it one to end it", ErrNoDescription)
+		}
+		ended = &e
+	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Started{}, nil, fmt.Errorf("start timer: %w", err)
 	}
@@ -121,14 +132,7 @@ func (s *Service) StartTimer(ctx context.Context, in NewTimer) (Started, []Warni
 		return Started{}, nil, fmt.Errorf("start timer: %w", err)
 	}
 
-	started := Started{Timer: e}
-	if endedID != 0 {
-		ended, err := entryByID(ctx, tx, endedID)
-		if err != nil {
-			return Started{}, nil, fmt.Errorf("start timer: %w", err)
-		}
-		started.Ended = &ended
-	}
+	started := Started{Timer: e, Ended: ended}
 	if err := s.commit(ctx, tx); err != nil {
 		return Started{}, nil, fmt.Errorf("start timer: %w", err)
 	}
