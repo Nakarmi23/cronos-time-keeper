@@ -37,8 +37,8 @@ tracking works in the CLI, with the **Timer** and Entries managed by hand.
 Time tracking in the TUI is under way: `s` starts a Timer, or
 continues the Entry under the cursor in Entries, the status bar shows
 it, `S` stops it, and the Entries pane lists tracked time by day and
-adds, edits and deletes Entries by hand; acting on several Entries at
-once in visual mode comes next.
+adds, edits and deletes Entries by hand, one at a time or several at
+once in visual mode.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -334,6 +334,7 @@ once in visual mode comes next.
 | TUI Start popup on `s`, with a Project picker  | Done    |
 | TUI Continue an Entry with `s`                 | Done    |
 | TUI add, edit and delete Entries               | Done    |
+| TUI visual mode on Entries                     | Done    |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
@@ -479,9 +480,10 @@ skips.
 
 ### Visual mode
 
-In Clients and Projects, `V` or `space` starts selecting rows. Selected
-rows, archived or not, are filled in, with a `+` before them, and the cursor
-keeps its bar.
+In Clients, Projects and Entries, `V` or `space` starts selecting rows.
+Selected rows, archived or not, are filled in, with a `+` before them, and
+the cursor keeps its bar. In Entries, the rows are Entries, the running
+Timer included, and never day headers.
 Only the moves above, `?` and these keys work until the selection is
 acted on or cleared.
 
@@ -489,15 +491,17 @@ acted on or cleared.
 | --------------- | --------------------------------------------- |
 | `V`             | Select from this row to wherever the cursor moves (in `VISUAL`, start a new range here, keeping what is selected) |
 | `space`         | Select or unselect this row, ending any range and keeping its rows |
-| `a`             | Archive every selected item                   |
-| `r`             | Restore every selected item                   |
+| `a`             | Archive every selected item (Clients and Projects) |
+| `r`             | Restore every selected item (Clients and Projects) |
 | `d`             | Delete every selected item, after confirming once with how many |
+| `b`             | Flip Billable on every selected Entry; those with no Project are skipped, as they are never Billable |
+| `m`             | Move every selected Entry to a Project, or No Project, picked in a popup; each takes that Project's Rate Snapshot (`esc` goes back to the selection) |
 | `esc`           | Clear the selection and go back to `NORMAL`   |
 
 Each item is changed on its own. Those that can't be, such as a Client that
-still has Projects or one already archived, are logged with why as
-warnings in Messages, and the rest are changed. A cancelled delete keeps the
-selection.
+still has Projects, one already archived, or an Entry moved to a Project
+archived meanwhile, are logged with why as warnings in Messages, and the
+rest are changed. A cancelled delete keeps the selection.
 
 ### Clients pane
 
@@ -536,6 +540,7 @@ selection.
 | `n`             | Add an Entry                                  |
 | `e`             | Edit the Entry under the cursor, or move it to another Project or No Project (on the running Timer, with no End) |
 | `d`             | Delete the Entry under the cursor, after confirming in a dialog |
+| `V` / `space`   | Select Entries, in visual mode, to delete, flip Billable on or move together |
 | `/`             | Search by Description, Project or Client name (`enter` keeps the search, `esc` clears it) |
 | `x`             | Widen the narrowing one level: from a Project to its Client (or Personal), then to everything |
 
