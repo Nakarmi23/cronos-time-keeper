@@ -247,6 +247,33 @@ func (m Model) logStarted(started service.Started, warnings []service.Warning) M
 	return m
 }
 
+// continueEntryMsg is the answer to whether to continue entry.
+type continueEntryMsg struct {
+	entry     service.Entry
+	confirmed bool
+}
+
+// askContinue asks whether to continue e, naming it by its Description
+// and Project, and the running Timer that continuing it stops, if any.
+func (m Model) askContinue(e service.Entry) Model {
+	question := fmt.Sprintf("Start a new Timer for %s on %s?", timerLabel(e), timerProject(e))
+	if e.Description == "" {
+		question = fmt.Sprintf("Start a new Timer on %s, with no Description?", timerProject(e))
+	}
+	m.loadTimer()
+	if m.timer != nil {
+		question += fmt.Sprintf(" This stops %s.", timerLabel(*m.timer))
+	}
+	m.dialog = &confirmDialog{
+		title:    "Continue Entry",
+		question: question,
+		action:   "Continue",
+		yes:      continueEntryMsg{entry: e, confirmed: true},
+		no:       continueEntryMsg{entry: e},
+	}
+	return m
+}
+
 // continueEntry starts a new Timer straight away with e's Description,
 // Project and Billable, and a Rate Snapshot from the Project as it is now,
 // switching from any running Timer, and leaves e as it was. A running
