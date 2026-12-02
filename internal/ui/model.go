@@ -195,6 +195,12 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 				return m, nil
 			}
 			m.dialog = nil
+			if c, ok := answer.(continueEntryMsg); ok {
+				if !c.confirmed {
+					return m, nil
+				}
+				return m.continueEntry(c.entry)
+			}
 			return m.updateFocused(answer)
 		}
 		if m.command != nil {
@@ -218,7 +224,7 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 				return m.stopTimer()
 			case key.Matches(msg, keys.startTimer):
 				if e, ok := m.track.entries.continuable(); m.focus == entriesPaneID && ok {
-					return m.continueEntry(e)
+					return m.askContinue(e), nil
 				}
 				return m.openStart()
 			case key.Matches(msg, keys.openCommand):

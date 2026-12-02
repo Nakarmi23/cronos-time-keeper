@@ -161,9 +161,10 @@ adding and editing Entries by hand in the TUI comes next.
   day's total counts what the search lists, while the week's counts the
   whole narrowing. The cursor moves over Entries
   only, skipping headers, and `/` searches by Description, Project or
-  Client name. `s` on an Entry **continues** it: a new Timer starts
-  straight away, with no popup, with that Entry's Description, Project
-  and Billable and a Rate Snapshot from the Project as it is now,
+  Client name. `s` on an Entry **continues** it, after asking first in
+  a dialog naming the Entry and any running Timer it stops: a new Timer
+  starts with that Entry's Description, Project and Billable and a Rate
+  Snapshot from the Project as it is now,
   switching from any running Timer and logging news of both, as the
   Start popup does. The Entry itself is left as it was. An Entry
   on an archived Project can't be continued, which an error popup says.
@@ -512,7 +513,7 @@ selection.
 
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
-| `s`             | Continue the Entry under the cursor: start a new Timer with its Description, Project and Billable (on the running Timer, open the Start popup) |
+| `s`             | Continue the Entry under the cursor, after asking: start a new Timer with its Description, Project and Billable (on the running Timer, open the Start popup) |
 | `/`             | Search by Description, Project or Client name (`enter` keeps the search, `esc` clears it) |
 | `x`             | Widen the narrowing one level: from a Project to its Client (or Personal), then to everything |
 

@@ -20,7 +20,7 @@ func TestSContinuesTheEntryUnderTheCursor(t *testing.T) {
 	svc, c := entriesFixture(t)
 	u := onReviewPR(t, svc, c)
 
-	u.press("s")
+	u.press("s", "y")
 
 	u.assertHides("Start Timer")
 	u.assertStatusBar("● 0:00:00 Review PR · Acme › Site $")
@@ -43,7 +43,7 @@ func TestContinuingKeepsTheEntrysBillableNotTheProjects(t *testing.T) {
 	u := startTUI(t, svc, c).press("3", "j")
 	u.assertCursorOn("Unbilled", "2 of 5")
 
-	u.press("s")
+	u.press("s", "y")
 
 	if e := u.timer(); e.Description != "Unbilled" || e.Billable {
 		t.Errorf("Timer = %+v, want Unbilled, not Billable", e)
@@ -58,7 +58,7 @@ func TestContinuingTakesTheProjectsRateAsItIsNow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	u.press("s")
+	u.press("s", "y")
 
 	e := u.timer()
 	if e.Rate == nil || e.Rate.String() != "120.00" {
@@ -82,7 +82,7 @@ func TestContinuingSwitchesFromTheRunningTimer(t *testing.T) {
 	u := startTUI(t, svc, c).press("3", "j", "j")
 	u.assertCursorOn("Review PR", "3 of 5")
 
-	u.press("s")
+	u.press("s", "y")
 
 	u.assertMessages(`✓ Stopped "Old" after 0:10:00.`, `✓ Started "Review PR".`)
 	u.assertStatusBar("● 0:00:00 Review PR")
@@ -95,7 +95,7 @@ func TestContinuingAnEntryOnAnArchivedProjectIsAnError(t *testing.T) {
 	}
 	u := onReviewPR(t, svc, c)
 
-	u.press("s")
+	u.press("s", "y")
 
 	u.assertShows("Error", `project "Site" is archived; restore it first`)
 	u.assertStatusBar("No Timer")
@@ -126,7 +126,7 @@ func TestContinuingAsksForTheEndedTimersMissingDescription(t *testing.T) {
 	u := startTUI(t, svc, c).press("3", "j", "j")
 	u.assertCursorOn("Review PR", "3 of 5")
 
-	u.press("s")
+	u.press("s", "y")
 
 	// The Start popup opens with the Entry filled in, on the Ended Timer.
 	u.assertShows("Start Timer", "Description   Review PR", "Billable      yes", "Ended Timer")
@@ -158,9 +158,47 @@ func TestContinuingOnAnArchivedProjectIsAnErrorEvenWhenTheTimerNeedsADescription
 	u := startTUI(t, svc, c).press("3", "j", "j")
 	u.assertCursorOn("Review PR", "3 of 5")
 
-	u.press("s")
+	u.press("s", "y")
 
 	u.assertHides("Start Timer")
 	u.assertShows("Error", `project "Site" is archived; restore it first`)
 	u.assertStatusBar("● 0:00:00 (no description)")
+}
+
+func TestContinuingAsksFirst(t *testing.T) {
+	svc, c := entriesFixture(t)
+	u := onReviewPR(t, svc, c)
+
+	u.press("s")
+
+	u.assertShows("Continue Entry", `Start a new Timer for "Review PR" on Acme › Site?`,
+		"Cancel (n)", "Continue (y)")
+	u.assertHintBar("y continue")
+	u.assertStatusBar("No Timer")
+}
+
+func TestContinuingAsksFirstNamingTheTimerItStops(t *testing.T) {
+	svc, c := entriesFixture(t)
+	mustStartTimer(t, svc, service.NewTimer{Description: "Old"})
+	u := startTUI(t, svc, c).press("3", "j", "j")
+
+	u.press("s")
+
+	u.assertShows(`Start a new Timer for "Review PR" on Acme › Site? This stops "Old".`)
+}
+
+func TestCancellingContinueLeavesEverythingAsItWas(t *testing.T) {
+	for _, cancel := range []string{"n", "esc", "enter"} {
+		t.Run(cancel, func(t *testing.T) {
+			svc, c := entriesFixture(t)
+			u := onReviewPR(t, svc, c)
+
+			u.press("s", cancel)
+
+			u.assertHides("Continue Entry")
+			u.assertStatusBar("No Timer")
+			u.assertMessagesHide("Started")
+			u.assertCursorOn("Review PR", "2 of 4")
+		})
+	}
 }
