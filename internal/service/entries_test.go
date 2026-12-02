@@ -782,3 +782,117 @@ func TestStartTimerWontEndATimerWithNoDescription(t *testing.T) {
 		t.Errorf("Timer = %+v, want the first still running", timer)
 	}
 }
+
+func TestCheckCreateEntryWarnsWithoutAddingIt(t *testing.T) {
+	svc, clk := newClockedService(t)
+	mustCreateEntry(t, svc, service.NewEntry{Description: "morning", Start: clk.at(9, 0), End: clk.at(11, 0)})
+
+	warnings, err := svc.CheckCreateEntry(context.Background(), service.NewEntry{Start: clk.at(10, 0), End: clk.at(12, 0)})
+	if err != nil {
+		t.Fatalf("CheckCreateEntry: %v", err)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0].Message, "morning") {
+		t.Errorf("warnings = %v, want one naming morning", warnings)
+	}
+	if entries, err := svc.ListEntries(context.Background(), service.EntryFilter{}); err != nil || len(entries) != 1 {
+		t.Errorf("ListEntries = %d entries, %v; want only morning's", len(entries), err)
+	}
+}
+
+func TestCheckCreateEntryFailsAsCreateEntryWould(t *testing.T) {
+	svc, clk := newClockedService(t)
+
+	_, err := svc.CheckCreateEntry(context.Background(), service.NewEntry{Start: clk.at(10, 0), End: clk.at(9, 0)})
+	if !errors.Is(err, service.ErrInvalidTime) {
+		t.Errorf("err = %v, want ErrInvalidTime", err)
+	}
+}
+
+func TestCheckUpdateEntryWarnsWithoutChangingIt(t *testing.T) {
+	svc, clk := newClockedService(t)
+	mustCreateEntry(t, svc, service.NewEntry{Description: "morning", Start: clk.at(9, 0), End: clk.at(11, 0)})
+	e := mustCreateEntry(t, svc, service.NewEntry{Start: clk.at(11, 0), End: clk.at(12, 0)})
+
+	warnings, err := svc.CheckUpdateEntry(context.Background(), e.ID, service.EntryChanges{Start: new(clk.at(10, 0))})
+	if err != nil {
+		t.Fatalf("CheckUpdateEntry: %v", err)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0].Message, "morning") {
+		t.Errorf("warnings = %v, want one naming morning", warnings)
+	}
+	if got := mustEntry(t, svc, e.ID); !got.Start.Equal(clk.at(11, 0)) {
+		t.Errorf("start = %v, want 11:00 still", got.Start)
+	}
+}
+
+func TestEntryTimeErrorsSayWhetherTheyAreAboutTheEnd(t *testing.T) {
+	svc, clk := newClockedService(t)
+	ctx := context.Background()
+	e := mustCreateEntry(t, svc, service.NewEntry{Start: clk.at(9, 0), End: clk.at(10, 0)})
+	timer := mustStartTimer(t, svc, service.NewTimer{}).Timer
+
+	for _, tt := range []struct {
+		name string
+		err  func() error
+		end  bool
+	}{
+		{"a start in the future", func() error {
+			_, _, err := svc.CreateEntry(ctx, service.NewEntry{Start: clk.now.Add(time.Minute), End: clk.now.Add(time.Hour)})
+			return err
+		}, false},
+		{"an end in the future", func() error {
+			_, _, err := svc.CreateEntry(ctx, service.NewEntry{Start: clk.at(9, 0), End: clk.now.Add(time.Minute)})
+			return err
+		}, true},
+		{"an end before the start", func() error {
+			_, _, err := svc.UpdateEntry(ctx, e.ID, service.EntryChanges{End: new(clk.at(8, 0))})
+			return err
+		}, true},
+		{"an end for the Timer", func() error {
+			_, _, err := svc.UpdateEntry(ctx, timer.ID, service.EntryChanges{End: new(clk.at(13, 0))})
+			return err
+		}, true},
+	} {
+		err := tt.err()
+		var te *service.TimeError
+		if !errors.As(err, &te) || !errors.Is(err, service.ErrInvalidTime) {
+			t.Errorf("%s: err = %v, want a TimeError matching ErrInvalidTime", tt.name, err)
+			continue
+		}
+		if te.End != tt.end {
+			t.Errorf("%s: End = %v, want %v", tt.name, te.End, tt.end)
+		}
+	}
+}
+
+func TestMovingAnEntryWarnsWhenItsRateOrCurrencyChanges(t *testing.T) {
+	svc, clk := newClockedService(t)
+	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD", DefaultRate: "60"})
+	site := mustCreateProject(t, svc, service.NewProject{Name: "Site", ClientID: acme.ID})
+	shop := mustCreateProject(t, svc, service.NewProject{Name: "Shop", ClientID: acme.ID})
+	blog := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "NPR", Rate: "1500"})
+	notes := mustCreateProject(t, svc, service.NewProject{Name: "Notes", Currency: "NPR"})
+	e := mustCreateEntry(t, svc, service.NewEntry{ProjectID: site.ID, Start: clk.at(9, 0), End: clk.at(10, 0)})
+	ctx := context.Background()
+
+	for _, tt := range []struct {
+		to   int64
+		want string // "" for no warning
+	}{
+		{shop.ID, ""},
+		{blog.ID, `Moving it to "Blog" changes its Rate from 60.00 USD to 1500.00 NPR`},
+		{notes.ID, `Moving it to "Notes" changes its Rate from 60.00 USD to no Rate in NPR`},
+		{0, `Moving it to No Project changes its Rate from 60.00 USD to no Rate`},
+	} {
+		warnings, err := svc.CheckUpdateEntry(ctx, e.ID, service.EntryChanges{ProjectID: new(tt.to)})
+		if err != nil {
+			t.Fatalf("CheckUpdateEntry: %v", err)
+		}
+		switch {
+		case tt.want == "" && len(warnings) > 0:
+			t.Errorf("to %d: warnings = %v, want none", tt.to, warnings)
+		case tt.want != "" && (len(warnings) != 1 || !strings.Contains(warnings[0].Message, tt.want)):
+			t.Errorf("to %d: warnings = %v, want one saying %q", tt.to, warnings, tt.want)
+		}
+	}
+}

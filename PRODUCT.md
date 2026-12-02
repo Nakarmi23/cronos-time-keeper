@@ -86,7 +86,8 @@ adding and editing Entries by hand in the TUI comes next.
   the day it started, even if it runs past midnight. `entry show`, `edit`
   and `delete` take an Entry's ID. Editing can move an Entry to another
   day, change its times, Description and Billable, or move it to another
-  Project, which takes that Project's Rate Snapshot; the running Timer's
+  Project, which takes that Project's Rate Snapshot, with a warning when
+  that changes its Rate or Currency; the running Timer's
   start can be changed, but it can only be ended with `cronos stop`.
   Entries may overlap: one that overlaps another is saved, with a warning
   naming the other.
