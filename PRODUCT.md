@@ -38,7 +38,8 @@ Time tracking in the TUI is under way: `s` starts a Timer, or
 continues the Entry under the cursor in Entries, the status bar shows
 it, `S` stops it, and the Entries pane lists tracked time by day and
 adds, edits and deletes Entries by hand, one at a time or several at
-once in visual mode.
+once in visual mode, and Detail shows the Entry under the cursor with
+what it is worth.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -192,7 +193,7 @@ once in visual mode.
   With nothing tracked it suggests `s` to start a Timer and `n` to add
   an Entry. Detail follows
   the cursor in the focused pane. It heads with the name, whether it is a
-  Client or Project, its Slug and ID, then lists its fields in two columns
+  Client, Project or Entry, its Slug (an Entry has none) and ID, then lists its fields in two columns
   (one in a narrow terminal) with any notes below. Both show whether they
   are active or archived (and when, and for a Project archived along with
   its Client, that it was) and when they were created. A Client also shows
@@ -201,8 +202,17 @@ once in visual mode.
   `and 18 more Projects`. A Project also shows its Client (or Personal), Billable, Currency and Rate
   with where it comes from (its own, its Client's Default Rate, or "not
   billable yet").
-  With no row selected it sums up what is listed, and with Entries focused
-  it gives a hint, so it is never blank.
+  An Entry heads with its Description (or `(no description)`), then shows
+  its Project and Client (Personal, or just `No Project`), its date, start,
+  end (or `running`, and the end's date when it is on a later day),
+  duration, **amount**, Billable, and its Rate Snapshot's Rate and Currency
+  (or `none`). The amount is the Rate times the duration to the second,
+  in the snapshotted Currency, shown to that Currency's decimal places,
+  as in `83.75 USD`, or `no rate` when the Entry has no Rate, never zero.
+  For the running Timer the duration and amount grow as it ticks.
+  With no row selected it sums up what is listed (for Entries, how many
+  and their total time), and with Messages focused it gives a hint, so it
+  is never blank.
   Lists scroll inside their pane with vim motions and show the cursor's
   position, and the cursor's row has a bar beside it and is faintly
   filled. The focused pane has a bright border and the others are dim,
@@ -315,6 +325,7 @@ once in visual mode.
 | TUI Track view with Clients and Projects panes | Done    |
 | TUI lists that scroll, with vim motions        | Done    |
 | TUI Detail pane for Clients and Projects       | Done    |
+| TUI Detail for an Entry, with its amount       | Done    |
 | TUI narrowing from the Clients pane            | Done    |
 | TUI hint bar, mode tag and help popup          | Done    |
 | TUI popups for forms, confirmations and errors | Done    |

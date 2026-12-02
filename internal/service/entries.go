@@ -40,6 +40,16 @@ func (e Entry) Duration(now time.Time) time.Duration {
 	return end.Sub(e.Start)
 }
 
+// Amount is what the Entry is worth by now: its Rate times its Duration,
+// in its Currency, or nil when it has no Rate.
+func (e Entry) Amount(now time.Time) *Money {
+	if e.Rate == nil {
+		return nil
+	}
+	amount := e.Rate.over(max(e.Duration(now), 0))
+	return &amount
+}
+
 // NewTimer is the input for StartTimer.
 type NewTimer struct {
 	ProjectID   int64 // 0 for an Entry with no Project
