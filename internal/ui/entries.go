@@ -32,8 +32,19 @@ type entriesPane struct {
 	narrowing narrowing
 	entries   []service.Entry // as loaded for the narrowing, newest first, before the search
 	search    textinput.Model
-	scroll    scroller // the cursor, an index into items(), and the items in view
+	scroll    scroller  // the cursor, an index into items(), and the items in view
+	selection selection // the Entries picked while selecting
 	form      entryForm
+	// move is the popup picking where to move the Entries selected, while
+	// it is open; the add and edit form is open otherwise while editing.
+	move *moveForm
+}
+
+// deleteEntriesMsg answers the question whether to delete the Entries
+// selected in visual mode.
+type deleteEntriesMsg struct {
+	entries   []service.Entry
+	confirmed bool
 }
 
 // deleteEntryMsg answers the question whether to delete entry.
@@ -81,6 +92,9 @@ func (t entriesPane) editing() bool {
 }
 
 func (t entriesPane) formView() string {
+	if t.move != nil {
+		return t.move.View()
+	}
 	return t.form.View()
 }
 
@@ -106,12 +120,14 @@ func (t entriesPane) filter() service.EntryFilter {
 // reload fetches the Entries again and puts the cursor on the Entry with
 // id, if it is still listed.
 func (t *entriesPane) reload(id int64) error {
+	anchor := t.selection.anchorID(t.rowIDs())
 	entries, err := t.svc.ListEntries(context.Background(), t.filter())
 	if err != nil {
 		return err
 	}
 	t.entries = entries
 	t.cursorTo(id)
+	t.selection.reanchor(t.rowIDs(), anchor)
 	return nil
 }
 
@@ -221,6 +237,8 @@ func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 	switch msg := msg.(type) {
 	case deleteEntryMsg:
 		return t, nil, t.delete(msg)
+	case deleteEntriesMsg:
+		return t, nil, t.deleteAll(msg)
 	case saveEntryMsg:
 		if msg.confirmed {
 			return t.commit()
@@ -231,7 +249,12 @@ func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 	case searching:
 		return t.updateSearch(msg)
 	case editing:
+		if t.move != nil {
+			return t.updateMove(msg)
+		}
 		return t.updateForm(msg)
+	case selecting:
+		return t.updateSelect(msg)
 	}
 	press, ok := msg.(tea.KeyPressMsg)
 	if !ok {
@@ -254,6 +277,9 @@ func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 		t.cursorTo(t.selectedID(items))
 	case key.Matches(press, keys.clearNarrowing):
 		e.narrow = narrowIntent{act: widenNarrowing}
+	case key.Matches(press, keys.selectRange) && hasSelection, key.Matches(press, keys.toggleSelected) && hasSelection:
+		t.mode, t.selection = selecting, newSelection()
+		return t.updateSelect(msg)
 	case key.Matches(press, keys.add):
 		return t.openForm(nil)
 	case key.Matches(press, keys.edit) && hasSelection:
@@ -267,6 +293,154 @@ func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 		}
 	}
 	return t, nil, e
+}
+
+// updateSelect handles a key in visual mode: the moves, as in browsing,
+// and the keys acting on the Entries selected.
+func (t entriesPane) updateSelect(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
+	press, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return t, nil, effects{}
+	}
+	items := t.items()
+	before := t.scroll.cursor
+	if t.scroll.update(press, len(items)) {
+		t.snap(items, t.scroll.cursor-before)
+		return t, nil, effects{}
+	}
+	ids, cursor := t.rowIDs(), t.scroll.cursor
+	picked := t.picked()
+	var e effects
+	switch {
+	case key.Matches(press, keys.clearSelection):
+		t.mode = browsing
+	case key.Matches(press, keys.selectRange):
+		t.selection.startRange(ids, cursor)
+	case key.Matches(press, keys.toggleSelected):
+		t.selection.toggle(ids, cursor)
+	case key.Matches(press, keys.del) && len(picked) > 0:
+		e.ask = &confirmDialog{
+			question: fmt.Sprintf("Delete %s permanently?", countEntries(len(picked))),
+			action:   "Delete",
+			yes:      deleteEntriesMsg{entries: picked, confirmed: true},
+			no:       deleteEntriesMsg{entries: picked},
+		}
+	case key.Matches(press, keys.flipBillable) && len(picked) > 0:
+		t.mode = browsing
+		e = t.flipBillableAll(picked)
+	case key.Matches(press, keys.move) && len(picked) > 0:
+		projects, err := t.svc.ListProjects(context.Background(), service.ProjectFilter{})
+		if err != nil {
+			return t, nil, messageEffects(err.Error(), messageError)
+		}
+		f, cmd := newMoveForm(picked, projects)
+		t.mode, t.move = editing, &f
+		return t, cmd, effects{}
+	}
+	return t, nil, e
+}
+
+// updateMove handles a key in the move popup: esc goes back to the
+// selection, and enter moves the Entries to the Project picked.
+func (t entriesPane) updateMove(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
+	if press, ok := msg.(tea.KeyPressMsg); ok {
+		switch {
+		case key.Matches(press, keys.cancel):
+			t.mode, t.move = selecting, nil
+			return t, nil, effects{}
+		case key.Matches(press, keys.save):
+			p, ok := t.move.picker.chosen()
+			if !ok {
+				f := *t.move
+				f.err = errNothingPicked.Error()
+				t.move = &f
+				return t, nil, effects{}
+			}
+			entries := t.move.entries
+			t.mode, t.move = browsing, nil
+			return t, nil, t.moveAll(entries, p)
+		}
+	}
+	f, cmd := t.move.Update(msg)
+	t.move = &f
+	return t, cmd, effects{}
+}
+
+// flipBillableAll makes each of es Billable if it isn't, and not if it
+// is, skipping those with no Project, which are never Billable.
+func (t *entriesPane) flipBillableAll(es []service.Entry) effects {
+	var outcome bulkOutcome
+	for _, e := range es {
+		if e.Project == nil {
+			outcome.fail("Skipped %s: an Entry with no Project is never Billable.", entryLabel(e))
+			continue
+		}
+		billable := !e.Billable
+		if _, _, err := t.svc.UpdateEntry(context.Background(), e.ID, service.EntryChanges{Billable: &billable}); err != nil {
+			outcome.fail("Can't flip Billable on %s: %v", entryLabel(e), err)
+			continue
+		}
+		outcome.done++
+	}
+	return t.finishAll(outcome, fmt.Sprintf("Flipped Billable on %s.", countEntries(outcome.done)))
+}
+
+// moveAll moves each of es to p, or to No Project when p is nil, each
+// taking p's Rate Snapshot.
+func (t *entriesPane) moveAll(es []service.Entry, p *service.Project) effects {
+	id, to := int64(0), noProjectChoice
+	if p != nil {
+		id, to = p.ID, fmt.Sprintf("%q", p.Name)
+	}
+	var outcome bulkOutcome
+	for _, e := range es {
+		if _, _, err := t.svc.UpdateEntry(context.Background(), e.ID, service.EntryChanges{ProjectID: &id}); err != nil {
+			outcome.fail("Can't move %s: %v", entryLabel(e), err)
+			continue
+		}
+		outcome.done++
+	}
+	return t.finishAll(outcome, fmt.Sprintf("Moved %s to %s.", countEntries(outcome.done), to))
+}
+
+// deleteAll deletes each of the Entries msg asked about, if the answer was
+// yes; if not, they stay selected.
+func (t *entriesPane) deleteAll(msg deleteEntriesMsg) effects {
+	if !msg.confirmed {
+		return messageEffects("Nothing was deleted.", messageInfo)
+	}
+	t.mode = browsing
+	var outcome bulkOutcome
+	for _, e := range msg.entries {
+		if _, err := t.svc.DeleteEntry(context.Background(), e.ID); err != nil {
+			outcome.fail("Can't delete %s: %v", entryLabel(e), err)
+			continue
+		}
+		outcome.done++
+	}
+	return t.finishAll(outcome, fmt.Sprintf("Deleted %s.", countEntries(outcome.done)))
+}
+
+// countEntries is n Entries, as in "1 entry" or "3 entries".
+func countEntries(n int) string {
+	if n == 1 {
+		return "1 entry"
+	}
+	return fmt.Sprintf("%d entries", n)
+}
+
+// finishAll reports what a bulk action came to, and reloads the Entries
+// if it changed any, keeping the cursor where it was.
+func (t *entriesPane) finishAll(outcome bulkOutcome, news string) effects {
+	e := effects{messages: outcome.messages(news)}
+	if outcome.done > 0 {
+		e.wrote = wroteEntries
+		at := t.scroll.cursor
+		e.noteErr(t.reload(0))
+		t.scroll.moveTo(at)
+		t.fitTo(t.items(), t.scroll.height)
+	}
+	return e
 }
 
 // openForm opens the form to edit e, or to add an Entry when e is nil,
@@ -425,6 +599,32 @@ func entrySummary(e service.Entry, layout string) string {
 	return fmt.Sprintf("%s on %s, %s – %s", name, timerProject(e), start.Format("Mon "+layout+" 15:04"), ends)
 }
 
+// rowIDs is the ID of each item's Entry, or 0 for a day's header, which
+// is never selected, for the selection.
+func (t entriesPane) rowIDs() []int64 {
+	items := t.items()
+	ids := make([]int64, len(items))
+	for i, l := range items {
+		if l.entry != nil {
+			ids[i] = l.entry.ID
+		}
+	}
+	return ids
+}
+
+// picked is the Entries selected in visual mode, in list order.
+func (t entriesPane) picked() []service.Entry {
+	if t.mode != selecting {
+		return nil
+	}
+	items := t.items()
+	var picked []service.Entry
+	for _, r := range t.selection.rows(t.rowIDs(), t.scroll.cursor) {
+		picked = append(picked, *items[r].entry)
+	}
+	return picked
+}
+
 // selectedID is the ID of the Entry under the cursor in items, or 0.
 func (t entriesPane) selectedID(items []entryItem) int64 {
 	if c := t.scroll.cursor; c < len(items) && items[c].entry != nil {
@@ -573,11 +773,15 @@ func (t entriesPane) title(now time.Time) string {
 
 // shortHelp is the few keys most worth showing in the hint bar.
 func (t entriesPane) shortHelp() []key.Binding {
-	switch t.mode {
-	case searching:
+	switch {
+	case t.mode == searching:
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
-	case editing:
+	case t.mode == editing && t.move != nil:
+		return t.move.help()
+	case t.mode == editing:
 		return t.form.help()
+	case t.mode == selecting:
+		return entriesSelectingHelp()
 	}
 	// Starting a Timer is what the pane is for, so it comes first.
 	bindings := []key.Binding{t.startHelp(), keys.add}
@@ -594,12 +798,15 @@ func (t entriesPane) shortHelp() []key.Binding {
 // fullHelp is every key that applies to what is on screen, for the help
 // popup.
 func (t entriesPane) fullHelp() []key.Binding {
-	if t.mode == searching || t.mode == editing {
+	switch t.mode {
+	case searching, editing:
 		return t.shortHelp()
+	case selecting:
+		return append(motionHelp(), entriesSelectingHelp()...)
 	}
 	bindings := append(motionHelp(), t.startHelp(), keys.add)
 	if _, ok := t.selected(); ok {
-		bindings = append(bindings, keys.edit, keys.del)
+		bindings = append(bindings, keys.edit, keys.del, keys.selectRange, keys.toggleSelected)
 	}
 	bindings = append(bindings, keys.search)
 	if n, ok := t.narrowingHelp(); ok {
@@ -609,6 +816,11 @@ func (t entriesPane) fullHelp() []key.Binding {
 		bindings = append(bindings, keys.clearSearch)
 	}
 	return bindings
+}
+
+// entriesSelectingHelp is the keys for the Entries picked in visual mode.
+func entriesSelectingHelp() []key.Binding {
+	return []key.Binding{keys.del, keys.flipBillable, keys.move, keys.selectRange, keys.toggleSelected, keys.clearSelection}
 }
 
 // continuable is the Entry under the cursor, if it has ended, so s
@@ -662,11 +874,16 @@ func (t entriesPane) View(width int, now time.Time, fill color.Color) string {
 		cursor = -1
 	}
 	from, to := t.scroll.window(len(items))
+	ids := t.rowIDs()
 	var lines []string
 	for i := from; i < to; i++ {
-		if items[i].entry == nil {
+		switch {
+		case items[i].entry == nil:
 			lines = append(lines, t.headerItem(items[i], width, now)...)
-		} else {
+		// They stay marked while the move popup picks where they go.
+		case (t.mode == selecting || t.move != nil) && t.selection.has(ids, i, t.scroll.cursor):
+			lines = append(lines, markedCard(items[i], width, now, i == cursor)...)
+		default:
 			lines = append(lines, entryCard(items[i], width, now, i == cursor, fill)...)
 		}
 		lines = append(lines, "")
@@ -751,6 +968,28 @@ func entryCard(l entryItem, width int, now time.Time, cursor bool, fill color.Co
 		bar + base.Render(" ") + spread(name, duration, body, base),
 		bar + base.Render(" ") + spread(details, "", body, base),
 	}
+}
+
+// markedCard is an Entry's card, as entryCard has it, for an Entry
+// selected in visual mode: filled in, with a + before it, as the other
+// lists mark a row, keeping the cursor's bar when it is on it.
+func markedCard(l entryItem, width int, now time.Time, cursor bool) []string {
+	plain := entryCard(l, width, now, false, nil)
+	bar := dimStyle.Render("┃")
+	if cursor {
+		bar = selectedStyle.Render("▌")
+	}
+	lines := make([]string, len(plain))
+	for i, line := range plain {
+		// Past the card's bar and the space after it.
+		body := ansi.Cut(ansi.Strip(line), 2, width)
+		mark := " "
+		if i == 0 {
+			mark = "+"
+		}
+		lines[i] = bar + markedStyle.Render(mark+body)
+	}
+	return lines
 }
 
 // spread is left and right on a line width columns wide, with left cut
