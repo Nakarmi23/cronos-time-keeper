@@ -170,7 +170,7 @@ func (m *Model) fitLists() {
 	projects := m.focusOn(projectsPaneID).layout().projects
 	entries := m.focusOn(entriesPaneID).layout().entries
 	m.track.clients.fit(paneTextWidth(clients.width), paneTextHeight(clients.height))
-	m.track.projects.fit(paneTextHeight(projects.height))
+	m.track.projects.fit(paneTextWidth(projects.width), paneTextHeight(projects.height))
 	m.track.entries.fit(paneTextHeight(entries.height))
 }
 
