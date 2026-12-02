@@ -727,3 +727,23 @@ func TestStopTimerCanReplaceADescription(t *testing.T) {
 		t.Errorf("stopped = %+v, %v; want Description replaced", stopped, err)
 	}
 }
+
+func TestStartTimerCanDescribeTheTimerItEnds(t *testing.T) {
+	svc, clk := newClockedService(t)
+	first := mustStartTimer(t, svc, service.NewTimer{})
+	clk.advance(time.Hour)
+
+	started, _, err := svc.StartTimer(context.Background(), service.NewTimer{Description: "next", EndedDescription: ptr("  Fix login bug ")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started.Ended == nil || started.Ended.ID != first.Timer.ID || started.Ended.Description != "Fix login bug" {
+		t.Errorf("Ended = %+v, want the first Timer described as Fix login bug", started.Ended)
+	}
+	if got, err := svc.Entry(context.Background(), first.Timer.ID); err != nil || got.Description != "Fix login bug" {
+		t.Errorf("Entry = %+v, %v; want its Description saved", got, err)
+	}
+	if started.Timer.Description != "next" {
+		t.Errorf("Timer = %+v, want the new one described as next", started.Timer)
+	}
+}

@@ -80,7 +80,7 @@ func TestStartBillableFlags(t *testing.T) {
 	db := timerFixture(t)
 
 	for _, flag := range []string{"--not-billable", "--no-billable"} {
-		r := mustRunAt(t, db, at(0), "start", "website", flag, "--json")
+		r := mustRunAt(t, db, at(0), "start", "website", "-d", "work", flag, "--json")
 		if got := decodeJSON[map[string]any](t, r.stdout)["billable"]; got != false {
 			t.Errorf("%s: billable = %#v, want false", flag, got)
 		}
@@ -270,5 +270,72 @@ func TestStopNeedsADescription(t *testing.T) {
 		if !strings.Contains(stopped.stdout, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, stopped.stdout)
 		}
+	}
+}
+
+// runCLIAtTimeOnTerminal is runCLIAtTime with stdin a terminal into which
+// the user types input.
+func runCLIAtTimeOnTerminal(t *testing.T, db string, now time.Time, input string, args ...string) result {
+	t.Helper()
+	return runCLIWith(t, db, input, true, func() time.Time { return now }, args...)
+}
+
+func TestStartAsksForTheRunningTimersMissingDescription(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(0), "start", "website")
+
+	r := runCLIAtTimeOnTerminal(t, db, at(time.Hour), "Fix login bug\n", "start", "-d", "Write docs")
+
+	if r.code != 0 {
+		t.Fatalf("exit %d, stderr %s", r.code, r.stderr)
+	}
+	if !strings.Contains(r.stderr, "has no Description") {
+		t.Errorf("stderr = %q, want it to ask for a Description", r.stderr)
+	}
+	if !strings.Contains(r.stdout, `Stopped entry 1 "Fix login bug"`) {
+		t.Errorf("stdout = %q, want the ended Timer named by its new Description", r.stdout)
+	}
+	if status := mustRunAt(t, db, at(time.Hour), "status"); !strings.Contains(status.stdout, "Write docs") {
+		t.Errorf("status = %q, want the new Timer running", status.stdout)
+	}
+}
+
+func TestStartWithNoAnswerChangesNothing(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(0), "start", "website")
+
+	r := runCLIAtTimeOnTerminal(t, db, at(time.Hour), "  \n", "start", "-d", "Write docs")
+
+	if r.code == 0 {
+		t.Fatalf("exit 0, want refused; stdout %s", r.stdout)
+	}
+	if status := mustRunAt(t, db, at(time.Hour), "status"); strings.Contains(status.stdout, "Write docs") {
+		t.Errorf("status = %q, want the first Timer still running", status.stdout)
+	}
+}
+
+func TestStartInAScriptNeedsStopDescription(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(0), "start", "website")
+
+	r := runCLIAtTime(t, db, at(time.Hour), "start", "-d", "Write docs")
+	if r.code == 0 || !strings.Contains(r.stderr, "--stop-description") {
+		t.Fatalf("exit %d, stderr %q; want refused with a hint at --stop-description", r.code, r.stderr)
+	}
+
+	r = mustRunAt(t, db, at(time.Hour), "start", "-d", "Write docs", "--stop-description", "Fix login bug")
+	if !strings.Contains(r.stdout, `Stopped entry 1 "Fix login bug"`) {
+		t.Errorf("stdout = %q, want the ended Timer described", r.stdout)
+	}
+}
+
+func TestStartDoesNotAskWhenTheRunningTimerHasADescription(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(0), "start", "website", "-d", "Fix login bug")
+
+	r := mustRunAt(t, db, at(time.Hour), "start", "-d", "Write docs")
+
+	if !strings.Contains(r.stdout, `Stopped entry 1 "Fix login bug"`) {
+		t.Errorf("stdout = %q, want a plain switch", r.stdout)
 	}
 }

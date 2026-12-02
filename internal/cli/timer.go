@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -19,6 +21,7 @@ func (a *app) newStartCmd() *cobra.Command {
 		client, at            string
 		billable, notBillable bool
 		asJSON                bool
+		stopDescription       string
 	)
 	cmd := &cobra.Command{
 		Use:   "start [project]",
@@ -31,7 +34,9 @@ The Entry takes its Rate, Currency and Billable from the Project now, so
 later changes to the Project's Rate don't change it.
 
 If a Timer is already running, it ends where the new one starts (a switch),
-and the Entry it ended is reported: on stdout, or on stderr with --json.`,
+and the Entry it ended is reported: on stdout, or on stderr with --json.
+A running Timer with no Description needs one to end: start asks for it,
+or, when stdin is not a terminal, needs --stop-description.`,
 		Example: `  cronos start website -d "Fix login bug"
   cronos start                          # no Project yet
   cronos start Website --client acme --at 09:15
@@ -51,6 +56,11 @@ and the Entry it ended is reported: on stdout, or on stderr with --json.`,
 			in.Billable = billableFlags(cmd, billable, notBillable)
 			var err error
 			if in.Start, err = atFlag(cmd, at, now); err != nil {
+				return err
+			}
+			if cmd.Flags().Changed("stop-description") {
+				in.EndedDescription = &stopDescription
+			} else if in.EndedDescription, err = a.askEndedDescription(cmd); err != nil {
 				return err
 			}
 
@@ -77,6 +87,8 @@ and the Entry it ended is reported: on stdout, or on stderr with --json.`,
 	f.StringVarP(&in.Description, "description", "d", "", "what you are doing, e.g. \"Fix login bug\"")
 	f.StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
 	f.StringVar(&at, "at", "", "start earlier today instead of now, as HH:MM or HH:MM:SS")
+	f.StringVar(&stopDescription, "stop-description", "",
+		"the Description of the running Timer this ends, needed when it has none and stdin is not a terminal")
 	addBillableFlags(cmd, &billable, &notBillable)
 	addJSONFlag(cmd, &asJSON)
 	return cmd
@@ -317,4 +329,25 @@ func toEntryJSON(e service.Entry, now time.Time) entryJSON {
 		}
 	}
 	return j
+}
+
+// askEndedDescription asks on stderr for a Description for the running
+// Timer when it has none, as one is needed to end it, and returns it, or
+// nil when no Timer runs or it has one. Without a terminal to ask on, or
+// with no answer, it fails, so nothing is switched.
+func (a *app) askEndedDescription(cmd *cobra.Command) (*string, error) {
+	t, err := a.svc.Timer(cmd.Context())
+	if err != nil || t == nil || t.Description != "" {
+		return nil, err
+	}
+	if !a.env.StdinIsTerminal {
+		return nil, fmt.Errorf("the running Timer, %s, has no Description to end with; pass --stop-description", entryLabel(*t))
+	}
+	fmt.Fprintf(cmd.ErrOrStderr(), "The running Timer, %s, has no Description. What did you do? ", entryLabel(*t))
+	answer, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
+	answer = strings.TrimSpace(answer)
+	if answer == "" {
+		return nil, errors.New("no Description given; nothing was started")
+	}
+	return &answer, nil
 }

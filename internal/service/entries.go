@@ -46,6 +46,9 @@ type NewTimer struct {
 	Description string
 	Billable    *bool      // nil for the Project's; never true with no Project
 	Start       *time.Time // nil for now
+	// EndedDescription, when not nil, replaces the Description of the
+	// running Timer this one ends, if one runs.
+	EndedDescription *string
 }
 
 // Started is what StartTimer did: the Timer it started, and the one it
@@ -87,6 +90,11 @@ func (s *Service) StartTimer(ctx context.Context, in NewTimer) (Started, []Warni
 	err = tx.QueryRowContext(ctx, `UPDATE entries SET ended_at = ?, updated_at = ?
 		WHERE ended_at IS NULL AND started_at <= ? RETURNING id`,
 		formatTime(start), formatTime(now), formatTime(start)).Scan(&endedID)
+	if err == nil && in.EndedDescription != nil {
+		d := strings.TrimSpace(*in.EndedDescription)
+		_, err = tx.ExecContext(ctx, `UPDATE entries SET description = ? WHERE id = ?`,
+			sql.NullString{String: d, Valid: d != ""}, endedID)
+	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Started{}, nil, fmt.Errorf("start timer: %w", err)
 	}
