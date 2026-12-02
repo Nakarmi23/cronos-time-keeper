@@ -222,6 +222,20 @@ type NewEntry struct {
 // Client is archived, and Billable with no Project. Overlaps with other
 // Entries are allowed, with a warning naming each.
 func (s *Service) CreateEntry(ctx context.Context, in NewEntry) (Entry, []Warning, error) {
+	return s.createEntry(ctx, in, true)
+}
+
+// CheckCreateEntry is what CreateEntry would warn about, or the error it
+// would fail with, without adding anything, so the Entry can be
+// confirmed before it is added.
+func (s *Service) CheckCreateEntry(ctx context.Context, in NewEntry) ([]Warning, error) {
+	_, warnings, err := s.createEntry(ctx, in, false)
+	return warnings, err
+}
+
+// createEntry is CreateEntry, which only keeps the Entry if commit is set;
+// otherwise it is rolled back.
+func (s *Service) createEntry(ctx context.Context, in NewEntry, commit bool) (Entry, []Warning, error) {
 	if in.ProjectID == 0 {
 		if err := checkNoProjectBillable(in.Billable); err != nil {
 			return Entry{}, nil, err
@@ -254,25 +268,39 @@ func (s *Service) CreateEntry(ctx context.Context, in NewEntry) (Entry, []Warnin
 	if err != nil {
 		return Entry{}, nil, fmt.Errorf("add entry: %w", err)
 	}
+	if !commit {
+		return e, warnings, nil
+	}
 	if err := s.commit(ctx, tx); err != nil {
 		return Entry{}, nil, fmt.Errorf("add entry: %w", err)
 	}
 	return e, warnings, nil
 }
 
+// TimeError is an ErrInvalidTime about an Entry's start or, when End is
+// set, its end, so a form can show it beside that time.
+type TimeError struct {
+	End    bool
+	Reason string
+}
+
+func (e *TimeError) Error() string { return fmt.Sprintf("%v: %s", ErrInvalidTime, e.Reason) }
+
+func (e *TimeError) Is(target error) bool { return target == ErrInvalidTime }
+
 // checkTimes refuses an Entry that starts or ends after now, or ends
 // before it starts.
 func (e Entry) checkTimes(now time.Time) error {
 	switch {
 	case e.Start.After(now):
-		return fmt.Errorf("%w: an Entry can't start in the future", ErrInvalidTime)
+		return &TimeError{Reason: "an Entry can't start in the future"}
 	case e.End == nil:
 		return nil
 	case e.End.After(now):
-		return fmt.Errorf("%w: an Entry can't end in the future", ErrInvalidTime)
+		return &TimeError{End: true, Reason: "an Entry can't end in the future"}
 	case e.End.Before(e.Start):
-		return fmt.Errorf("%w: the end, %s, is before the start, %s", ErrInvalidTime,
-			e.End.Local().Format(time.DateTime), e.Start.Local().Format(time.DateTime))
+		return &TimeError{End: true, Reason: fmt.Sprintf("the end, %s, is before the start, %s",
+			e.End.Local().Format(time.DateTime), e.Start.Local().Format(time.DateTime))}
 	}
 	return nil
 }
@@ -288,9 +316,24 @@ type EntryChanges struct {
 // UpdateEntry changes the Entry with the given ID, under CreateEntry's
 // rules. Moving it to another Project takes a new Rate Snapshot from that
 // Project, Billable included unless the same change sets it; other changes
-// keep the Snapshot. The running Timer can't be given an end; stop it
-// instead.
+// keep the Snapshot, and a move that changes the Rate or Currency is
+// made with a warning saying so. The running Timer can't be given an end;
+// stop it instead.
 func (s *Service) UpdateEntry(ctx context.Context, id int64, ch EntryChanges) (Entry, []Warning, error) {
+	return s.updateEntry(ctx, id, ch, true)
+}
+
+// CheckUpdateEntry is what UpdateEntry would warn about, or the error it
+// would fail with, without changing anything, so the change can be
+// confirmed before it is made.
+func (s *Service) CheckUpdateEntry(ctx context.Context, id int64, ch EntryChanges) ([]Warning, error) {
+	_, warnings, err := s.updateEntry(ctx, id, ch, false)
+	return warnings, err
+}
+
+// updateEntry is UpdateEntry, which only keeps the change if commit is
+// set; otherwise it is rolled back.
+func (s *Service) updateEntry(ctx context.Context, id int64, ch EntryChanges, commit bool) (Entry, []Warning, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Entry{}, nil, fmt.Errorf("update entry: %w", err)
@@ -302,12 +345,14 @@ func (s *Service) UpdateEntry(ctx context.Context, id int64, ch EntryChanges) (E
 		return Entry{}, nil, err
 	}
 	if ch.End != nil && e.Running() {
-		return Entry{}, nil, fmt.Errorf("%w: the running Timer can't be given an end; stop it instead", ErrInvalidTime)
+		return Entry{}, nil, &TimeError{End: true, Reason: "the running Timer can't be given an end; stop it instead"}
 	}
 	if ch.Description != nil {
 		e.Description = strings.TrimSpace(*ch.Description)
 	}
+	var warnings []Warning
 	if ch.ProjectID != nil && *ch.ProjectID != e.projectID() {
+		before := e
 		if *ch.ProjectID == 0 {
 			e.Project, e.Rate, e.Currency, e.Billable = nil, nil, "", false
 		} else {
@@ -316,6 +361,9 @@ func (s *Service) UpdateEntry(ctx context.Context, id int64, ch EntryChanges) (E
 				return Entry{}, nil, err
 			}
 			e.takeSnapshot(p, nil)
+		}
+		if w, ok := rateChange(before, e); ok {
+			warnings = append(warnings, w)
 		}
 	}
 	if ch.Billable != nil {
@@ -344,14 +392,45 @@ func (s *Service) UpdateEntry(ctx context.Context, id int64, ch EntryChanges) (E
 		WHERE id = ?`, append(e.columns(), e.ID)...); err != nil {
 		return Entry{}, nil, fmt.Errorf("update entry: %w", err)
 	}
-	warnings, err := overlaps(ctx, tx, e)
+	overlapping, err := overlaps(ctx, tx, e)
 	if err != nil {
 		return Entry{}, nil, fmt.Errorf("update entry: %w", err)
+	}
+	warnings = append(warnings, overlapping...)
+	if !commit {
+		return e, warnings, nil
 	}
 	if err := s.commit(ctx, tx); err != nil {
 		return Entry{}, nil, fmt.Errorf("update entry: %w", err)
 	}
 	return e, warnings, nil
+}
+
+// rateChange is the warning for moving an Entry from before's Project to
+// after's when that changes its Rate or Currency.
+func rateChange(before, after Entry) (Warning, bool) {
+	if before.Currency == after.Currency && (before.Rate == nil) == (after.Rate == nil) &&
+		(before.Rate == nil || before.Rate.Minor == after.Rate.Minor) {
+		return Warning{}, false
+	}
+	to := "No Project"
+	if after.Project != nil {
+		to = fmt.Sprintf("%q", after.Project.Name)
+	}
+	return Warning{Message: fmt.Sprintf("Moving it to %s changes its Rate from %s to %s",
+		to, before.rateLabel(), after.rateLabel())}, true
+}
+
+// rateLabel is the Entry's Rate with its Currency, as in "60.00 USD", or
+// "no Rate", in its Currency if it has one.
+func (e Entry) rateLabel() string {
+	switch {
+	case e.Rate != nil:
+		return e.Rate.String() + " " + e.Currency
+	case e.Currency != "":
+		return "no Rate in " + e.Currency
+	}
+	return "no Rate"
 }
 
 // projectID is the ID of the Entry's Project, or 0 when it has none.
