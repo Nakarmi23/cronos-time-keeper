@@ -896,3 +896,18 @@ func TestMovingAnEntryWarnsWhenItsRateOrCurrencyChanges(t *testing.T) {
 		}
 	}
 }
+
+func TestOverlapsAreCheckedAndNamedToTheSecond(t *testing.T) {
+	svc, clk := newClockedService(t)
+	mustCreateEntry(t, svc, service.NewEntry{Description: "a", Start: clk.at(9, 0), End: clk.at(10, 0).Add(30 * time.Second)})
+	ctx := context.Background()
+
+	touching, err := svc.CheckCreateEntry(ctx, service.NewEntry{Start: clk.at(10, 0).Add(30 * time.Second), End: clk.at(11, 0)})
+	if err != nil || len(touching) != 0 {
+		t.Errorf("starting as it ends: warnings = %v, %v; want none", touching, err)
+	}
+	overlapping, err := svc.CheckCreateEntry(ctx, service.NewEntry{Start: clk.at(10, 0).Add(15 * time.Second), End: clk.at(11, 0)})
+	if err != nil || len(overlapping) != 1 || !strings.Contains(overlapping[0].Message, "2026-10-24 09:00:00–10:00:30") {
+		t.Errorf("starting 15s before it ends: warnings = %v, %v; want one naming 09:00:00–10:00:30", overlapping, err)
+	}
+}
