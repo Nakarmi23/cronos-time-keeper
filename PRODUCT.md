@@ -61,7 +61,9 @@ day; adding and editing Entries by hand in the TUI comes next.
   stop, so one started without one is stopped with
   `cronos stop -d "Fix login bug"`, and `-d` also replaces one it has.
   `cronos start` asks for the running Timer's Description before
-  switching from one that has none, and an empty answer starts nothing;
+  switching from one that has none, naming it by when it ran rather than
+  its ID, as in `The Timer on Website from 09:00 to now (1:23:45) has no
+  Description. What did you do?`, and an empty answer starts nothing;
   in scripts, where it can't ask, it needs `--stop-description` instead.
   The service refuses to end a Timer with no Description however it
   ends. Only one Timer runs at a time:
@@ -123,7 +125,10 @@ day; adding and editing Entries by hand in the TUI comes next.
   `Started "Fix login bug".`, after `Stopped "Old" after 0:10:00.` on a
   switch; `esc` cancels. When the running Timer it would switch from has no
   Description, the popup adds an **Ended Timer** field below the others
-  that must be filled, as a Timer can't end without one. A Timer that
+  that must be filled, as a Timer can't end without one, with a note
+  naming that Timer by its Project and when it started, as in
+  `on Acme › Site, running since 09:00`, or `with no Project yet` when it
+  has none. A Timer that
   can't start, such as on an archived Project, says why beside the
   field and the popup stays. A Timer started or stopped from the CLI
   shows within a second. The left column, a quarter of the width (at

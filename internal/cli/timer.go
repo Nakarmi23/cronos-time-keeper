@@ -60,7 +60,7 @@ or, when stdin is not a terminal, needs --stop-description.`,
 			}
 			if cmd.Flags().Changed("stop-description") {
 				in.EndedDescription = &stopDescription
-			} else if in.EndedDescription, err = a.askEndedDescription(cmd); err != nil {
+			} else if in.EndedDescription, err = a.askEndedDescription(cmd, in.Start, now); err != nil {
 				return err
 			}
 
@@ -332,22 +332,45 @@ func toEntryJSON(e service.Entry, now time.Time) entryJSON {
 }
 
 // askEndedDescription asks on stderr for a Description for the running
-// Timer when it has none, as one is needed to end it, and returns it, or
-// nil when no Timer runs or it has one. Without a terminal to ask on, or
-// with no answer, it fails, so nothing is switched.
-func (a *app) askEndedDescription(cmd *cobra.Command) (*string, error) {
+// Timer, which ends at end, or now when end is nil, when it has none, as
+// one is needed to end it. It returns the answer, or nil when no Timer
+// runs or it has one. Without a terminal to ask on, or with no answer, it
+// fails, so nothing is switched.
+func (a *app) askEndedDescription(cmd *cobra.Command, end *time.Time, now time.Time) (*string, error) {
 	t, err := a.svc.Timer(cmd.Context())
 	if err != nil || t == nil || t.Description != "" {
 		return nil, err
 	}
+	span := a.timerSpan(*t, end, now)
 	if !a.env.StdinIsTerminal {
-		return nil, fmt.Errorf("the running Timer, %s, has no Description to end with; pass --stop-description", entryLabel(*t))
+		return nil, fmt.Errorf("the %s has no Description to end with; pass --stop-description", span)
 	}
-	fmt.Fprintf(cmd.ErrOrStderr(), "The running Timer, %s, has no Description. What did you do? ", entryLabel(*t))
+	fmt.Fprintf(cmd.ErrOrStderr(), "The %s has no Description. What did you do? ", span)
 	answer, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
 	answer = strings.TrimSpace(answer)
 	if answer == "" {
 		return nil, errors.New("no Description given; nothing was started")
 	}
 	return &answer, nil
+}
+
+// timerSpan names the running Timer t, ending at end, or now when end is
+// nil, by when it ran, which is easier to recall than its ID: as in
+// "Timer on Website from 09:00 to now (1:23:45)", with its start's date
+// when it began on another day.
+func (a *app) timerSpan(t service.Entry, end *time.Time, now time.Time) string {
+	s := "Timer"
+	if t.Project != nil {
+		s += " on " + t.Project.Name
+	}
+	to, until := "now", now
+	if end != nil {
+		to, until = end.Local().Format("15:04"), *end
+	}
+	start := t.Start.Local()
+	from := start.Format("15:04")
+	if y, m, d := until.Local().Date(); start.Year() != y || start.Month() != m || start.Day() != d {
+		from = start.Format(a.cfg.DateLayout() + " 15:04")
+	}
+	return fmt.Sprintf("%s from %s to %s (%s)", s, from, to, formatDuration(until.Sub(t.Start)))
 }

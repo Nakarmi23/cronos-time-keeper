@@ -289,8 +289,9 @@ func TestStartAsksForTheRunningTimersMissingDescription(t *testing.T) {
 	if r.code != 0 {
 		t.Fatalf("exit %d, stderr %s", r.code, r.stderr)
 	}
-	if !strings.Contains(r.stderr, "has no Description") {
-		t.Errorf("stderr = %q, want it to ask for a Description", r.stderr)
+	// Named by when it ran, which is easier to recall than its ID.
+	if want := "The Timer on Website from 14:00 to now (1:00:00) has no Description. What did you do?"; !strings.Contains(r.stderr, want) {
+		t.Errorf("stderr = %q, want it to ask %q", r.stderr, want)
 	}
 	if !strings.Contains(r.stdout, `Stopped entry 1 "Fix login bug"`) {
 		t.Errorf("stdout = %q, want the ended Timer named by its new Description", r.stdout)
@@ -318,14 +319,26 @@ func TestStartInAScriptNeedsStopDescription(t *testing.T) {
 	db := timerFixture(t)
 	mustRunAt(t, db, at(0), "start", "website")
 
-	r := runCLIAtTime(t, db, at(time.Hour), "start", "-d", "Write docs")
-	if r.code == 0 || !strings.Contains(r.stderr, "--stop-description") {
-		t.Fatalf("exit %d, stderr %q; want refused with a hint at --stop-description", r.code, r.stderr)
+	r := runCLIAtTime(t, db, at(time.Hour), "start", "-d", "Write docs", "--at", "14:30")
+	if r.code == 0 || !strings.Contains(r.stderr, "--stop-description") ||
+		!strings.Contains(r.stderr, "the Timer on Website from 14:00 to 14:30 (0:30:00)") {
+		t.Fatalf("exit %d, stderr %q; want refused, naming the Timer by its span, with a hint at --stop-description", r.code, r.stderr)
 	}
 
 	r = mustRunAt(t, db, at(time.Hour), "start", "-d", "Write docs", "--stop-description", "Fix login bug")
 	if !strings.Contains(r.stdout, `Stopped entry 1 "Fix login bug"`) {
 		t.Errorf("stdout = %q, want the ended Timer described", r.stdout)
+	}
+}
+
+func TestStartAsksAboutATimerWithNoProjectFromAnotherDay(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(-24*time.Hour), "start")
+
+	r := runCLIAtTimeOnTerminal(t, db, at(0), "Sorting\n", "start")
+
+	if want := "The Timer from 2026-10-23 14:00 to now (24:00:00) has no Description."; r.code != 0 || !strings.Contains(r.stderr, want) {
+		t.Errorf("exit %d, stderr %q; want it to ask %q", r.code, r.stderr, want)
 	}
 }
 
