@@ -24,12 +24,29 @@ type entriesPane struct {
 	svc        *service.Service
 	dateLayout string       // how a day's header shows its date, from date_format
 	weekStart  time.Weekday // the first day of the week, for the week's total
+	// now is the time, which the root model sets, for reading the dates
+	// and times typed into the form.
+	now func() time.Time
 
 	mode      listMode
 	narrowing narrowing
 	entries   []service.Entry // as loaded for the narrowing, newest first, before the search
 	search    textinput.Model
 	scroll    scroller // the cursor, an index into items(), and the items in view
+	form      entryForm
+}
+
+// deleteEntryMsg answers the question whether to delete entry.
+type deleteEntryMsg struct {
+	entry     service.Entry
+	confirmed bool
+}
+
+// saveEntryMsg answers the question whether to save the form despite the
+// warnings saving it brings. Either way, the form stays open until it is
+// saved.
+type saveEntryMsg struct {
+	confirmed bool
 }
 
 // entryItemHeight is how many lines each item of the Entries list takes:
@@ -54,8 +71,17 @@ func newEntriesPane(svc *service.Service) (entriesPane, error) {
 	search := textinput.New()
 	search.Prompt = "/"
 	search.Placeholder = "description, project or client"
-	t := entriesPane{svc: svc, search: search, weekStart: time.Monday}
+	t := entriesPane{svc: svc, search: search, weekStart: time.Monday, now: time.Now}
 	return t, t.reload(0)
+}
+
+// editing is whether the add or edit form is open.
+func (t entriesPane) editing() bool {
+	return t.mode == editing
+}
+
+func (t entriesPane) formView() string {
+	return t.form.View()
 }
 
 // inputMode is what keys mean in the pane.
@@ -192,8 +218,20 @@ func (t entriesPane) selected() (service.Entry, bool) {
 }
 
 func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
-	if t.mode == searching {
+	switch msg := msg.(type) {
+	case deleteEntryMsg:
+		return t, nil, t.delete(msg)
+	case saveEntryMsg:
+		if msg.confirmed {
+			return t.commit()
+		}
+		return t, nil, effects{}
+	}
+	switch t.mode {
+	case searching:
 		return t.updateSearch(msg)
+	case editing:
+		return t.updateForm(msg)
 	}
 	press, ok := msg.(tea.KeyPressMsg)
 	if !ok {
@@ -205,6 +243,7 @@ func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 		t.snap(items, t.scroll.cursor-before)
 		return t, nil, effects{}
 	}
+	selected, hasSelection := t.selected()
 	var e effects
 	switch {
 	case key.Matches(press, keys.search):
@@ -215,8 +254,175 @@ func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 		t.cursorTo(t.selectedID(items))
 	case key.Matches(press, keys.clearNarrowing):
 		e.narrow = narrowIntent{act: widenNarrowing}
+	case key.Matches(press, keys.add):
+		return t.openForm(nil)
+	case key.Matches(press, keys.edit) && hasSelection:
+		return t.openForm(&selected)
+	case key.Matches(press, keys.del) && hasSelection:
+		e.ask = &confirmDialog{
+			question: fmt.Sprintf("Delete %s permanently?", entrySummary(selected, t.dateLayout)),
+			action:   "Delete",
+			yes:      deleteEntryMsg{entry: selected, confirmed: true},
+			no:       deleteEntryMsg{entry: selected},
+		}
 	}
 	return t, nil, e
+}
+
+// openForm opens the form to edit e, or to add an Entry when e is nil,
+// on the Project the narrowing is on, if any.
+func (t entriesPane) openForm(e *service.Entry) (entriesPane, tea.Cmd, effects) {
+	projects, err := t.svc.ListProjects(context.Background(), service.ProjectFilter{})
+	if err != nil {
+		return t, nil, messageEffects(err.Error(), messageError)
+	}
+	chosen := narrowedProject(t.narrowing, projects)
+	if e != nil {
+		chosen = e.Project
+	}
+	var cmd tea.Cmd
+	t.form, cmd = newEntryForm(e, newProjectPicker(projects, chosen), t.dateLayout, t.now())
+	t.mode = editing
+	return t, cmd, effects{}
+}
+
+func (t entriesPane) updateForm(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
+	if press, ok := msg.(tea.KeyPressMsg); ok {
+		switch {
+		case key.Matches(press, keys.cancel):
+			t.mode = browsing
+			return t, nil, effects{}
+		case key.Matches(press, keys.save):
+			return t.save()
+		}
+	}
+	var cmd tea.Cmd
+	t.form, cmd = t.form.Update(msg)
+	return t, cmd, effects{}
+}
+
+// save saves the form, after asking whether to when saving brings
+// warnings, such as an overlap, or shows why it can't beside the field it
+// is about.
+func (t entriesPane) save() (entriesPane, tea.Cmd, effects) {
+	ctx, now := context.Background(), t.now()
+	var warnings []service.Warning
+	var err error
+	if t.form.editing == nil {
+		var in service.NewEntry
+		if in, err = t.form.newEntry(now); err == nil {
+			warnings, err = t.svc.CheckCreateEntry(ctx, in)
+		}
+	} else {
+		var ch service.EntryChanges
+		ch, err = t.form.changes(now)
+		if err == nil && ch == (service.EntryChanges{}) {
+			t.mode = browsing
+			return t, nil, messageEffects("No changes.", messageInfo)
+		}
+		if err == nil {
+			warnings, err = t.svc.CheckUpdateEntry(ctx, t.form.editing.ID, ch)
+		}
+	}
+	if err != nil {
+		var cmd tea.Cmd
+		t.form, cmd = t.form.showError(err)
+		return t, cmd, effects{}
+	}
+	if len(warnings) > 0 {
+		return t, nil, effects{ask: warningsDialog(warnings, saveEntryMsg{confirmed: true}, saveEntryMsg{})}
+	}
+	return t.commit()
+}
+
+// commit sends the form to the service, closing it, or shows why it
+// can't be saved beside the field it is about.
+func (t entriesPane) commit() (entriesPane, tea.Cmd, effects) {
+	ctx, now := context.Background(), t.now()
+	var (
+		saved service.Entry
+		err   error
+		done  string
+	)
+	// Any warnings were confirmed before saving.
+	if t.form.editing == nil {
+		var in service.NewEntry
+		if in, err = t.form.newEntry(now); err == nil {
+			saved, _, err = t.svc.CreateEntry(ctx, in)
+		}
+		done = "Added"
+	} else {
+		var ch service.EntryChanges
+		if ch, err = t.form.changes(now); err == nil {
+			saved, _, err = t.svc.UpdateEntry(ctx, t.form.editing.ID, ch)
+		}
+		done = "Updated"
+	}
+	if err != nil {
+		var cmd tea.Cmd
+		t.form, cmd = t.form.showError(err)
+		return t, cmd, effects{}
+	}
+	t.mode = browsing
+	e := messageEffects(fmt.Sprintf("%s %s.", done, entryLabel(saved)), messageInfo)
+	e.wrote = wroteEntries
+	e.noteErr(t.reload(saved.ID))
+	return t, nil, e
+}
+
+// delete deletes the Entry msg asked about, if the answer was yes.
+func (t *entriesPane) delete(msg deleteEntryMsg) effects {
+	if !msg.confirmed {
+		return messageEffects("Nothing was deleted.", messageInfo)
+	}
+	// The cursor stays where it was, on the Entry after the one deleted.
+	at := t.scroll.cursor
+	deleted, err := t.svc.DeleteEntry(context.Background(), msg.entry.ID)
+	if err != nil {
+		return messageEffects("Can't delete: "+err.Error(), messageError)
+	}
+	e := messageEffects(fmt.Sprintf("Deleted %s.", entryLabel(deleted)), messageInfo)
+	e.wrote = wroteEntries
+	e.noteErr(t.reload(0))
+	t.scroll.moveTo(at)
+	t.fitTo(t.items(), t.scroll.height)
+	return e
+}
+
+// entryLabel names an Entry in Messages: by its Description, as in
+// `"Fix login bug"`, or else by its Project and start, as in
+// `the Entry on Acme › Site at 14:00`.
+func entryLabel(e service.Entry) string {
+	if e.Description != "" {
+		return fmt.Sprintf("%q", e.Description)
+	}
+	return fmt.Sprintf("the Entry on %s at %s", timerProject(e), e.Start.Local().Format("15:04"))
+}
+
+// entrySummary describes an Entry fully enough to be sure which it is, as
+// in `"Review PR" on Acme › Site, Tue 2026-10-27 14:00 – 15:30`, with its
+// date in layout, or for the Timer, as in
+// `the running Timer "Fix login bug" on No Project, since 08:45`.
+func entrySummary(e service.Entry, layout string) string {
+	name := "the Entry"
+	if e.Description != "" {
+		name = fmt.Sprintf("%q", e.Description)
+	}
+	start := e.Start.Local()
+	if e.End == nil {
+		if e.Description != "" {
+			name = "the running Timer " + name
+		} else {
+			name = "the running Timer"
+		}
+		return fmt.Sprintf("%s on %s, since %s", name, timerProject(e), start.Format("15:04"))
+	}
+	end := e.End.Local()
+	ends := end.Format("15:04")
+	if y, m, d := end.Date(); y != start.Year() || m != start.Month() || d != start.Day() {
+		ends = end.Format("Mon " + layout + " 15:04")
+	}
+	return fmt.Sprintf("%s on %s, %s – %s", name, timerProject(e), start.Format("Mon "+layout+" 15:04"), ends)
 }
 
 // selectedID is the ID of the Entry under the cursor in items, or 0.
@@ -367,11 +573,18 @@ func (t entriesPane) title(now time.Time) string {
 
 // shortHelp is the few keys most worth showing in the hint bar.
 func (t entriesPane) shortHelp() []key.Binding {
-	if t.mode == searching {
+	switch t.mode {
+	case searching:
 		return []key.Binding{keys.acceptSearch, keys.clearSearch}
+	case editing:
+		return t.form.help()
 	}
 	// Starting a Timer is what the pane is for, so it comes first.
-	bindings := []key.Binding{t.startHelp(), keys.search}
+	bindings := []key.Binding{t.startHelp(), keys.add}
+	if _, ok := t.selected(); ok {
+		bindings = append(bindings, keys.edit)
+	}
+	bindings = append(bindings, keys.search)
 	if n, ok := t.narrowingHelp(); ok {
 		bindings = append(bindings, n)
 	}
@@ -381,10 +594,14 @@ func (t entriesPane) shortHelp() []key.Binding {
 // fullHelp is every key that applies to what is on screen, for the help
 // popup.
 func (t entriesPane) fullHelp() []key.Binding {
-	if t.mode == searching {
+	if t.mode == searching || t.mode == editing {
 		return t.shortHelp()
 	}
-	bindings := append(motionHelp(), t.startHelp(), keys.search)
+	bindings := append(motionHelp(), t.startHelp(), keys.add)
+	if _, ok := t.selected(); ok {
+		bindings = append(bindings, keys.edit, keys.del)
+	}
+	bindings = append(bindings, keys.search)
 	if n, ok := t.narrowingHelp(); ok {
 		bindings = append(bindings, n)
 	}

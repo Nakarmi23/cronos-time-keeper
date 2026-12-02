@@ -44,6 +44,7 @@ const (
 	wroteNothing written = iota
 	wroteClients
 	wroteProjects
+	wroteEntries
 )
 
 // narrowAct is how a pane wants its narrowing changed.

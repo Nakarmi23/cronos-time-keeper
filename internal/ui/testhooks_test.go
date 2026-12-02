@@ -12,6 +12,7 @@ import (
 func SetClock(m tea.Model, now func() time.Time) tea.Model {
 	model := m.(Model)
 	model.now = now
+	model.track.entries.now = now
 	return model
 }
 
