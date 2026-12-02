@@ -61,7 +61,8 @@ type Started struct {
 // StartTimer starts the Timer, taking a Rate Snapshot from its Project. If a
 // Timer is already running it switches: the running one ends at the new
 // start, and needs a Description, as any Timer does to end: its own, or
-// in.EndedDescription, or the switch fails with ErrNoDescription. A start
+// in.EndedDescription, or the switch fails with ErrNoDescription, unless
+// the Project is refused anyway. A start
 // in the future, or one before the running Timer's start, is refused, as
 // is an archived Project or one whose Client is archived, and Billable
 // with no Project. Overlaps with other Entries are allowed, with a
@@ -102,6 +103,13 @@ func (s *Service) StartTimer(ctx context.Context, in NewTimer) (Started, []Warni
 	if err == nil && endedID != 0 {
 		var e Entry
 		if e, err = entryByID(ctx, tx, endedID); err == nil && e.Description == "" {
+			// An archived Project is refused first, as giving the running
+			// Timer a Description wouldn't help.
+			if in.ProjectID != 0 {
+				if _, err := activeProjectByID(ctx, tx, in.ProjectID); err != nil {
+					return Started{}, nil, err
+				}
+			}
 			return Started{}, nil, fmt.Errorf("%w: the running Timer has none, so give it one to end it", ErrNoDescription)
 		}
 		ended = &e

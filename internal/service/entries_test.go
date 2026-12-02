@@ -262,6 +262,26 @@ func TestLaterRateChangesLeaveRunningTimerAlone(t *testing.T) {
 	}
 }
 
+func TestStartTimerRefusesAnArchivedProjectBeforeAskingForADescription(t *testing.T) {
+	svc, _ := newClockedService(t)
+	ctx := context.Background()
+	blog := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
+	if _, _, err := svc.ArchiveProject(ctx, blog.ID); err != nil {
+		t.Fatal(err)
+	}
+	running := mustStartTimer(t, svc, service.NewTimer{})
+
+	// Giving the running Timer a Description wouldn't help, so the
+	// archived Project is what is refused.
+	_, _, err := svc.StartTimer(ctx, service.NewTimer{ProjectID: blog.ID})
+	if !errors.Is(err, service.ErrArchived) {
+		t.Errorf("err = %v, want ErrArchived", err)
+	}
+	if timer := mustTimer(t, svc); timer == nil || timer.ID != running.Timer.ID {
+		t.Errorf("Timer = %+v, want %+v still running", timer, running)
+	}
+}
+
 func TestStartTimerRefusesArchivedProjectOrClient(t *testing.T) {
 	svc, _ := newClockedService(t)
 	ctx := context.Background()
