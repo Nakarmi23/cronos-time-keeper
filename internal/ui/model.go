@@ -106,6 +106,7 @@ func New(svc *service.Service, cfg config.Config, configPath string) Model {
 		lastRight:   entriesPaneID,
 	}
 	m.track, m.messages = newTrackData(svc)
+	m.track.entries.now = m.now
 	m.applyConfig()
 	m.loadTimer()
 	m.messages = append(m.messages, m.track.previewSelectedClient(m.focus)...)
@@ -412,6 +413,8 @@ func (m Model) form() string {
 		return popupStyle.Render(m.track.clients.formView())
 	case m.focus == projectsPaneID && m.track.projects.editing():
 		return popupStyle.Render(m.track.projects.formView())
+	case m.focus == entriesPaneID && m.track.entries.editing():
+		return popupStyle.Render(m.track.entries.formView())
 	}
 	return ""
 }

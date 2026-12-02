@@ -8,7 +8,7 @@ import (
 
 // Which pane has focus shows in the hint bar: only Clients offers to open
 // a Client's Projects, only Projects offers to narrow Entries, only
-// Messages offers to scroll, and Entries has nothing to add yet.
+// Messages offers to scroll, and Entries offers to add with none of those.
 const (
 	clientsFocused  = "enter narrow projects"
 	projectsFocused = "enter narrow entries"
@@ -25,7 +25,8 @@ func (u *tui) assertFocus(pane string) {
 		u.assertShows(projectsFocused)
 		u.assertHides(clientsFocused)
 	case "Entries":
-		u.assertHides(clientsFocused, projectsFocused, messagesFocused, "n add")
+		u.assertHintBar("n add")
+		u.assertHides(clientsFocused, projectsFocused, messagesFocused)
 	case "Messages":
 		u.assertHintBar(messagesFocused)
 		u.assertHides(clientsFocused, projectsFocused, "n add")

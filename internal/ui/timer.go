@@ -145,21 +145,9 @@ func (m Model) openStart() (Model, tea.Cmd) {
 		m.messages = noteErr(m.messages, err)
 		return m, nil
 	}
-	var chosen *service.Project
-	n := m.track.entriesNarrowing
-	p, onProject := m.track.projects.selected()
-	switch {
-	case m.focus == projectsPaneID && onProject:
+	chosen := narrowedProject(m.track.entriesNarrowing, projects)
+	if p, onProject := m.track.projects.selected(); m.focus == projectsPaneID && onProject {
 		chosen = &p
-	case n.project != nil:
-		chosen = n.project
-	case n.on():
-		for i := range projects {
-			if n.matches(projects[i]) {
-				chosen = &projects[i]
-				break
-			}
-		}
 	}
 	f, cmd := m.openStartWith(projects, chosen)
 	m.timerForm = f
@@ -179,6 +167,23 @@ func (m *Model) openStartWith(projects []service.Project, chosen *service.Projec
 		ends, since = m.timer, timerSince(*m.timer, m.now(), m.dateLayout)
 	}
 	return newStartForm(newProjectPicker(projects, chosen), ends, since)
+}
+
+// narrowedProject is the Project of projects that time tracked under n
+// goes to by default: n's Project, or else the first of its Client's or
+// Personal Projects, or nil, for No Project, with nothing narrowed.
+func narrowedProject(n narrowing, projects []service.Project) *service.Project {
+	switch {
+	case n.project != nil:
+		return n.project
+	case n.on():
+		for i := range projects {
+			if n.matches(projects[i]) {
+				return &projects[i]
+			}
+		}
+	}
+	return nil
 }
 
 // timerForm is a popup the root model opens over the panes to start or
