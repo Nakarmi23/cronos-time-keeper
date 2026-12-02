@@ -7,8 +7,8 @@ is worth. Use it as an interactive full-screen terminal UI, or script
 every feature from the command line. Your data lives in one SQLite file on your
 machine, so there's no account, server, or sync to set up.
 
-> **Status:** early development. Clients, Projects, rates and currencies work
-> in both the TUI and the CLI. Time tracking is next. See the
+> **Status:** early development. Clients, Projects, rates, currencies and
+> time tracking work in both the TUI and the CLI. Reports are next. See the
 > [roadmap](#roadmap).
 
 ## Features
@@ -20,6 +20,12 @@ machine, so there's no account, server, or sync to set up.
 - **Rates and currencies.** Each Client has a Currency and an optional Default
   Rate, and each Project can set its own Rate. Cronos warns you when a change
   would alter money values, so 80 USD never quietly turns into 80 EUR.
+- **Time tracking.** Start a Timer with a few words about what you're doing,
+  and sort out the Project later if you like. Continue past work with one key,
+  log forgotten time by hand, and see your Entries grouped by day with day and
+  week totals.
+- **Rate Snapshots.** Each Entry keeps the Rate and Currency it was tracked
+  at, so later rate changes never rewrite what past work was worth.
 - **Your history stays safe.** Archive old Clients and Projects instead of
   losing them. Anything with tracked time can't be deleted.
 - **Made for scripting.** Every command prints a table, or JSON with `--json`.
@@ -56,12 +62,22 @@ cronos project add "Website Redesign" --client acme-corp
 cronos project list --client acme-corp
 cronos project list --json
 
+# Track time
+cronos start website-redesign -d "Fix login bug"
+cronos status
+cronos stop
+cronos entry add --project website-redesign --start 09:00 --duration 1h30m -d "Standup notes"
+cronos entry list
+
 # See every command and flag
 cronos --help
 ```
 
 In the TUI, `tab` moves between the Clients, Projects and Entries panes, `n`
-adds an item, `e` edits it, `/` searches, and `q` quits. The hint bar at the
+adds an item, `e` edits it, `/` searches, and `q` quits. `s` starts a Timer
+(or continues the Entry under the cursor), and `S` stops it. `enter` on a
+Client or Project narrows the panes to its work, and `enter` on **No Project**
+shows the time you haven't sorted yet. The hint bar at the
 bottom shows the mode and the most useful keys, and `?` lists every key for
 the focused pane.
 
@@ -88,10 +104,10 @@ changes data you already have. To back up your data, copy the database file.
 
 - [x] Clients and Projects, with archive, restore and delete
 - [x] Rates, Default Rates and Currencies
-- [x] TUI with Clients and Projects tabs
+- [x] TUI with Clients, Projects and Entries panes
 - [x] Table and JSON output
-- [ ] Time tracking (timers and time entries)
-- [ ] Rate Snapshots on tracked time
+- [x] Time tracking (Timer and Entries)
+- [x] Rate Snapshots on tracked time
 - [ ] Reports and totals
 - [ ] Invoicing
 - [ ] Backup, restore and export (CSV / JSON)
