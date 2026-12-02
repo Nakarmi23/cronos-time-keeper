@@ -84,16 +84,20 @@ and the Entry it ended is reported: on stdout, or on stderr with --json.`,
 
 func (a *app) newStopCmd() *cobra.Command {
 	var (
-		at     string
-		asJSON bool
+		at, description string
+		asJSON          bool
 	)
 	cmd := &cobra.Command{
 		Use:   "stop",
 		Short: "Stop the Timer",
 		Long: `Stop the running Timer, now or at an earlier time today with --at. Fails when
-no Timer is running.`,
+no Timer is running.
+
+A Timer needs a Description to stop. One started without one needs -d,
+which also replaces a Description it has.`,
 		Example: `  cronos stop
-  cronos stop --at 17:30`,
+  cronos stop --at 17:30
+  cronos stop -d "Fix login bug"`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			now := a.now()
@@ -101,7 +105,14 @@ no Timer is running.`,
 			if err != nil {
 				return err
 			}
-			e, err := a.svc.StopTimer(cmd.Context(), end)
+			stop := service.Stop{End: end}
+			if cmd.Flags().Changed("description") {
+				stop.Description = &description
+			}
+			e, err := a.svc.StopTimer(cmd.Context(), stop)
+			if errors.Is(err, service.ErrNoDescription) {
+				return fmt.Errorf(`%w; stop it with -d, as in: cronos stop -d "Fix login bug"`, err)
+			}
 			if err != nil {
 				return err
 			}
@@ -112,6 +123,7 @@ no Timer is running.`,
 		},
 	}
 	cmd.Flags().StringVar(&at, "at", "", "stop at an earlier time today instead of now, as HH:MM or HH:MM:SS")
+	cmd.Flags().StringVarP(&description, "description", "d", "", "what you did, needed when the Timer has no Description")
 	addJSONFlag(cmd, &asJSON)
 	return cmd
 }
