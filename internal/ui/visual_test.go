@@ -216,7 +216,7 @@ func TestBulkActionsOnProjects(t *testing.T) {
 	if _, _, _, err := svc.ArchiveClient(context.Background(), acme.ID); err != nil {
 		t.Fatal(err)
 	}
-	u.press(".", "V", "G", "r")
+	u.press(".", "j", "V", "G", "r") // off No Project, where the cursor stayed
 	u.assertShows("✓ Restored 1 project.")
 	u.assertShows(`! Can't restore project "Portal"`, `! Can't restore project "Site"`)
 	u.assertHides("Warnings")
@@ -224,7 +224,7 @@ func TestBulkActionsOnProjects(t *testing.T) {
 		t.Error("blog is still archived")
 	}
 
-	u.press("g", "g", "V", "G", "d", "y")
+	u.press("g", "g", "j", "V", "G", "d", "y")
 	u.assertShows("✓ Deleted 3 projects.")
 	listed := strings.Join(u.paneLines("[2] Projects"), "\n")
 	for _, name := range []string{"Blog", "Portal", "Site"} {

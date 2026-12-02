@@ -9,11 +9,14 @@ const (
 	notNarrowed narrowTo = iota
 	narrowPersonal
 	narrowClient
+	// narrowNoProject is to the Entries with no Project yet, for Entries
+	// only. They aren't Personal work.
+	narrowNoProject
 )
 
 // narrowing is a filter on the Projects and Entries lists, picked with
 // enter in the pane to their left: a Client or Personal and, for Entries,
-// maybe one of its Projects. The zero value, picked with All, lets
+// maybe one of its Projects, or No Project. The zero value, picked with All, lets
 // everything through and shows no breadcrumb.
 type narrowing struct {
 	to      narrowTo
@@ -29,6 +32,11 @@ func narrowToClient(c *service.Client) narrowing {
 	return narrowing{to: narrowClient, client: *c}
 }
 
+// narrowToNoProject is the narrowing of Entries to those with no Project.
+func narrowToNoProject() narrowing {
+	return narrowing{to: narrowNoProject}
+}
+
 // narrowToProject is the narrowing to p, under its Client or Personal.
 func narrowToProject(p service.Project) narrowing {
 	n := narrowToClient(p.Client)
@@ -42,7 +50,7 @@ func (n narrowing) on() bool {
 }
 
 // widen is n one level up: its Client or Personal without its Project,
-// or nothing narrowed.
+// or nothing narrowed, as from No Project.
 func (n narrowing) widen() narrowing {
 	if n.project != nil {
 		n.project = nil
@@ -57,7 +65,7 @@ func (n narrowing) archived() bool {
 	return n.to == narrowClient && n.client.Archived()
 }
 
-// matches is whether p passes n.
+// matches is whether p passes n. No Project lets no Project through.
 func (n narrowing) matches(p service.Project) bool {
 	switch {
 	case n.project != nil:
@@ -66,6 +74,8 @@ func (n narrowing) matches(p service.Project) bool {
 		return p.Personal()
 	case n.to == narrowClient:
 		return !p.Personal() && p.Client.ID == n.client.ID
+	case n.to == narrowNoProject:
+		return false
 	}
 	return true
 }
@@ -79,6 +89,8 @@ func (n narrowing) label() string {
 		label = "Personal"
 	case narrowClient:
 		label = n.client.Name
+	case narrowNoProject:
+		label = noProjectChoice
 	}
 	if n.project != nil {
 		label += " › " + n.project.Name
