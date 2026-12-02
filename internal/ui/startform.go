@@ -37,8 +37,10 @@ var errNothingPicked = errors.New("nothing matches the search; change it, or pic
 // forms, it only collects input and leaves checking it to the service.
 type startForm struct {
 	// ends is the running Timer that starting ends, when it has no
-	// Description, and ended is the one to give it.
+	// Description, endsSince when it started, as in "since 09:00", and
+	// ended is the Description to give it.
 	ends        *service.Entry
+	endsSince   string
 	ended       textinput.Model
 	description textinput.Model
 	picker      projectPicker
@@ -53,8 +55,9 @@ type startForm struct {
 
 // newStartForm opens the popup with picker set up, its Billable the
 // picked Project's. ends is the running Timer starting ends, if it has no
-// Description, so the popup asks for one.
-func newStartForm(picker projectPicker, ends *service.Entry) (startForm, tea.Cmd) {
+// Description, so the popup asks for one, naming it by since, when it
+// started.
+func newStartForm(picker projectPicker, ends *service.Entry, since string) (startForm, tea.Cmd) {
 	in := textinput.New()
 	in.Prompt = ""
 	in.Placeholder = "what you are working on (optional)"
@@ -63,7 +66,7 @@ func newStartForm(picker projectPicker, ends *service.Entry) (startForm, tea.Cmd
 	ended.Prompt = ""
 	ended.Placeholder = "what it was for, needed to end it"
 	ended.SetWidth(40)
-	f := startForm{description: in, ended: ended, ends: ends, picker: picker, billableOf: -1}
+	f := startForm{description: in, ended: ended, ends: ends, endsSince: since, picker: picker, billableOf: -1}
 	f = f.followProject()
 	return f, f.description.Focus()
 }
@@ -224,9 +227,12 @@ func (f startForm) View() string {
 			continue
 		}
 		if i == startFieldEnded {
-			t := *f.ends
-			lines = append(lines, "", dimStyle.Render(fmt.Sprintf("Starting ends the running Timer on %s, since %s, which has no Description.",
-				timerProject(t), t.Start.Local().Format("15:04"))))
+			on := "with no Project yet"
+			if f.ends.Project != nil {
+				on = "on " + timerProject(*f.ends)
+			}
+			lines = append(lines, "", dimStyle.Render(fmt.Sprintf(
+				"Starting ends the running Timer %s, running %s, which has no Description.", on, f.endsSince)))
 		}
 		label := labelStyle.Render(startFieldLabels[i])
 		if i == f.focus {

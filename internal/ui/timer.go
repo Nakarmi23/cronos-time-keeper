@@ -163,11 +163,14 @@ func (m Model) openStart() (Model, tea.Cmd) {
 	}
 	// Starting ends the running Timer, which needs a Description to end.
 	m.loadTimer()
-	var ends *service.Entry
+	var (
+		ends  *service.Entry
+		since string
+	)
 	if m.timer != nil && m.timer.Description == "" {
-		ends = m.timer
+		ends, since = m.timer, timerSince(*m.timer, m.now(), m.dateLayout)
 	}
-	f, cmd := newStartForm(newProjectPicker(projects, chosen), ends)
+	f, cmd := newStartForm(newProjectPicker(projects, chosen), ends, since)
 	m.timerForm = f
 	return m, cmd
 }
@@ -230,4 +233,14 @@ func (m Model) startWith(f startForm) (Model, tea.Cmd) {
 	m.loadTimer()
 	m.messages = noteErr(m.messages, m.track.entries.reload(started.Timer.ID))
 	return m, nil
+}
+
+// timerSince is when t started, by now, as in "since 09:00", with its date
+// in layout when it started on an earlier day.
+func timerSince(t service.Entry, now time.Time, layout string) string {
+	start := t.Start.Local()
+	if y, m, d := now.Local().Date(); start.Year() != y || start.Month() != m || start.Day() != d {
+		return "since " + start.Format(layout+" 15:04")
+	}
+	return "since " + start.Format("15:04")
 }
