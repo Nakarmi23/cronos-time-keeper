@@ -747,3 +747,18 @@ func TestStartTimerCanDescribeTheTimerItEnds(t *testing.T) {
 		t.Errorf("Timer = %+v, want the new one described as next", started.Timer)
 	}
 }
+
+func TestStartTimerWontEndATimerWithNoDescription(t *testing.T) {
+	svc, clk := newClockedService(t)
+	first := mustStartTimer(t, svc, service.NewTimer{})
+	clk.advance(time.Hour)
+
+	for _, d := range []*string{nil, ptr(" ")} {
+		if _, _, err := svc.StartTimer(context.Background(), service.NewTimer{EndedDescription: d}); !errors.Is(err, service.ErrNoDescription) {
+			t.Errorf("EndedDescription %v: err = %v, want ErrNoDescription", d, err)
+		}
+	}
+	if timer := mustTimer(t, svc); timer == nil || timer.ID != first.Timer.ID {
+		t.Errorf("Timer = %+v, want the first still running", timer)
+	}
+}

@@ -220,3 +220,37 @@ func TestSPicksTheNarrowedClientsOwnProjectNotOneNamedLikeIt(t *testing.T) {
 		t.Errorf("Timer on %q, want Globex's Marketing", got)
 	}
 }
+
+func TestStartingAsksForTheEndedTimersMissingDescription(t *testing.T) {
+	svc, c := startFixture(t)
+	mustStartTimer(t, svc, service.NewTimer{ProjectID: mustProject(t, svc, "site").ID})
+	c.now = c.now.Add(10 * time.Minute)
+	u := startTUI(t, svc, c)
+
+	u.press("s")
+	u.assertShows("Ended Timer", "the running Timer on Acme › Site, since 09:00, which has no Description.")
+
+	// It can't be left empty.
+	u.typeText("New").press("enter")
+	u.assertShows("Start Timer", "Type a Description for the Timer this ends.")
+	u.assertStatusBar("● 0:10:00 (no description)")
+
+	// enter on the Ended Timer field starts too, once it is filled.
+	u.typeText("Fix login bug")
+	u.assertShows("Ended Timer   Fix login bug")
+	u.press("enter")
+
+	u.assertHides("Start Timer")
+	u.assertMessages(`✓ Stopped "Fix login bug" after 0:10:00.`, `✓ Started "New".`)
+	u.assertStatusBar("● 0:00:00 New")
+}
+
+func TestStartingDoesNotAskWhenTheRunningTimerHasADescription(t *testing.T) {
+	svc, c := startFixture(t)
+	mustStartTimer(t, svc, service.NewTimer{Description: "Old"})
+	u := startTUI(t, svc, c)
+
+	u.press("s")
+
+	u.assertHides("Ended Timer")
+}
