@@ -313,6 +313,8 @@ func (m Model) modeTag() string {
 		n = len(m.track.clients.picked())
 	case projectsPaneID:
 		n = len(m.track.projects.picked())
+	case entriesPaneID:
+		n = len(m.track.entries.picked())
 	}
 	return fmt.Sprintf("%s (%d)", modeNames[mode], n)
 }

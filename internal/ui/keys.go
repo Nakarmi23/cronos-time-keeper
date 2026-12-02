@@ -38,6 +38,7 @@ type keyMap struct {
 	clearSearch    key.Binding
 
 	selectRange, toggleSelected, clearSelection key.Binding
+	flipBillable, move                          key.Binding // on Entries selected in visual mode
 
 	acceptSearch key.Binding
 
@@ -107,6 +108,8 @@ var keys = keyMap{
 	selectRange:    key.NewBinding(key.WithKeys("V"), key.WithHelp("V", "select range")),
 	toggleSelected: key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "select")),
 	clearSelection: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "clear selection")),
+	flipBillable:   key.NewBinding(key.WithKeys("b"), key.WithHelp("b", "flip Billable")),
+	move:           key.NewBinding(key.WithKeys("m"), key.WithHelp("m", "move")),
 
 	nextField: key.NewBinding(key.WithKeys("tab", "down"), key.WithHelp("tab", "next field")),
 	prevField: key.NewBinding(key.WithKeys("shift+tab", "up"), key.WithHelp("shift+tab", "previous")),
