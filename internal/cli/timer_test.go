@@ -169,7 +169,7 @@ func TestStopJSON(t *testing.T) {
 	db := timerFixture(t)
 	mustRunAt(t, db, at(0), "start", "website")
 
-	r := mustRunAt(t, db, at(45*time.Minute), "stop", "--json")
+	r := mustRunAt(t, db, at(45*time.Minute), "stop", "-d", "Fix login bug", "--json")
 
 	got := decodeJSON[map[string]any](t, r.stdout)
 	if got["end"] != at(45*time.Minute).UTC().Format(time.RFC3339) || got["running"] != false || got["duration"] != 2700.0 {
@@ -250,5 +250,25 @@ func TestDeleteProjectWithEntriesIsRefused(t *testing.T) {
 
 	if r.code == 0 || !strings.Contains(r.stderr, "tracked time") {
 		t.Errorf("exit %d, stderr %q; want refused for its tracked time", r.code, r.stderr)
+	}
+}
+
+func TestStopNeedsADescription(t *testing.T) {
+	db := timerFixture(t)
+	mustRunAt(t, db, at(0), "start", "website")
+
+	r := runCLIAtTime(t, db, at(time.Hour), "stop")
+	if r.code == 0 || !strings.Contains(r.stderr, "-d") {
+		t.Errorf("stop with no Description: exit %d, stderr %q; want refused with a hint at -d", r.code, r.stderr)
+	}
+	if status := mustRunAt(t, db, at(time.Hour), "status"); strings.Contains(status.stdout, "No Timer") {
+		t.Fatalf("Timer stopped, want it still running:\n%s", status.stdout)
+	}
+
+	stopped := mustRunAt(t, db, at(time.Hour), "stop", "-d", "Fix login bug")
+	for _, want := range []string{"Fix login bug", "1:00:00"} {
+		if !strings.Contains(stopped.stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, stopped.stdout)
+		}
 	}
 }

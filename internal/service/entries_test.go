@@ -344,7 +344,7 @@ func TestStopTimerEndsItNow(t *testing.T) {
 	started := mustStartTimer(t, svc, service.NewTimer{Description: "work"})
 	clk.advance(45 * time.Minute)
 
-	stopped, err := svc.StopTimer(context.Background(), nil)
+	stopped, err := svc.StopTimer(context.Background(), service.Stop{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,10 +360,10 @@ func TestStopTimerEndsItNow(t *testing.T) {
 func TestStopTimerAtEarlierTime(t *testing.T) {
 	svc, clk := newClockedService(t)
 	start := clk.at(9, 0)
-	mustStartTimer(t, svc, service.NewTimer{Start: &start})
+	mustStartTimer(t, svc, service.NewTimer{Description: "work", Start: &start})
 	end := clk.at(12, 30)
 
-	stopped, err := svc.StopTimer(context.Background(), &end)
+	stopped, err := svc.StopTimer(context.Background(), service.Stop{End: &end})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +378,7 @@ func TestStopTimerRefusesBadEnds(t *testing.T) {
 	mustStartTimer(t, svc, service.NewTimer{Start: &start})
 
 	for name, end := range map[string]time.Time{"future": clk.now.Add(time.Minute), "before start": clk.at(8, 59)} {
-		if _, err := svc.StopTimer(context.Background(), &end); !errors.Is(err, service.ErrInvalidTime) {
+		if _, err := svc.StopTimer(context.Background(), service.Stop{End: &end}); !errors.Is(err, service.ErrInvalidTime) {
 			t.Errorf("%s: err = %v, want ErrInvalidTime", name, err)
 		}
 	}
@@ -390,7 +390,7 @@ func TestStopTimerRefusesBadEnds(t *testing.T) {
 func TestStopTimerWithNoneRunningFails(t *testing.T) {
 	svc, _ := newClockedService(t)
 
-	if _, err := svc.StopTimer(context.Background(), nil); !errors.Is(err, service.ErrNoTimer) {
+	if _, err := svc.StopTimer(context.Background(), service.Stop{}); !errors.Is(err, service.ErrNoTimer) {
 		t.Errorf("err = %v, want ErrNoTimer", err)
 	}
 }
@@ -398,8 +398,8 @@ func TestStopTimerWithNoneRunningFails(t *testing.T) {
 func TestDeleteProjectWithEntriesIsRefused(t *testing.T) {
 	svc, _ := newClockedService(t)
 	blog := mustCreateProject(t, svc, service.NewProject{Name: "Blog", Currency: "USD"})
-	mustStartTimer(t, svc, service.NewTimer{ProjectID: blog.ID})
-	if _, err := svc.StopTimer(context.Background(), nil); err != nil {
+	mustStartTimer(t, svc, service.NewTimer{ProjectID: blog.ID, Description: "work"})
+	if _, err := svc.StopTimer(context.Background(), service.Stop{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -412,7 +412,7 @@ func TestStartTimerWarnsAboutOverlap(t *testing.T) {
 	svc, clk := newClockedService(t)
 	start, end := clk.at(9, 0), clk.at(11, 0)
 	mustStartTimer(t, svc, service.NewTimer{Description: "morning", Start: &start})
-	if _, err := svc.StopTimer(context.Background(), &end); err != nil {
+	if _, err := svc.StopTimer(context.Background(), service.Stop{End: &end}); err != nil {
 		t.Fatal(err)
 	}
 	at := clk.at(10, 0)
@@ -689,5 +689,41 @@ func TestListEntriesByStartDayIncludesPastMidnight(t *testing.T) {
 	}
 	if len(saturday) != 0 || len(fridayEntries) != 1 {
 		t.Errorf("Saturday has %d, Friday %d; want the late Entry under Friday only", len(saturday), len(fridayEntries))
+	}
+}
+
+func TestStopTimerNeedsADescription(t *testing.T) {
+	svc, clk := newClockedService(t)
+	mustStartTimer(t, svc, service.NewTimer{})
+	clk.advance(time.Hour)
+
+	for _, d := range []*string{nil, ptr(""), ptr("   ")} {
+		if _, err := svc.StopTimer(context.Background(), service.Stop{Description: d}); !errors.Is(err, service.ErrNoDescription) {
+			t.Errorf("Description %v: err = %v, want ErrNoDescription", d, err)
+		}
+	}
+	if timer := mustTimer(t, svc); timer == nil {
+		t.Fatal("Timer stopped without a Description, want it still running")
+	}
+
+	stopped, err := svc.StopTimer(context.Background(), service.Stop{Description: ptr("  Fix login bug ")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stopped.Description != "Fix login bug" || stopped.Running() {
+		t.Errorf("stopped = %+v, want it ended with Description %q", stopped, "Fix login bug")
+	}
+	if got, err := svc.Entry(context.Background(), stopped.ID); err != nil || got.Description != "Fix login bug" {
+		t.Errorf("Entry = %+v, %v; want its Description saved", got, err)
+	}
+}
+
+func TestStopTimerCanReplaceADescription(t *testing.T) {
+	svc, _ := newClockedService(t)
+	mustStartTimer(t, svc, service.NewTimer{Description: "work"})
+
+	stopped, err := svc.StopTimer(context.Background(), service.Stop{Description: ptr("Fix login bug")})
+	if err != nil || stopped.Description != "Fix login bug" {
+		t.Errorf("stopped = %+v, %v; want Description replaced", stopped, err)
 	}
 }

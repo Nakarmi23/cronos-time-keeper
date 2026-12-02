@@ -41,22 +41,52 @@ func (m *Model) loadTimer() {
 }
 
 // stopTimer stops the running Timer now, logging news of it, or a
-// warning when none runs.
-func (m *Model) stopTimer() {
-	e, err := m.svc.StopTimer(context.Background(), nil)
+// warning when none runs. A Timer with no Description can't stop, so the
+// Stop popup opens to ask for one, to stop it where it is now.
+func (m Model) stopTimer() (Model, tea.Cmd) {
+	end := m.now()
+	e, err := m.svc.StopTimer(context.Background(), service.Stop{})
+	if errors.Is(err, service.ErrNoDescription) {
+		m.loadTimer()
+		if m.timer != nil {
+			f, cmd := newStopForm(*m.timer, end)
+			m.timerForm = f
+			return m, cmd
+		}
+	}
+	return m.stopped(e, err), nil
+}
+
+// stopped logs news of the Timer e that stopping ended, a warning when
+// err says none runs, or err.
+func (m Model) stopped(e service.Entry, err error) Model {
 	if err != nil && !errors.Is(err, service.ErrNoTimer) {
 		m.messages = noteErr(m.messages, err)
-		return
+		return m
 	}
 	m.timer = nil
 	m.messages = noteErr(m.messages, m.track.entries.reloadKeeping())
 	if err != nil {
 		m.messages = append(m.messages, message{"No Timer is running.", messageWarning})
-		return
+		return m
 	}
 	m.messages = append(m.messages, message{
 		fmt.Sprintf("Stopped %s after %s.", timerLabel(e), formatElapsed(e.Duration(*e.End))), messageInfo,
 	})
+	return m
+}
+
+// stopWith stops the Timer as the Stop popup says, closing it, or shows
+// why it can't beside the Description. A Timer gone meanwhile closes it
+// with a warning.
+func (m Model) stopWith(f stopForm) Model {
+	e, err := m.svc.StopTimer(context.Background(), f.stop())
+	if err != nil && !errors.Is(err, service.ErrNoTimer) {
+		m.timerForm = f.showError(err)
+		return m
+	}
+	m.timerForm = nil
+	return m.stopped(e, err)
 }
 
 // timerLabel names a Timer in Messages: by its Description, as in
@@ -132,43 +162,58 @@ func (m Model) openStart() (Model, tea.Cmd) {
 		}
 	}
 	f, cmd := newStartForm(newProjectPicker(projects, chosen))
-	m.start = &f
+	m.timerForm = f
 	return m, cmd
 }
 
-// updateStart passes msg to the Start popup, starting the Timer on enter
-// and closing it on esc.
-func (m Model) updateStart(msg tea.Msg) (Model, tea.Cmd) {
-	if press, ok := msg.(tea.KeyPressMsg); ok {
-		switch {
-		case key.Matches(press, keys.cancel):
-			m.start = nil
-			return m, nil
-		case key.Matches(press, keys.save):
-			return m.startTimer()
-		}
+// timerForm is a popup the root model opens over the panes to start or
+// stop the Timer: the Start or Stop popup. It takes every key while open.
+type timerForm interface {
+	View() string
+	help() []key.Binding
+}
+
+// updateTimerForm passes msg to the open timerForm, carrying it out on
+// enter and closing it on esc.
+func (m Model) updateTimerForm(msg tea.Msg) (Model, tea.Cmd) {
+	press, isKey := msg.(tea.KeyPressMsg)
+	if isKey && key.Matches(press, keys.cancel) {
+		m.timerForm = nil
+		return m, nil
 	}
-	f, cmd := m.start.Update(msg)
-	m.start = &f
+	submit := isKey && key.Matches(press, keys.save)
+	var cmd tea.Cmd
+	switch f := m.timerForm.(type) {
+	case startForm:
+		if submit {
+			return m.startWith(f)
+		}
+		m.timerForm, cmd = f.Update(msg)
+	case stopForm:
+		if submit {
+			return m.stopWith(f), nil
+		}
+		m.timerForm, cmd = f.Update(msg)
+	}
 	return m, cmd
 }
 
-// startTimer starts the Timer the Start popup describes, switching from
+// startWith starts the Timer the Start popup f describes, switching from
 // any running one, and logs news of both, or shows why it can't beside
 // the field it is about.
-func (m Model) startTimer() (Model, tea.Cmd) {
-	in, err := m.start.newTimer()
+func (m Model) startWith(f startForm) (Model, tea.Cmd) {
+	in, err := f.newTimer()
 	var started service.Started
 	var warnings []service.Warning
 	if err == nil {
 		started, warnings, err = m.svc.StartTimer(context.Background(), in)
 	}
 	if err != nil {
-		f, cmd := m.start.showError(err)
-		m.start = &f
+		var cmd tea.Cmd
+		m.timerForm, cmd = f.showError(err)
 		return m, cmd
 	}
-	m.start = nil
+	m.timerForm = nil
 	if e := started.Ended; e != nil {
 		m.messages = append(m.messages, message{
 			fmt.Sprintf("Stopped %s after %s.", timerLabel(*e), formatElapsed(e.Duration(*e.End))), messageInfo,
