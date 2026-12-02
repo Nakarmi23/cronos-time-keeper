@@ -36,8 +36,9 @@ Clients and Projects are complete, in both the TUI and the CLI. Time
 tracking works in the CLI, with the **Timer** and Entries managed by hand.
 Time tracking in the TUI is under way: `s` starts a Timer, or
 continues the Entry under the cursor in Entries, the status bar shows
-it, `S` stops it, and the Entries pane lists tracked time by day;
-adding and editing Entries by hand in the TUI comes next.
+it, `S` stops it, and the Entries pane lists tracked time by day and
+adds, edits and deletes Entries by hand; acting on several Entries at
+once in visual mode comes next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -172,6 +173,22 @@ adding and editing Entries by hand in the TUI comes next.
   When the running Timer it would switch from has no Description, the
   Start popup opens filled in from the Entry, on its Ended Timer field.
   On the pinned Timer, `s` opens the Start popup as in other panes.
+  `n` adds an Entry in a form with a Description, a Project (the Start
+  popup's picker, starting on the Project, Client or Personal Entries is
+  narrowed to), a Date (today to start with), a Start, an End (which also
+  takes `+1h30m`) and Billable (following the Project, as on the Start
+  popup). Dates and times are read as the CLI reads them. `e` opens the
+  same form on the Entry under the cursor; an End on a later day than its
+  Start shows as `+duration`. On the running Timer the form has no End,
+  so its start can be moved back without ending it. A save that fails,
+  such as on a time that isn't one, an end before the start, a time in
+  the future or an archived Project, keeps the form open with the error
+  beside its field. A save that brings warnings, such as an overlap with
+  another Entry, or a move to a Project that changes the Entry's Rate or
+  Currency, asks first: Cancel goes back to the form with the edits kept,
+  and Continue saves. `d` deletes the Entry under the cursor after a
+  dialog naming it, its Project and its times. News such as
+  `Added "Standup".` goes to Messages.
   With nothing tracked it suggests `s` to start a Timer and `n` to add
   an Entry. Detail follows
   the cursor in the focused pane. It heads with the name, whether it is a
@@ -316,6 +333,7 @@ adding and editing Entries by hand in the TUI comes next.
 | TUI Entries list by day, with totals           | Done    |
 | TUI Start popup on `s`, with a Project picker  | Done    |
 | TUI Continue an Entry with `s`                 | Done    |
+| TUI add, edit and delete Entries               | Done    |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
@@ -515,6 +533,9 @@ selection.
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
 | `s`             | Continue the Entry under the cursor, after asking: start a new Timer with its Description, Project and Billable (on the running Timer, open the Start popup) |
+| `n`             | Add an Entry                                  |
+| `e`             | Edit the Entry under the cursor, or move it to another Project or No Project (on the running Timer, with no End) |
+| `d`             | Delete the Entry under the cursor, after confirming in a dialog |
 | `/`             | Search by Description, Project or Client name (`enter` keeps the search, `esc` clears it) |
 | `x`             | Widen the narrowing one level: from a Project to its Client (or Personal), then to everything |
 
