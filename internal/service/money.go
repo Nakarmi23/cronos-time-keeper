@@ -2,8 +2,10 @@ package service
 
 import (
 	"fmt"
+	"math/big"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/text/currency"
 )
@@ -51,6 +53,16 @@ func (m Money) withCurrency(cur string) (_ Money, rounded bool) {
 		}
 	}
 	return Money{Minor: minor, Currency: cur}, rounded
+}
+
+// over is what d comes to at m an hour, in m's Currency: m times d, with d
+// to the second and not rounded. Only the amount is rounded, half up, to the
+// Currency's smallest unit, as it can't be shown more finely.
+func (m Money) over(d time.Duration) Money {
+	product := new(big.Int).Mul(big.NewInt(m.Minor), big.NewInt(int64(d/time.Second)))
+	product.Add(product, big.NewInt(1800)) // half of an hour's seconds, so it rounds half up
+	product.Div(product, big.NewInt(3600))
+	return Money{Minor: product.Int64(), Currency: m.Currency}
 }
 
 // ParseCurrency validates an ISO 4217 code, accepting any letter case, and
