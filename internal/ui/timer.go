@@ -247,6 +247,41 @@ func (m Model) logStarted(started service.Started, warnings []service.Warning) M
 	return m
 }
 
+// continueEntry starts a new Timer straight away with e's Description,
+// Project and Billable, and a Rate Snapshot from the Project as it is now,
+// switching from any running Timer, and leaves e as it was. A running
+// Timer with no Description can't end, so the Start popup opens filled in
+// from e to ask for one.
+func (m Model) continueEntry(e service.Entry) (Model, tea.Cmd) {
+	in := service.NewTimer{Description: e.Description, Billable: &e.Billable}
+	if e.Project != nil {
+		in.ProjectID = e.Project.ID
+	}
+	started, warnings, err := m.svc.StartTimer(context.Background(), in)
+	switch {
+	case errors.Is(err, service.ErrNoDescription):
+		return m.openContinue(e)
+	case err != nil:
+		m.messages = noteErr(m.messages, err)
+		return m, nil
+	}
+	return m.logStarted(started, warnings), nil
+}
+
+// openContinue opens the Start popup filled in from e, on the field asking
+// for the running Timer's missing Description.
+func (m Model) openContinue(e service.Entry) (Model, tea.Cmd) {
+	projects, err := m.svc.ListProjects(context.Background(), service.ProjectFilter{})
+	if err != nil {
+		m.messages = noteErr(m.messages, err)
+		return m, nil
+	}
+	f, _ := m.openStartWith(projects, e.Project)
+	f, cmd := f.fill(e.Description, e.Billable).focusField(startFieldEnded)
+	m.timerForm = f
+	return m, cmd
+}
+
 // timerSince is when t started, by now, as in "since 09:00", with its date
 // in layout when it started on an earlier day.
 func timerSince(t service.Entry, now time.Time, layout string) string {

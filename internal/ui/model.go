@@ -217,6 +217,9 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			case key.Matches(msg, keys.stopTimer):
 				return m.stopTimer()
 			case key.Matches(msg, keys.startTimer):
+				if e, ok := m.track.entries.continuable(); m.focus == entriesPaneID && ok {
+					return m.continueEntry(e)
+				}
 				return m.openStart()
 			case key.Matches(msg, keys.openCommand):
 				c, cmd := newCommandLine()
@@ -513,8 +516,9 @@ func (m Model) buttonStyle() lipgloss.Style {
 	return buttonStyle.Background(m.stripColor)
 }
 
-// isStartTimer is whether b is keys.startTimer, which the hint bar shows
-// in every pane that doesn't show it already.
+// isStartTimer is whether b is s, keys.startTimer or what a pane has it
+// do instead, which the hint bar and help popup show in every pane that
+// doesn't show it already.
 func isStartTimer(b key.Binding) bool {
 	return b.Help().Key == keys.startTimer.Help().Key
 }
@@ -551,7 +555,11 @@ func fitHints(bindings []key.Binding, width int, style, keyStyle lipgloss.Style)
 func (m Model) helpPopup() string {
 	next := keys.nextPane
 	next.SetHelp("tab", strings.ToLower(paneNames[(m.focus+1)%paneCount]))
-	bindings := append(m.focused().fullHelp(), keys.focusPane, next, keys.prevPane, keys.column, keys.startTimer, keys.stopTimer, keys.openCommand, keys.quit, keys.forceQuit)
+	bindings := append(m.focused().fullHelp(), keys.focusPane, next, keys.prevPane, keys.column)
+	if !slices.ContainsFunc(bindings, isStartTimer) {
+		bindings = append(bindings, keys.startTimer)
+	}
+	bindings = append(bindings, keys.stopTimer, keys.openCommand, keys.quit, keys.forceQuit)
 
 	keyWidth := 0
 	for _, b := range bindings {
