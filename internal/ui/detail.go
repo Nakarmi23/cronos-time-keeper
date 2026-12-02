@@ -15,7 +15,7 @@ import (
 // nor a Client Default Rate.
 const notBillableYet = "not billable yet"
 
-const entriesDetailHint = "Select a Client in [1] or a Project in [2] to see its details here."
+const entriesDetailHint = "Select a Client in [1], a Project in [2] or an Entry in [3] to see its details here."
 
 // detail is the Detail pane's content, width columns wide and at most
 // height lines tall: the selected row of the focused pane, or a summary
@@ -69,7 +69,12 @@ func (m Model) detail(width, height int) string {
 				},
 			}.render(width, height)
 		}
-	case entriesPaneID, messagesPaneID:
+	case entriesPaneID:
+		if e, ok := m.track.entries.selected(); ok {
+			return m.entryCard(e).render(width, height)
+		}
+		return dimStyle.Render(wrap(m.entriesSummary(), width))
+	case messagesPaneID:
 		return dimStyle.Render(wrap(entriesDetailHint, width))
 	}
 	return dimStyle.Render(wrap(m.summary(), width))
@@ -95,6 +100,68 @@ func (m Model) status(archivedAt *time.Time, withClient string) field {
 	return field{label: "Status", value: "archived", note: note}
 }
 
+// entryCard is the Detail card for e, with its duration and amount worked
+// out by now, so the running Timer's grow as it ticks.
+func (m Model) entryCard(e service.Entry) detailCard {
+	now := m.now()
+	name := e.Description
+	if name == "" {
+		name = "(no description)"
+	}
+	fields := []field{{label: "Project", value: noProjectChoice}}
+	if p := e.Project; p != nil {
+		fields = []field{{label: "Project", value: p.Name}, {label: "Client", value: projectOwner(*p)}}
+	}
+	start := e.Start.Local()
+	end := "running"
+	if e.End != nil {
+		end = clockText(e.End.Local())
+		if !startDay(e).Equal(startDay(service.Entry{Start: *e.End})) {
+			end += " on " + e.End.Local().Format("Mon "+m.dateLayout)
+		}
+	}
+	billable, currency, amount := "no", "none", "no rate"
+	if e.Billable {
+		billable = "yes"
+	}
+	if e.Currency != "" {
+		currency = e.Currency
+	}
+	if a := e.Amount(now); a != nil {
+		amount = a.String() + " " + a.Currency
+	}
+	fields = append(fields,
+		field{label: "Date", value: start.Format("Mon " + m.dateLayout)},
+		field{label: "Start", value: clockText(start)},
+		field{label: "End", value: end},
+		// What it is worth before how, so a short pane cuts off the Rate.
+		field{label: "Duration", value: formatElapsed(e.Duration(now))},
+		field{label: "Amount", value: amount},
+		field{label: "Billable", value: billable},
+		field{label: "Rate", value: formatRate(e.Rate)},
+		field{label: "Currency", value: currency},
+	)
+	return detailCard{name: name, kind: "Entry", id: e.ID, fields: fields}
+}
+
+// entriesSummary sums up the Entries listed, for when none is under the
+// cursor.
+func (m Model) entriesSummary() string {
+	listed := m.track.entries.visible()
+	if len(listed) == 0 {
+		return "No Entries listed."
+	}
+	var total time.Duration
+	for _, e := range listed {
+		total += e.Duration(m.now())
+	}
+	n := "1 Entry"
+	if len(listed) != 1 {
+		n = fmt.Sprintf("%d Entries", len(listed))
+	}
+	return fmt.Sprintf("%s listed, %s in all. Select one to see its details here.", n, formatElapsed(total))
+}
+
 // summary sums up what the panes list, for when no row is selected.
 func (m Model) summary() string {
 	clients, projects := len(m.track.clients.visible()), len(m.track.projects.visible())
@@ -105,10 +172,10 @@ func (m Model) summary() string {
 		plural(clients, "Client"), plural(projects, "Project"))
 }
 
-// detailCard is what the Detail pane shows for a Client or Project: a
-// header naming it, its fields and notes, and a Client's Projects.
+// detailCard is what the Detail pane shows for a Client, Project or
+// Entry: a header naming it, its fields and notes, and a Client's Projects.
 type detailCard struct {
-	name, kind, slug string
+	name, kind, slug string // slug is "" for an Entry
 	id               int64
 	fields           []field
 	notes            string
@@ -135,8 +202,12 @@ const (
 // the pane is too narrow for two, then the notes, which may wrap onto
 // several lines, and a few of a Client's Projects, fitting in height lines.
 func (d detailCard) render(width, height int) string {
-	header := headerStyle.Render(d.name) +
-		dimStyle.Render(fmt.Sprintf("  · %s · %s · #%d", d.kind, d.slug, d.id))
+	meta := []string{d.kind}
+	if d.slug != "" { // an Entry has none
+		meta = append(meta, d.slug)
+	}
+	meta = append(meta, fmt.Sprintf("#%d", d.id))
+	header := headerStyle.Render(d.name) + dimStyle.Render("  · "+strings.Join(meta, " · "))
 
 	fields := strings.Join(renderFields(d.fields, width), "\n")
 	if colWidth := (width - detailColumnGap) / 2; colWidth >= minDetailColumnWidth {
