@@ -161,6 +161,14 @@ func (m Model) openStart() (Model, tea.Cmd) {
 			}
 		}
 	}
+	f, cmd := m.openStartWith(projects, chosen)
+	m.timerForm = f
+	return m, cmd
+}
+
+// openStartWith opens the Start popup over projects with chosen picked,
+// asking for a Description for the running Timer it ends if that has none.
+func (m *Model) openStartWith(projects []service.Project, chosen *service.Project) (startForm, tea.Cmd) {
 	// Starting ends the running Timer, which needs a Description to end.
 	m.loadTimer()
 	var (
@@ -170,9 +178,7 @@ func (m Model) openStart() (Model, tea.Cmd) {
 	if m.timer != nil && m.timer.Description == "" {
 		ends, since = m.timer, timerSince(*m.timer, m.now(), m.dateLayout)
 	}
-	f, cmd := newStartForm(newProjectPicker(projects, chosen), ends, since)
-	m.timerForm = f
-	return m, cmd
+	return newStartForm(newProjectPicker(projects, chosen), ends, since)
 }
 
 // timerForm is a popup the root model opens over the panes to start or
@@ -223,6 +229,12 @@ func (m Model) startWith(f startForm) (Model, tea.Cmd) {
 		return m, cmd
 	}
 	m.timerForm = nil
+	return m.logStarted(started, warnings), nil
+}
+
+// logStarted logs news of the Timer started and any it ended, with warnings,
+// and shows it in Entries, under the cursor.
+func (m Model) logStarted(started service.Started, warnings []service.Warning) Model {
 	if e := started.Ended; e != nil {
 		m.messages = append(m.messages, message{
 			fmt.Sprintf("Stopped %s after %s.", timerLabel(*e), formatElapsed(e.Duration(*e.End))), messageInfo,
@@ -232,7 +244,7 @@ func (m Model) startWith(f startForm) (Model, tea.Cmd) {
 	m.messages = append(m.messages, warningMessages(warnings)...)
 	m.loadTimer()
 	m.messages = noteErr(m.messages, m.track.entries.reload(started.Timer.ID))
-	return m, nil
+	return m
 }
 
 // timerSince is when t started, by now, as in "since 09:00", with its date
