@@ -738,6 +738,11 @@ func abs(n int) int {
 	return n
 }
 
+// bar is the pane's scrollbar over its items.
+func (t entriesPane) bar() scrollbar {
+	return t.scroll.bar(len(t.items()))
+}
+
 // position is the footer for the pane, such as "3 of 12", counting
 // Entries only.
 func (t entriesPane) position() string {
