@@ -367,3 +367,49 @@ func TestStartDoesNotAskWhenTheRunningTimerHasADescription(t *testing.T) {
 		t.Errorf("stdout = %q, want a plain switch", r.stdout)
 	}
 }
+
+func TestTwelveHourTimeFormat(t *testing.T) {
+	db := timerFixture(t)
+	mustRun(t, db, "config", "set", "time_format", "12h")
+
+	start := mustRunAt(t, db, at(0), "start", "website", "--at", "09:15")
+	status := mustRunAt(t, db, at(time.Minute), "status")
+	stop := mustRunAt(t, db, at(time.Hour), "stop", "-d", "Fix login bug", "--at", "14:04:05")
+	list := mustRunAt(t, db, at(time.Hour), "entry", "list")
+
+	for _, tc := range []struct {
+		name, out string
+		want      []string
+	}{
+		{"start", start.stdout, []string{"2026-10-24 9:15:00 AM", "4:45:00"}},
+		{"status", status.stdout, []string{"2026-10-24 9:15:00 AM", "4:46:00"}},
+		{"stop", stop.stdout, []string{"2026-10-24 9:15:00 AM", "2026-10-24 2:04:05 PM", "4:49:05"}},
+		{"entry list", list.stdout, []string{"9:15 AM", "2:04 PM", "4:49:05"}},
+	} {
+		for _, want := range tc.want {
+			if !strings.Contains(tc.out, want) {
+				t.Errorf("%s: stdout lacks %q:\n%s", tc.name, want, tc.out)
+			}
+		}
+	}
+
+	asJSON := mustRunAt(t, db, at(time.Hour), "entry", "list", "--json")
+	if got := decodeJSON[[]map[string]any](t, asJSON.stdout)[0]["start"]; got != time.Date(2026, 10, 24, 9, 15, 0, 0, time.Local).UTC().Format(time.RFC3339) {
+		t.Errorf("JSON start = %#v, want RFC 3339 whatever time_format says", got)
+	}
+}
+
+func TestTwelveHourSwitchPrompt(t *testing.T) {
+	db := timerFixture(t)
+	mustRun(t, db, "config", "set", "time_format", "12h")
+	mustRunAt(t, db, at(0), "start", "website", "--at", "09:00")
+
+	r := runCLIAtTimeOnTerminal(t, db, at(0), "Fix login bug\n", "start", "-d", "Write docs")
+
+	if r.code != 0 {
+		t.Fatalf("exit %d, stderr %s", r.code, r.stderr)
+	}
+	if want := "The Timer on Website from 9:00 AM to now (5:00:00) has no Description."; !strings.Contains(r.stderr, want) {
+		t.Errorf("stderr = %q, want it to ask %q", r.stderr, want)
+	}
+}

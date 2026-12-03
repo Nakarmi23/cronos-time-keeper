@@ -92,7 +92,8 @@ the Entry under the cursor with what it is worth.
   that changes its Rate or Currency; the running Timer's
   start can be changed, but it can only be ended with `cronos stop`.
   Entries may overlap: one that overlaps another is saved, with a warning
-  naming the other by its date, in `date_format`, and its times.
+  naming the other by its date, in `date_format`, and its times, in
+  `time_format`.
 - **Dates and times** are typed as in `date_format`, as ISO, or as `today`
   or `yesterday`; times in 24h, as `HH:MM` or `HH:MM:SS`, or in 12h, as
   `9pm` or `9:15 PM`; and durations as `1h30m`, `90m` or `1:30`. An end
@@ -445,8 +446,9 @@ run only.
 | Key                | What it does                                  | Values                      | Default  |
 | ------------------ | --------------------------------------------- | --------------------------- | -------- |
 | `default_currency` | Currency for new Clients and Personal Projects without `--currency` | Any ISO 4217 code, e.g. NPR | `USD`    |
-| `date_format`      | How dates are shown: `2026-10-24`, `24/10/2026` or `10/24/2026`, followed by the time, e.g. `14:05` | `iso`, `dmy`, `mdy`         | `iso`    |
+| `date_format`      | How dates are shown: `2026-10-24`, `24/10/2026` or `10/24/2026`, followed by the time in `time_format` | `iso`, `dmy`, `mdy`         | `iso`    |
 | `week_start`       | First day of the week, for the week `cronos entry list` shows by default | `monday` … `sunday`         | `monday` |
+| `time_format`      | How times of day are shown: `14:05` or `2:05 PM` (`2:05:30 PM` where seconds are shown); durations and `--json` output are the same either way | `24h`, `12h`                | `24h`    |
 
 ## Keybindings
 
