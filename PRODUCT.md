@@ -285,9 +285,11 @@ the Entry under the cursor with what it is worth.
   Project. Focus stays where it is, and moving the cursor
   never changes another pane. The narrowing shows as a breadcrumb in the
   pane's title, as in `[2] Projects · Acme` or `[3] Entries · Acme › Site`,
-  and `x` clears it: in Projects, it clears Entries too, and in Entries
-  it widens one level at a time, from `Acme › Site` to `Acme` to
-  everything, and from `No Project` straight to everything. Narrowing to an archived Client shows its archived
+  and `x` clears it: in Clients and Projects, it clears Entries too, and
+  in Entries it widens one level at a time, from `Acme › Site` to `Acme` to
+  everything, and from `No Project` straight to everything. `X`, from any
+  pane, clears every narrowing at once and puts the Clients cursor back on
+  All, leaving searches alone. Narrowing to an archived Client shows its archived
   Projects, and ending that narrowing hides them again unless they were
   already shown. A narrowed pane with nothing in it
   says what it is narrowed to and that `x` clears it.
@@ -448,6 +450,7 @@ warning before saving), an error popup, or the help popup shows its own keys ins
 | `:`            | Open the command line, in `NORMAL` mode only (see below) |
 | `s`            | Start a Timer in the Start popup, from any pane in `NORMAL` mode (in Entries, on an Entry that has ended, continue it instead) |
 | `S`            | Stop the running Timer, from any pane in `NORMAL` mode, asking for a Description when it has none |
+| `X`            | Clear every narrowing, in Projects and Entries, from any pane in `NORMAL` mode, keeping each pane's search (listed in the help popup while anything is narrowed) |
 | `esc`          | Close the innermost layer: the popup, form or dialog, then the selection, then the search. It never quits |
 | `q`            | Quit, in `NORMAL` mode only (it types a letter in a form or search, and does nothing in a popup or dialog) |
 | `ctrl+c`       | Quit, always |
@@ -535,6 +538,7 @@ rest are changed. A cancelled delete keeps the selection.
 | `V` / `space`   | Select rows, in visual mode, to archive, restore or delete together |
 | `/`             | Search by name or Slug (`enter` keeps the search, `esc` clears it) |
 | `.`             | Show or hide archived Clients                 |
+| `x`             | Clear every narrowing, in Projects and Entries, while anything is narrowed |
 
 ### Projects pane
 

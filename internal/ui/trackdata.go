@@ -12,7 +12,8 @@ import (
 // panes, the two narrowings and Detail's preview of the selected Client's
 // Projects. It alone knows what a write invalidates and how a narrowing
 // picked in one pane reaches the others. The panes hold read-only copies
-// of their narrowing, which only trackData writes.
+// of their narrowing, and Clients of whether anything is narrowed, which
+// only trackData writes.
 type trackData struct {
 	svc *service.Service
 	// lookups resolves the Clients and Projects narrowed to, through svc
@@ -80,10 +81,15 @@ func (d *trackData) apply(from pane, e effects) []message {
 
 // narrow changes the narrowings as the pane from asks: a Client or
 // Personal narrows Projects and Entries, a Project narrows Entries only,
-// clearing in Projects clears both, and widening affects only Entries.
+// clearing in Projects, or clearing all from anywhere, clears both, and
+// widening affects only Entries.
 func (d *trackData) narrow(from pane, intent narrowIntent) []message {
 	var messages []message
 	switch {
+	case intent.act == clearAllNarrowing:
+		d.projectsNarrowing, d.entriesNarrowing = narrowing{}, narrowing{}
+		messages = noteErr(messages, d.projects.clearNarrowing())
+		d.clients.toAll()
 	case from == clientsPaneID && (intent.act == narrowIn || intent.act == clearNarrowing):
 		// The zero narrowing, on clearing, lets everything through.
 		d.projectsNarrowing, d.entriesNarrowing = intent.to, intent.to
@@ -98,7 +104,13 @@ func (d *trackData) narrow(from pane, intent narrowIntent) []message {
 	default:
 		return messages
 	}
+	d.clients.narrowed = d.narrowed()
 	return noteErr(messages, d.entries.narrowTo(d.entriesNarrowing))
+}
+
+// narrowed is whether Projects or Entries is narrowed.
+func (d trackData) narrowed() bool {
+	return d.projectsNarrowing.on() || d.entriesNarrowing.on()
 }
 
 // refresh fetches the narrowings again, then reloads the panes in reload,
@@ -133,6 +145,7 @@ func (d *trackData) refresh(reload ...pane) []message {
 			messages = noteErr(messages, d.projects.reload(p.ID))
 		}
 	}
+	d.clients.narrowed = d.narrowed()
 	d.previewOf = 0
 	return messages
 }
