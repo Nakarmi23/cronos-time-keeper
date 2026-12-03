@@ -60,11 +60,15 @@ const (
 	clearNarrowing
 	// widenNarrowing widens the narrowing one level, from Entries.
 	widenNarrowing
+	// clearAllNarrowing ends both narrowings, from any pane, keeping the
+	// searches and the Projects and Entries cursors, and puts the Clients
+	// cursor on All.
+	clearAllNarrowing
 )
 
 // narrowIntent is how a pane wants the narrowing it picks changed: Clients
 // picks one for Projects and Entries, Projects one for Entries, and Entries
-// widens its own. trackData decides which panes it reaches.
+// widens its own. Any pane can clear them all. trackData decides which panes it reaches.
 type narrowIntent struct {
 	act narrowAct
 	to  narrowing // for narrowIn

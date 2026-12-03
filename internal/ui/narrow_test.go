@@ -205,3 +205,96 @@ func TestDeletingTheNarrowedClientClearsTheNarrowing(t *testing.T) {
 	u.assertShows(`Deleted client "Initech"`, "[2] Projects ─", "[3] Entries · week", "Site", "Portal", "Blog")
 	u.assertHides("· Initech")
 }
+
+func TestShiftXClearsAllNarrowingFromAnyPane(t *testing.T) {
+	for _, pane := range []string{"1", "2", "3", "4"} {
+		u := start(t, twoClientsAndPersonal(t))
+		u.press("j", "j", "enter", "2", "enter")
+		u.assertShows("[2] Projects · Acme", "[3] Entries · Acme › Site")
+
+		u.press(pane, "X")
+
+		u.assertShows("[2] Projects ─", "[3] Entries · week", "Site", "Portal", "Blog")
+		u.assertHides("· Acme")
+		u.press("1")
+		u.assertRow("▌ All")
+	}
+}
+
+func TestShiftXKeepsSearchesAndTheProjectsCursor(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+	u.press("j", "j", "j", "enter", "2", "/").typeText("o").press("enter")
+	u.assertShows("[2] Projects · Globex", "Portal")
+
+	u.press("X")
+
+	u.assertShows("[2] Projects ─", "/o", "Portal", "Blog")
+	u.assertHides("Site")
+	u.assertRow("▌ Portal")
+}
+
+func TestShiftXIsTypedInASearch(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+	u.press("j", "j", "enter", "2", "/").typeText("X")
+
+	u.assertShows("[2] Projects · Acme", "/X")
+}
+
+func TestShiftXDoesNothingWithNothingNarrowed(t *testing.T) {
+	for _, pane := range []string{"1", "2", "3", "4"} {
+		u := start(t, twoClientsAndPersonal(t))
+		u.press(pane, "j")
+		before := u.screen()
+
+		u.press("X")
+
+		if after := u.screen(); after != before {
+			t.Errorf("pane %s: X with nothing narrowed changed the screen from\n%s\nto\n%s", pane, before, after)
+		}
+	}
+}
+
+func TestShiftXHidesAnArchivedClientsProjectsAgain(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	if _, _, _, err := svc.ArchiveClient(context.Background(), mustClient(t, svc, "acme").ID); err != nil {
+		t.Fatal(err)
+	}
+	u := start(t, svc)
+	u.press(".", "g", "g", "j", "j", "enter", "2")
+	u.assertRow("◌ Site", "Acme")
+
+	u.press("X")
+
+	u.assertHides("Site")
+	u.assertShows("[2] Projects ─", "Portal", "Blog")
+}
+
+func TestHelpListsShiftXOnlyWhileNarrowed(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+	u.press("3", "?")
+	u.assertHides("clear all narrowing")
+
+	u.press("esc", "1", "j", "j", "enter", "3", "?")
+	u.assertHelpLists("X clear all narrowing")
+	u.press("esc")
+	u.assertHintBarHides("X ")
+}
+
+func TestXInClientsClearsAllNarrowing(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+	u.assertHintBarHides("x clear narrowing")
+
+	u.press("j", "j", "enter", "2", "enter", "1")
+	u.assertHintBar("x clear narrowing")
+	u.press("?")
+	u.assertHelpLists("x clear narrowing")
+
+	u.press("esc", "x")
+
+	u.assertShows("[2] Projects ─", "[3] Entries · week", "Site", "Portal", "Blog")
+	u.assertHides("· Acme")
+	u.assertRow("▌ All")
+	u.assertHintBarHides("x clear narrowing")
+	u.press("?")
+	u.assertHides("clear narrowing")
+}

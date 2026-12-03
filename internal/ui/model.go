@@ -223,6 +223,11 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 				return m, nil
 			case key.Matches(msg, keys.stopTimer):
 				return m.stopTimer()
+			case key.Matches(msg, keys.clearAllNarrowing):
+				if m.track.narrowed() {
+					m.messages = append(m.messages, m.track.narrow(m.focus, narrowIntent{act: clearAllNarrowing})...)
+				}
+				return m, nil
 			case key.Matches(msg, keys.startTimer):
 				if e, ok := m.track.entries.continuable(); m.focus == entriesPaneID && ok {
 					return m.askContinue(e), nil
@@ -570,7 +575,11 @@ func (m Model) helpPopup() string {
 	if !slices.ContainsFunc(bindings, isStartTimer) {
 		bindings = append(bindings, keys.startTimer)
 	}
-	bindings = append(bindings, keys.stopTimer, keys.openCommand, keys.quit, keys.forceQuit)
+	bindings = append(bindings, keys.stopTimer)
+	if m.mode() == normalMode && m.track.narrowed() {
+		bindings = append(bindings, keys.clearAllNarrowing)
+	}
+	bindings = append(bindings, keys.openCommand, keys.quit, keys.forceQuit)
 
 	keyWidth := 0
 	for _, b := range bindings {
