@@ -35,16 +35,17 @@ func (a *app) newEntryAddCmd() *cobra.Command {
 		Use:   "add",
 		Short: "Log time by hand",
 		Long: `Log an Entry that has already ended, from --start to --end, or for
---duration. Times are HH:MM or HH:MM:SS on --date, which is today unless
-given in date_format, as ISO, or as today or yesterday. --end also takes
-+duration, as in +1h30m, which can run past midnight. Durations are written
-like 1h30m, 90m or 1:30.
+--duration. Times are on --date, as HH:MM or HH:MM:SS on the 24-hour clock
+or as 9am or 9:15 PM on the 12-hour clock. --date is today unless given in
+date_format, as ISO, or as today or yesterday. --end also takes +duration,
+as in +1h30m, which can run past midnight. Durations are written like
+1h30m, 90m or 1:30.
 
 The Entry takes its Rate, Currency and Billable from --project, or has no
 Project and is never Billable. An Entry that overlaps another is saved,
 with a warning on stderr naming the other.`,
 		Example: `  cronos entry add --project website -d "Design" --start 09:00 --end 10:30
-  cronos entry add --date yesterday --start 14:00 --duration 1h30m
+  cronos entry add --date yesterday --start 2pm --duration 1h30m
   cronos entry add --project website --start 23:00 --end +2h --not-billable`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -89,8 +90,8 @@ with a warning on stderr naming the other.`,
 	f.StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
 	f.StringVarP(&in.Description, "description", "d", "", "what was done, e.g. \"Fix login bug\"")
 	f.StringVar(&date, "date", "today", "the day it started: in date_format, ISO, today or yesterday")
-	f.StringVar(&start, "start", "", "when it started, as HH:MM or HH:MM:SS")
-	f.StringVar(&end, "end", "", "when it ended, as HH:MM, HH:MM:SS or +duration")
+	f.StringVar(&start, "start", "", "when it started, as HH:MM[:SS] or 9:15 PM")
+	f.StringVar(&end, "end", "", "when it ended, as HH:MM[:SS], 9:15 PM or +duration")
 	f.StringVar(&duration, "duration", "", "how long it lasted instead of --end, e.g. 1h30m, 90m or 1:30")
 	cmd.MarkFlagRequired("start")
 	cmd.MarkFlagsMutuallyExclusive("end", "duration")
@@ -237,7 +238,8 @@ func (a *app) newEntryEditCmd() *cobra.Command {
 		Long: `Change an Entry. <id> is its ID. Only the given flags change.
 
 --date moves the Entry to another day, keeping its times. --start and --end
-are HH:MM or HH:MM:SS on its day, and --end also takes +duration after the
+are times on its day, as HH:MM or HH:MM:SS on the 24-hour clock or as 9am or
+9:15 PM on the 12-hour clock, and --end also takes +duration after the
 start. The running Timer can have its start changed but not be given an
 end; stop it with cronos stop.
 
@@ -294,8 +296,8 @@ that comes to overlap another is saved, with a warning on stderr.`,
 	f.StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
 	f.BoolVar(&noProject, "no-project", false, "take it off its Project")
 	f.StringVar(&date, "date", "", "move it to this day: in date_format, ISO, today or yesterday")
-	f.StringVar(&start, "start", "", "new start, as HH:MM or HH:MM:SS")
-	f.StringVar(&end, "end", "", "new end, as HH:MM, HH:MM:SS or +duration")
+	f.StringVar(&start, "start", "", "new start, as HH:MM[:SS] or 9:15 PM")
+	f.StringVar(&end, "end", "", "new end, as HH:MM[:SS], 9:15 PM or +duration")
 	f.StringVar(&duration, "duration", "", "new length instead of --end, e.g. 1h30m, 90m or 1:30")
 	cmd.MarkFlagsMutuallyExclusive("project", "no-project")
 	cmd.MarkFlagsMutuallyExclusive("end", "duration")

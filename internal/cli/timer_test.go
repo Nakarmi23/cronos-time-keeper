@@ -140,7 +140,7 @@ func TestStartRefusals(t *testing.T) {
 		{[]string{"start", "old"}, "archived"},
 		{[]string{"start", "nope"}, "no project matches"},
 		{[]string{"start", "--at", "14:01"}, "future"},
-		{[]string{"start", "--at", "9am"}, "HH:MM"},
+		{[]string{"start", "--at", "9xm"}, "9:15 PM"},
 		{[]string{"start", "--at", "25:00"}, "HH:MM"},
 	} {
 		r := runCLIAtTime(t, db, at(0), tt.args...)
@@ -187,6 +187,21 @@ func TestStopAtEarlierTimeTable(t *testing.T) {
 		if !strings.Contains(r.stdout, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, r.stdout)
 		}
+	}
+}
+
+func TestStartAndStopAtTakeTheTwelveHourClock(t *testing.T) {
+	db := timerFixture(t)
+	evening := at(4 * time.Hour)
+
+	start := mustRunAt(t, db, evening, "start", "website", "--at", "9:15am", "--json")
+	stop := mustRunAt(t, db, evening, "stop", "-d", "Fix login bug", "--at", "5 PM", "--json")
+
+	if got, want := decodeJSON[map[string]any](t, start.stdout)["start"], time.Date(2026, 10, 24, 9, 15, 0, 0, time.Local).UTC().Format(time.RFC3339); got != want {
+		t.Errorf("start --at 9:15am stored %v, want %v", got, want)
+	}
+	if got, want := decodeJSON[map[string]any](t, stop.stdout)["end"], time.Date(2026, 10, 24, 17, 0, 0, 0, time.Local).UTC().Format(time.RFC3339); got != want {
+		t.Errorf("stop --at \"5 PM\" stored %v, want %v", got, want)
 	}
 }
 

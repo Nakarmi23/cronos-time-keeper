@@ -12,22 +12,45 @@ import (
 	"time"
 )
 
-// TimeOfDay parses a time typed as HH:MM or HH:MM:SS, on a 24-hour clock,
-// as that time on day's date, in local time.
+// meridiem is the am/pm suffix of a time on the 12-hour clock: an optional
+// space, then am or pm, ignoring case and with optional dots.
+var meridiem = regexp.MustCompile(`(?i) ?([ap])\.?m\.?$`)
+
+// TimeOfDay parses a time typed on the 24-hour clock, as HH:MM or
+// HH:MM:SS, or on the 12-hour clock, as H[:MM[:SS]] then am or pm, as that
+// time on day's date, in local time. 12am is midnight and 12pm is noon.
 func TimeOfDay(s string, day time.Time) (time.Time, error) {
-	parts := strings.Split(strings.TrimSpace(s), ":")
-	invalid := fmt.Errorf("%q is not a time; use HH:MM or HH:MM:SS, e.g. 09:15", s)
-	if len(parts) < 2 || len(parts) > 3 {
+	invalid := fmt.Errorf("%q is not a time; use HH:MM or 9:15 PM, e.g. 09:15 or 9:15am", s)
+	clock := strings.TrimSpace(s)
+	m := meridiem.FindStringSubmatchIndex(clock)
+	twelveHour := m != nil
+	minParts, maxHour, pm := 2, 23, false
+	if twelveHour {
+		pm = strings.EqualFold(clock[m[2]:m[3]], "p")
+		clock = clock[:m[0]]
+		minParts, maxHour = 1, 12
+	}
+	parts := strings.Split(clock, ":")
+	if len(parts) < minParts || len(parts) > 3 {
 		return time.Time{}, invalid
 	}
 	var hms [3]int
-	limits := [3]int{23, 59, 59}
+	limits := [3]int{maxHour, 59, 59}
 	for i, p := range parts {
 		n, err := strconv.Atoi(p)
 		if err != nil || !digits(p) || len(p) > 2 || n > limits[i] {
 			return time.Time{}, invalid
 		}
 		hms[i] = n
+	}
+	if twelveHour {
+		if hms[0] == 0 {
+			return time.Time{}, invalid
+		}
+		hms[0] %= 12
+		if pm {
+			hms[0] += 12
+		}
 	}
 	day = day.Local()
 	return time.Date(day.Year(), day.Month(), day.Day(), hms[0], hms[1], hms[2], 0, time.Local), nil
@@ -97,8 +120,8 @@ func Duration(s string) (time.Duration, error) {
 	return d, nil
 }
 
-// End parses an end typed as a time of day, HH:MM[:SS] on start's date,
-// or as +duration after start, such as +1h30m.
+// End parses an end typed as a time of day, as TimeOfDay reads it, on
+// start's date, or as +duration after start, such as +1h30m.
 func End(s string, start time.Time) (time.Time, error) {
 	if rest, ok := strings.CutPrefix(strings.TrimSpace(s), "+"); ok {
 		d, err := Duration(rest)

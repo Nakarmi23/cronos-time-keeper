@@ -76,6 +76,20 @@ func TestTheEntryFormParsesDatesAndTimesAsTheCLIDoes(t *testing.T) {
 	}
 }
 
+func TestTheEntryFormTakesTheTwelveHourClock(t *testing.T) {
+	svc, c := entriesFixture(t)
+	u := startTUI(t, svc, c).press("3", "n")
+
+	u.typeText("Evening").press("tab", "tab", "ctrl+u").typeText("yesterday").press("tab").typeText("9:15 PM").
+		press("tab").typeText("11:30pm").press("enter")
+
+	e := u.entry("Evening")
+	start, end := time.Date(2026, 10, 27, 21, 15, 0, 0, time.Local), time.Date(2026, 10, 27, 23, 30, 0, 0, time.Local)
+	if !e.Start.Equal(start) || e.End == nil || !e.End.Equal(end) {
+		t.Errorf("Entry runs %v – %v, want %v – %v", e.Start, e.End, start, end)
+	}
+}
+
 func TestEEditsTheEntryUnderTheCursor(t *testing.T) {
 	svc, c := entriesFixture(t)
 	u := onReviewPR(t, svc, c)
@@ -160,7 +174,7 @@ func TestEntryFormErrorsShowBesideTheirField(t *testing.T) {
 		name, date, start, end, want string
 	}{
 		{"a date that isn't one", "someday", "07:00", "08:00", `"someday" is not a date`},
-		{"a start that isn't a time", "today", "7am", "08:00", `"7am" is not a time`},
+		{"a start that isn't a time", "today", "7xm", "08:00", `"7xm" is not a time`},
 		{"an end that isn't a time", "today", "07:00", "soon", `"soon" is not a time`},
 		{"no start", "today", "", "08:00", "type when it started"},
 		{"no end", "today", "07:00", "", "type when it ended"},
