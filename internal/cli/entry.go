@@ -77,7 +77,7 @@ with a warning on stderr naming the other.`,
 			if err != nil {
 				return err
 			}
-			warnAll(cmd.ErrOrStderr(), warnings)
+			a.warnAll(cmd.ErrOrStderr(), warnings)
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), toEntryJSON(e, now))
 			}
@@ -281,7 +281,7 @@ that comes to overlap another is saved, with a warning on stderr.`,
 			if err != nil {
 				return err
 			}
-			warnAll(cmd.ErrOrStderr(), warnings)
+			a.warnAll(cmd.ErrOrStderr(), warnings)
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), toEntryJSON(e, now))
 			}

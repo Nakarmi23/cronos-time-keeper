@@ -644,16 +644,19 @@ func overlaps(ctx context.Context, q queryer, e Entry) ([]Warning, error) {
 	}
 	var warnings []Warning
 	for _, o := range others {
-		warnings = append(warnings, Warning{Message: "Overlaps " + o.label()})
+		w := Warning{Overlaps: &o}
+		w.Message = w.Text("2006-01-02", "15:04", "15:04:05")
+		warnings = append(warnings, w)
 	}
 	return warnings, nil
 }
 
 // label names the Entry for messages, as in
-// `entry 3 "Fix login bug" on Site, 2026-10-24 09:00–10:30`, with seconds,
-// as in 09:00:00–10:00:30, when either time has them, so an overlap of
+// `entry 3 "Fix login bug" on Site, 2026-10-24 09:00–10:30`, dated in
+// dateLayout and with its times in minuteLayout, or in secondLayout, as
+// in 09:00:00–10:00:30, when either time has seconds, so an overlap of
 // seconds shows.
-func (e Entry) label() string {
+func (e Entry) label(dateLayout, minuteLayout, secondLayout string) string {
 	s := fmt.Sprintf("entry %d", e.ID)
 	if e.Description != "" {
 		s += fmt.Sprintf(" %q", e.Description)
@@ -662,17 +665,17 @@ func (e Entry) label() string {
 		s += " on " + e.Project.Name
 	}
 	start := e.Start.Local()
-	clock := "15:04"
+	clock := minuteLayout
 	if start.Second() != 0 || (e.End != nil && e.End.Second() != 0) {
-		clock = "15:04:05"
+		clock = secondLayout
 	}
-	s += ", " + start.Format("2006-01-02 "+clock) + "–"
+	s += ", " + start.Format(dateLayout+" "+clock) + "–"
 	if e.End == nil {
 		return s + "now (the Timer)"
 	}
 	end := e.End.Local()
 	if y, m, d := end.Date(); y != start.Year() || m != start.Month() || d != start.Day() {
-		return s + end.Format("2006-01-02 "+clock)
+		return s + end.Format(dateLayout+" "+clock)
 	}
 	return s + end.Format(clock)
 }

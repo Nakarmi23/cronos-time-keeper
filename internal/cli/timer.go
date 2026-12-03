@@ -76,7 +76,7 @@ or, when stdin is not a terminal, needs --stop-description.`,
 				}
 				fmt.Fprintf(report, "Stopped %s after %s.\n", entryLabel(*e), formatDuration(e.Duration(now)))
 			}
-			warnAll(cmd.ErrOrStderr(), warnings)
+			a.warnAll(cmd.ErrOrStderr(), warnings)
 			if asJSON {
 				return writeJSON(out, toEntryJSON(started.Timer, now))
 			}

@@ -180,7 +180,7 @@ stderr.`,
 			if err != nil {
 				return err
 			}
-			warnAll(cmd.ErrOrStderr(), warnings)
+			a.warnAll(cmd.ErrOrStderr(), warnings)
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), toClientJSON(c))
 			}
@@ -222,7 +222,7 @@ new Projects until it is restored.`,
 			if err != nil {
 				return err
 			}
-			warnAll(cmd.ErrOrStderr(), warnings)
+			a.warnAll(cmd.ErrOrStderr(), warnings)
 			out := cmd.OutOrStdout()
 			switch {
 			case asJSON:
