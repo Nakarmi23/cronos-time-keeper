@@ -104,8 +104,15 @@ func (d *trackData) narrow(from pane, intent narrowIntent) []message {
 	default:
 		return messages
 	}
-	d.clients.narrowed = d.narrowed()
+	d.shareNarrowings()
 	return noteErr(messages, d.entries.narrowTo(d.entriesNarrowing))
+}
+
+// shareNarrowings gives the panes their read-only copies of what is narrowed.
+func (d *trackData) shareNarrowings() {
+	d.clients.narrowed = d.narrowed()
+	d.clients.projectsNarrowing = d.projectsNarrowing
+	d.projects.entriesNarrowing = d.entriesNarrowing
 }
 
 // narrowed is whether Projects or Entries is narrowed.
@@ -145,7 +152,7 @@ func (d *trackData) refresh(reload ...pane) []message {
 			messages = noteErr(messages, d.projects.reload(p.ID))
 		}
 	}
-	d.clients.narrowed = d.narrowed()
+	d.shareNarrowings()
 	d.previewOf = 0
 	return messages
 }

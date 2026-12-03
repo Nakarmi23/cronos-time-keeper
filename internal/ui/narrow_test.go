@@ -9,11 +9,14 @@ import (
 )
 
 // rowLine is the index of the screen line with a Clients or Projects row
-// whose first cell is name, or -1.
+// whose first cell is name, or -1. The row may have the cursor's bar and
+// the mark of the row narrowed to in its gutter.
 func (u *tui) rowLine(name string) int {
 	for i, line := range strings.Split(u.screen(), "\n") {
-		if strings.Contains(line, "│   "+name+" ") || strings.Contains(line, "│ ▌ "+name+" ") {
-			return i
+		for _, gutter := range []string{"  ", "▌ ", " ▸", "▌▸"} {
+			if strings.Contains(line, "│ "+gutter+name+" ") {
+				return i
+			}
 		}
 	}
 	return -1
@@ -28,7 +31,7 @@ func TestClientsShowsAllAndPersonalAboveTheClients(t *testing.T) {
 			all, personal, acme, u.screen())
 	}
 	u.assertShows("1 of 4")
-	u.assertRow("▌ All")
+	u.assertRow("▌▸All")
 }
 
 func TestEnterOnAClientNarrowsProjectsAndEntriesAndKeepsFocus(t *testing.T) {
@@ -217,7 +220,7 @@ func TestShiftXClearsAllNarrowingFromAnyPane(t *testing.T) {
 		u.assertShows("[2] Projects ─", "[3] Entries · week", "Site", "Portal", "Blog")
 		u.assertHides("· Acme")
 		u.press("1")
-		u.assertRow("▌ All")
+		u.assertRow("▌▸All")
 	}
 }
 
@@ -293,7 +296,7 @@ func TestXInClientsClearsAllNarrowing(t *testing.T) {
 
 	u.assertShows("[2] Projects ─", "[3] Entries · week", "Site", "Portal", "Blog")
 	u.assertHides("· Acme")
-	u.assertRow("▌ All")
+	u.assertRow("▌▸All")
 	u.assertHintBarHides("x clear narrowing")
 	u.press("?")
 	u.assertHides("clear narrowing")

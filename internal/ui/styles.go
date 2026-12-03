@@ -42,6 +42,8 @@ var (
 	// the hint bar's mode blocks, so it stands apart from the cursor row.
 	markedStyle = lipgloss.NewStyle().Reverse(true).Foreground(lipgloss.Cyan)
 	dimStyle    = lipgloss.NewStyle().Foreground(dimColor)
+	// narrowMarkStyle draws the mark beside the row narrowed to.
+	narrowMarkStyle = lipgloss.NewStyle().Foreground(accentColor)
 	// highlightStyle draws the newest Message batch's time for a few
 	// seconds, in reverse video so it catches the eye.
 	highlightStyle = lipgloss.NewStyle().Bold(true).Reverse(true).Foreground(accentColor)
