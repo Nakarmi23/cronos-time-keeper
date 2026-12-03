@@ -635,6 +635,11 @@ func (t *clientsPane) wheel(n int) {
 	t.scroll.scrollBy(n, t.rows())
 }
 
+// bar is the pane's scrollbar over its rows.
+func (t clientsPane) bar() scrollbar {
+	return t.scroll.bar(t.rows())
+}
+
 // position is the footer for the pane, such as "12 of 240".
 func (t clientsPane) position() string {
 	return t.scroll.position(t.rows())

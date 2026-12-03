@@ -633,6 +633,11 @@ func (t *projectsPane) wheel(n int) {
 	t.scroll.scrollBy(n, t.rows())
 }
 
+// bar is the pane's scrollbar over its rows.
+func (t projectsPane) bar() scrollbar {
+	return t.scroll.bar(t.rows())
+}
+
 // position is the footer for the pane, such as "12 of 240", counting the
 // No Project row.
 func (t projectsPane) position() string {
