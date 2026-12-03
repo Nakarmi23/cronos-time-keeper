@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
@@ -39,6 +40,24 @@ func (u *tui) assertRow(cells ...string) {
 	u.t.Errorf("no line shows %q:\n%s", cells, u.screen())
 }
 
+// assertCard checks that a card shows name, and under it, starting in
+// the same column, details.
+func (u *tui) assertCard(name, details string) {
+	u.t.Helper()
+	lines := strings.Split(u.screen(), "\n")
+	for i := 0; i+1 < len(lines); i++ {
+		at := strings.Index(lines[i], name)
+		if at < 0 {
+			continue
+		}
+		col := utf8.RuneCountInString(lines[i][:at])
+		if next := []rune(lines[i+1]); col <= len(next) && strings.HasPrefix(string(next[col:]), details) {
+			return
+		}
+	}
+	u.t.Errorf("no card shows %q over %q:\n%s", name, details, u.screen())
+}
+
 func TestProjectsListShowsEveryProjectWithItsClient(t *testing.T) {
 	svc := newService(t)
 	acme := mustCreateClient(t, svc, service.NewClient{Name: "Acme", Currency: "USD"})
@@ -53,9 +72,9 @@ func TestProjectsListShowsEveryProjectWithItsClient(t *testing.T) {
 
 	u := start(t, svc).press("2")
 
-	u.assertRow("Site", "Acme")
-	u.assertRow("Portal", "Globex")
-	u.assertRow("Blog", "Personal")
+	u.assertCard("Site", "Acme")
+	u.assertCard("Portal", "Globex")
+	u.assertCard("Blog", "Personal")
 	u.assertHides("Legacy")
 }
 

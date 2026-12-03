@@ -26,6 +26,9 @@ type entriesPane struct {
 	dateLayout string            // how a day's header shows its date, from date_format
 	timeLayout config.TimeLayout // how an Entry's times are shown
 	weekStart  time.Weekday      // the first day of the week, for the week's total
+	// loads counts the times the Entries were fetched, so what is worked
+	// out from Entries elsewhere knows when to be worked out again.
+	loads int
 	// now is the time, which the root model sets, for reading the dates
 	// and times typed into the form.
 	now func() time.Time
@@ -141,6 +144,7 @@ func (t *entriesPane) reload(id int64) error {
 		return err
 	}
 	t.entries = entries
+	t.loads++
 	t.cursorTo(id)
 	t.selection.reanchor(t.rowIDs(), anchor)
 	return nil
@@ -709,7 +713,7 @@ func (t *entriesPane) showHeader(items []entryItem) {
 // fit scrolls the list to fit a pane with room for content height lines
 // tall.
 func (t *entriesPane) fit(height int) {
-	room := listRows(height, t.above(), nil, false)
+	room := listLines(height, t.above(), nil)
 	grew := room > t.room
 	t.room = room
 	t.fitTo(t.items(), grew)
@@ -781,10 +785,7 @@ func (t *entriesPane) click(_, line int) {
 // wheel scrolls the list by about n lines down, or up when n is negative:
 // by whole items, at least one.
 func (t *entriesPane) wheel(n int) {
-	step := max(abs(n)/entryItemHeight, 1)
-	if n < 0 {
-		step = -step
-	}
+	step := wheelItems(n, entryItemHeight)
 	items := t.items()
 	t.scroll.scrollBy(step, len(items))
 	if c := t.scroll.cursor; c < len(items) && items[c].entry == nil {

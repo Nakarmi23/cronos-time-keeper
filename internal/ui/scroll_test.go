@@ -85,11 +85,9 @@ func TestPageMotions(t *testing.T) {
 
 	u.press("ctrl+f")
 	u.assertShows(fmt.Sprintf("%d of 32", 1+page), fmt.Sprintf("Client %02d", page-1))
-	u.press("ctrl+f", "ctrl+f")
-	u.assertShows("32 of 32")
-	u.press("ctrl+b")
+	u.press("G", "ctrl+b")
 	u.assertShows(fmt.Sprintf("%d of 32", 32-page))
-	u.press("ctrl+b", "ctrl+b")
+	u.press("g", "g", "ctrl+f", "ctrl+f", "ctrl+b", "ctrl+b")
 	u.assertShows("1 of 32", "Client 01")
 }
 

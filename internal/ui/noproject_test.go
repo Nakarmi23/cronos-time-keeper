@@ -10,7 +10,7 @@ func TestProjectsPinsNoProjectAboveTheProjects(t *testing.T) {
 	u.press("2")
 
 	noProject, site := u.rowLine("No Project"), u.rowLine("Site")
-	if noProject < 0 || site != noProject+2 { // a rule between them
+	if noProject < 0 || site != noProject+3 { // its details and a rule between them
 		t.Errorf("No Project on line %d and Site on line %d, want No Project above a rule above Site:\n%s",
 			noProject, site, u.screen())
 	}

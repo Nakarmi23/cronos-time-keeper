@@ -102,41 +102,45 @@ func TestClickingTheRuleOrBelowTheRowsKeepsTheCursor(t *testing.T) {
 
 	u.press("2")
 	_, y = u.locate("▌ Portal")
-	u.m, u.cmd = u.m.Update(tea.MouseClickMsg{X: 3, Y: y + 3, Button: tea.MouseLeft})
-	u.assertShows("3 of 4")
-	u.assertFocus("Projects")
+	// The blank line between Portal's card and Blog's, and one below Blog.
+	for _, below := range []int{2, 6} {
+		u.m, u.cmd = u.m.Update(tea.MouseClickMsg{X: 3, Y: y + below, Button: tea.MouseLeft})
+		u.assertShows("3 of 4")
+		u.assertFocus("Projects")
+	}
 }
 
 func TestClickingARowOfAScrolledListMovesTheCursorToThatRow(t *testing.T) {
 	u := start(t, thirtyClients(t)).press("G")
 
-	u.click("Client 25")
+	u.click("Client 28")
 
-	u.assertRow("▌ Client 25")
-	u.assertShows("27 of 32")
+	u.assertRow("▌ Client 28")
+	u.assertShows("30 of 32")
 }
 
 func TestTheWheelScrollsTheListUnderThePointerWithoutFocusingIt(t *testing.T) {
 	u := start(t, thirtyClients(t))
 
+	// A notch scrolls a card.
 	u.wheel("Project 01", 2)
 
 	u.assertFocus("Clients")
 	u.assertShows("1 of 32")
-	u.assertHides("Project 05 ") // below No Project
-	u.assertShows("Project 06", "7 of 31")
+	u.assertHides("Project 01 ")
+	u.assertShows("Project 06", "3 of 31")
 }
 
 func TestTheWheelMovesTheCursorOnlyWhenItWouldLeaveTheView(t *testing.T) {
-	u := start(t, thirtyClients(t)).press("j", "j", "j", "j", "j", "j", "j", "j", "j", "j")
-	u.assertShows("11 of 32")
+	u := start(t, thirtyClients(t)).press("j", "j", "j", "j", "j", "j")
+	u.assertShows("7 of 32", "Client 01")
 
 	u.wheel("Client 05", 1)
-	u.assertShows("11 of 32")
+	u.assertShows("7 of 32")
 	u.assertHides("Client 01 ")
 
 	u.wheel("Client 05", -1)
-	u.assertShows("11 of 32", "All")
+	u.assertShows("7 of 32", "Client 01")
 }
 
 func TestTheWheelStopsAtTheEndsOfTheList(t *testing.T) {
@@ -145,7 +149,7 @@ func TestTheWheelStopsAtTheEndsOfTheList(t *testing.T) {
 	u.wheel("Client 01", -3)
 	u.assertShows("1 of 32", "All")
 
-	u.wheel("Client 01", 20)
+	u.wheel("Client 01", 40)
 	u.assertShows("Client 30")
 	u.wheel("Client 30", 5)
 	u.assertShows("Client 30")
@@ -210,24 +214,24 @@ func TestClickingARowBelowTheSearchLineMovesTheCursorToIt(t *testing.T) {
 	u := start(t, thirtyClients(t))
 
 	u.press("/").typeText("Client 1").press("enter")
-	u.click("Client 15")
-	u.assertRow("▌ Client 15")
+	u.click("Client 11")
+	u.assertRow("▌ Client 11")
 	u.assertFocus("Clients")
 
 	u.press("2", "/").typeText("Project 2").press("enter")
-	u.click("Project 24")
-	u.assertRow("▌ Project 24")
+	u.click("Project 21")
+	u.assertRow("▌ Project 21")
 	u.assertFocus("Projects")
 }
 
 func TestTheWheelScrollsClientsWhileAnotherPaneHasFocus(t *testing.T) {
 	u := start(t, thirtyClients(t)).press("2")
 
-	u.wheel("Client 01", 2)
+	u.wheel("Client 01", 3)
 
 	u.assertFocus("Projects")
-	u.assertHides("Client 04 ")
-	u.assertShows("▌ Client 05", "7 of 32", "2 of 31")
+	u.assertHides("Client 01 ")
+	u.assertShows("▌ Client 02", "4 of 32", "2 of 31")
 }
 
 func TestTheWheelOverACollapsedPaneDoesNothing(t *testing.T) {
