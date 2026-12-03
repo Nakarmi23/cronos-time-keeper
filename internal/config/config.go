@@ -68,12 +68,14 @@ func (c Config) DateLayout() string {
 type TimeLayout struct {
 	Minute string
 	Second string
+	// TwelveHour is whether the layouts are on the 12-hour clock.
+	TwelveHour bool
 }
 
 // timeLayouts is the layouts of each time_format.
 var timeLayouts = map[string]TimeLayout{
 	"24h": {Minute: "15:04", Second: "15:04:05"},
-	"12h": {Minute: "3:04 PM", Second: "3:04:05 PM"},
+	"12h": {Minute: "3:04 PM", Second: "3:04:05 PM", TwelveHour: true},
 }
 
 // TimeLayout returns the layouts times of day are shown in, from the

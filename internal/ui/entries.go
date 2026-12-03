@@ -982,9 +982,9 @@ func entryCard(l entryItem, width int, now time.Time, timeLayout config.TimeLayo
 
 	end := "now"
 	if e.End != nil {
-		end = e.End.Local().Format(timeLayout.Minute)
+		end = rowTime(e.End.Local(), timeLayout.Minute)
 	}
-	details := metaStyle.Render(timerProject(e) + " · " + e.Start.Local().Format(timeLayout.Minute) + " – " + end)
+	details := metaStyle.Render(timerProject(e) + " · " + rowTime(e.Start.Local(), timeLayout.Minute) + " – " + end)
 	if e.Billable {
 		details += metaStyle.Render(" · ") + successStyle.Inherit(base).Render("$ billable")
 	}
@@ -995,6 +995,14 @@ func entryCard(l entryItem, width int, now time.Time, timeLayout config.TimeLayo
 		bar + base.Render(" ") + spread(name, duration, body, base),
 		bar + base.Render(" ") + spread(details, "", body, base),
 	}
+}
+
+// rowTime is t in layout, padded on the left to the width of the widest
+// time layout gives, so times of different widths, as 9:00 AM and
+// 10:30 AM, line up from row to row.
+func rowTime(t time.Time, layout string) string {
+	widest := len(time.Date(2000, 1, 1, 10, 10, 10, 0, time.UTC).Format(layout))
+	return fmt.Sprintf("%*s", widest, t.Format(layout))
 }
 
 // markedCard is an Entry's card, as entryCard has it, for an Entry

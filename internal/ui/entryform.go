@@ -65,8 +65,8 @@ func newEntryForm(editing *service.Entry, picker projectPicker, dateLayout strin
 	placeholders := [entryFieldCount]string{
 		entryFieldDescription: "what you did, e.g. Fix login bug",
 		entryFieldDate:        "today, yesterday or " + now.Local().Format(dateLayout),
-		entryFieldStart:       "HH:MM or 9:15 PM, e.g. 09:00",
-		entryFieldEnd:         "HH:MM, 9:15 PM or +duration, e.g. +1h30m",
+		entryFieldStart:       f.startHint(),
+		entryFieldEnd:         f.endHint(),
 	}
 	for i := range f.inputs {
 		in := textinput.New()
@@ -114,6 +114,23 @@ func (f entryForm) original() [entryFieldCount]string {
 		}
 	}
 	return v
+}
+
+// startHint is how to type a Start: an example in the format times are
+// shown in, and in 12h, the 24-hour format too, which is always read.
+func (f entryForm) startHint() string {
+	if f.timeLayout.TwelveHour {
+		return "9:15 AM or 21:15"
+	}
+	return "HH:MM or 9:15 PM, e.g. 09:00"
+}
+
+// endHint is how to type an End, as startHint, or as a duration.
+func (f entryForm) endHint() string {
+	if f.timeLayout.TwelveHour {
+		return "9:15 AM, 21:15 or +duration, e.g. +1h30m"
+	}
+	return "HH:MM, 9:15 PM or +duration, e.g. +1h30m"
 }
 
 // timeText is t's time of day in timeLayout: to the minute, or to the
@@ -238,7 +255,7 @@ func (f entryForm) times(now time.Time) (start time.Time, end *time.Time, err er
 		return time.Time{}, nil, fieldError{entryFieldDate, err}
 	}
 	if strings.TrimSpace(f.inputs[entryFieldStart].Value()) == "" {
-		return time.Time{}, nil, fieldError{entryFieldStart, errors.New("type when it started, as HH:MM or 9:15 PM, e.g. 09:00")}
+		return time.Time{}, nil, fieldError{entryFieldStart, errors.New("type when it started, as " + f.startHint())}
 	}
 	if start, err = timeinput.TimeOfDay(f.inputs[entryFieldStart].Value(), day); err != nil {
 		return time.Time{}, nil, fieldError{entryFieldStart, err}
@@ -247,7 +264,7 @@ func (f entryForm) times(now time.Time) (start time.Time, end *time.Time, err er
 		return start, nil, nil
 	}
 	if strings.TrimSpace(f.inputs[entryFieldEnd].Value()) == "" {
-		return time.Time{}, nil, fieldError{entryFieldEnd, errors.New("type when it ended, as HH:MM, 9:15 PM or +duration, e.g. +1h30m")}
+		return time.Time{}, nil, fieldError{entryFieldEnd, errors.New("type when it ended, as " + f.endHint())}
 	}
 	e, err := timeinput.End(f.inputs[entryFieldEnd].Value(), start)
 	if err != nil {

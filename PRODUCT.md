@@ -156,8 +156,10 @@ the Entry under the cursor with what it is worth.
   started. Each Entry is a two-line card beside a bar: its Description
   (or a dim `(no description)`) with its duration as `h:mm:ss` on the
   right, then, dimmed, its Client and Project (or `No Project`) and its
-  times, as `Acme › Site · 09:00 – 10:30`, with `$ billable` when it is
-  Billable. The cursor's card has the cursor's bar and is filled in. The
+  times in `time_format`, as `Acme › Site · 09:00 – 10:30` or
+  `Acme › Site ·  9:00 AM – 10:30 AM`, padded so they line up from row to
+  row, with `$ billable` when it is Billable. The cursor's card has the
+  cursor's bar and is filled in. The
   running Timer is pinned above the days, marked `●` with a green bar and
   ticking, and counts towards its
   day's total. The pane's title shows the week's total, counting from
@@ -235,7 +237,8 @@ the Entry under the cursor with what it is worth.
   `:q` or `:quit` quits, and `:set <key> <value>` changes a setting in the
   config file, checked as `cronos config set` checks it, and uses it for
   the rest of the session, so `:set default_currency NPR` makes new
-  Clients start in NPR. A command that fails, such as an unknown one or an
+  Clients start in NPR, and `:set time_format 12h` redraws every time of
+  day in 12h straight away. A command that fails, such as an unknown one or an
   invalid value, shows why beside it and stays to be fixed. Each pane keeps its search, archived
   toggle and add and edit forms, which open as a popup over the layout.
   **Visual mode** selects several Clients or Projects at once, a range
@@ -448,7 +451,7 @@ run only.
 | `default_currency` | Currency for new Clients and Personal Projects without `--currency` | Any ISO 4217 code, e.g. NPR | `USD`    |
 | `date_format`      | How dates are shown: `2026-10-24`, `24/10/2026` or `10/24/2026`, followed by the time in `time_format` | `iso`, `dmy`, `mdy`         | `iso`    |
 | `week_start`       | First day of the week, for the week `cronos entry list` shows by default | `monday` … `sunday`         | `monday` |
-| `time_format`      | How times of day are shown: `14:05` or `2:05 PM` (`2:05:30 PM` where seconds are shown); durations and `--json` output are the same either way | `24h`, `12h`                | `24h`    |
+| `time_format`      | How times of day are shown, in the TUI and the CLI's output: `14:05` or `2:05 PM` (`2:05:30 PM` where seconds are shown), and how the Entry form fills them in; durations and `--json` output are the same either way | `24h`, `12h`                | `24h`    |
 
 ## Keybindings
 
