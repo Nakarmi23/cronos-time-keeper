@@ -307,3 +307,16 @@ func TestStoppingTheTimerUnpinsIt(t *testing.T) {
 
 	u.assertEntries("Today · Wed 2026-10-28 0:45:00", "Fix login bug 0:15:00", "No Project · 08:45 – 09:00")
 }
+
+func TestTheFirstDaysHeaderShowsOnOpenWithMoreEntriesThanFit(t *testing.T) {
+	svc, c := entriesFixture(t)
+	for i := range 20 {
+		start := at(t, 26, "08:00").Add(time.Duration(i) * 10 * time.Minute)
+		mustCreateEntry(t, svc, service.NewEntry{Start: start, End: start.Add(5 * time.Minute)})
+	}
+
+	u := startTUI(t, svc, c)
+
+	u.assertEntries("Today · Wed 2026-10-28 0:30:00", "(no description) 0:30:00")
+	u.assertCursorOn("(no description)", "1 of 24")
+}
