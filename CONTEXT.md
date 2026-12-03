@@ -89,8 +89,9 @@ work, and for Entries maybe one of its Projects. Projects and Entries each
 have their own, which can differ, such as Entries narrowed to one Project
 while Projects lists all of its Client's. Entries can also be narrowed to
 **No Project**, the Entries that have no Project yet; they are not Personal
-work, so narrowing to Personal leaves them out.
-_Avoid_: Filter, scope, drill-down
+work, so narrowing to Personal leaves them out. A Narrowing is picked by
+pressing enter on a row; that row is the row **narrowed to**.
+_Avoid_: Filter, scope, drill-down, selected (that is visual mode's)
 
 ### Terminal UI
 
