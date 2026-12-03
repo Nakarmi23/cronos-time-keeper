@@ -81,6 +81,12 @@ is open. At most one Timer runs at a time; starting one for another Project
 ends the current one (a switch).
 _Avoid_: Stopwatch, active entry, clock
 
+**Week**:
+The seven days starting on the `week_start` day that contain today. Time
+in a Week is counted by the day each Entry started, so an Entry running
+past midnight on the Week's last day counts in full.
+_Avoid_: last 7 days
+
 ### Track view
 
 **Narrowing**:
