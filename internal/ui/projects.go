@@ -10,6 +10,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
@@ -20,6 +21,8 @@ import (
 type projectsPane struct {
 	svc             *service.Service
 	defaultCurrency string
+	dateLayout      string            // how warnings date the Entries they name
+	timeLayout      config.TimeLayout // how warnings time the Entries they name
 
 	mode      listMode
 	projects  []service.Project // as loaded, before the narrowing and search
@@ -411,7 +414,7 @@ func (t projectsPane) save() (projectsPane, tea.Cmd, effects) {
 			return t, cmd, effects{}
 		}
 		if len(warnings) > 0 {
-			return t, nil, effects{ask: warningsDialog(warnings, saveProjectMsg{confirmed: true}, saveProjectMsg{})}
+			return t, nil, effects{ask: warningsDialog(warnings, t.dateLayout, t.timeLayout, saveProjectMsg{confirmed: true}, saveProjectMsg{})}
 		}
 	}
 	return t.commit()
@@ -455,7 +458,7 @@ func (t *projectsPane) archive(p service.Project) effects {
 		return messageEffects(err.Error(), messageError)
 	}
 	e := messageEffects(fmt.Sprintf("Archived project %q.", p.Name), messageInfo)
-	e.messages = append(e.messages, warningMessages(warnings)...)
+	e.messages = append(e.messages, warningMessages(warnings, t.dateLayout, t.timeLayout)...)
 	e.wrote = wroteProjects
 	e.noteErr(t.reload(p.ID))
 	return e
@@ -502,7 +505,7 @@ func (t *projectsPane) archiveAll(ps []service.Project) effects {
 			outcome.fail("Can't archive project %q: %v", p.Name, err)
 			continue
 		}
-		outcome.warnings = append(outcome.warnings, warningMessages(warnings)...)
+		outcome.warnings = append(outcome.warnings, warningMessages(warnings, t.dateLayout, t.timeLayout)...)
 		outcome.done++
 	}
 	return t.finishAll(outcome, fmt.Sprintf("Archived %s.", count(outcome.done, "project")))

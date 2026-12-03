@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
@@ -83,11 +84,12 @@ func (d confirmDialog) View(textWidth int, button lipgloss.Style) string {
 }
 
 // warningsDialog asks whether to save a change despite the warnings that
-// saving it brings, one per paragraph, answering with yes or no.
-func warningsDialog(warnings []service.Warning, yes, no tea.Msg) *confirmDialog {
+// saving it brings, one per paragraph as warningText words them,
+// answering with yes or no.
+func warningsDialog(warnings []service.Warning, dateLayout string, timeLayout config.TimeLayout, yes, no tea.Msg) *confirmDialog {
 	paragraphs := make([]string, len(warnings))
 	for i, w := range warnings {
-		paragraphs[i] = w.Message
+		paragraphs[i] = warningText(w, dateLayout, timeLayout)
 	}
 	title := "Warning"
 	if len(warnings) > 1 {

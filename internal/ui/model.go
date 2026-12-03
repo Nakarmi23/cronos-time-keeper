@@ -123,6 +123,8 @@ func (m *Model) applyConfig() {
 	m.track.projects.defaultCurrency = m.cfg.DefaultCurrency
 	m.track.entries.dateLayout = m.dateLayout
 	m.track.entries.timeLayout = m.timeLayout
+	m.track.clients.dateLayout, m.track.clients.timeLayout = m.dateLayout, m.timeLayout
+	m.track.projects.dateLayout, m.track.projects.timeLayout = m.dateLayout, m.timeLayout
 	m.track.entries.weekStart = m.cfg.FirstWeekday()
 }
 

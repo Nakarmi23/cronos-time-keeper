@@ -1,6 +1,9 @@
 package ui
 
-import "github.com/Nakarmi23/cronos-time-keeper/internal/service"
+import (
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+)
 
 // effects is what a pane's update asks of the rest of the Track view,
 // returned next to the pane and its command. A pane says only what it did
@@ -23,13 +26,20 @@ func messageEffects(text string, kind messageKind) effects {
 	return effects{messages: []message{{text, kind}}}
 }
 
-// warningMessages are the service's warnings as Messages.
-func warningMessages(warnings []service.Warning) []message {
+// warningMessages are the service's warnings as Messages, as warningText
+// words them.
+func warningMessages(warnings []service.Warning, dateLayout string, timeLayout config.TimeLayout) []message {
 	messages := make([]message, len(warnings))
 	for i, w := range warnings {
-		messages[i] = message{w.Message, messageWarning}
+		messages[i] = message{warningText(w, dateLayout, timeLayout), messageWarning}
 	}
 	return messages
+}
+
+// warningText is w as shown, with any Entry it names dated in dateLayout
+// and timed in timeLayout.
+func warningText(w service.Warning, dateLayout string, timeLayout config.TimeLayout) string {
+	return w.Text(dateLayout, timeLayout.Minute, timeLayout.Second)
 }
 
 // noteErr adds err, if any, to e's messages.

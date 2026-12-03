@@ -75,9 +75,11 @@ func warn(w io.Writer, format string, args ...any) {
 	fmt.Fprintf(w, "cronos: warning: "+format+"\n", args...)
 }
 
-// warnAll reports each of the service's warnings, as warn does.
-func warnAll(w io.Writer, warnings []service.Warning) {
+// warnAll reports each of the service's warnings, as warn does, naming
+// Entries in the dates and times the config says.
+func (a *app) warnAll(w io.Writer, warnings []service.Warning) {
+	layout := a.cfg.TimeLayout()
 	for _, warning := range warnings {
-		warn(w, "%s", warning.Message)
+		warn(w, "%s", warning.Text(a.cfg.DateLayout(), layout.Minute, layout.Second))
 	}
 }

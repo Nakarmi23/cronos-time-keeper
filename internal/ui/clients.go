@@ -10,6 +10,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
@@ -43,6 +44,8 @@ func (l listMode) inputMode() inputMode {
 type clientsPane struct {
 	svc             *service.Service
 	defaultCurrency string
+	dateLayout      string            // how warnings date the Entries they name
+	timeLayout      config.TimeLayout // how warnings time the Entries they name
 
 	mode         listMode
 	clients      []service.Client // as loaded, before the search
@@ -380,7 +383,7 @@ func (t clientsPane) save() (clientsPane, tea.Cmd, effects) {
 			return t, cmd, effects{}
 		}
 		if len(warnings) > 0 {
-			return t, nil, effects{ask: warningsDialog(warnings, saveClientMsg{confirmed: true}, saveClientMsg{})}
+			return t, nil, effects{ask: warningsDialog(warnings, t.dateLayout, t.timeLayout, saveClientMsg{confirmed: true}, saveClientMsg{})}
 		}
 	}
 	return t.commit()
@@ -425,7 +428,7 @@ func (t *clientsPane) archive(c service.Client) effects {
 		return messageEffects(err.Error(), messageError)
 	}
 	e := messageEffects(fmt.Sprintf("Archived client %q%s.", c.Name, withProjects(n)), messageInfo)
-	e.messages = append(e.messages, warningMessages(warnings)...)
+	e.messages = append(e.messages, warningMessages(warnings, t.dateLayout, t.timeLayout)...)
 	e.wrote = wroteClients
 	e.noteErr(t.reload(c.ID))
 	return e
@@ -474,7 +477,7 @@ func (t *clientsPane) archiveAll(cs []service.Client) effects {
 			outcome.fail("Can't archive client %q: %v", c.Name, err)
 			continue
 		}
-		outcome.warnings = append(outcome.warnings, warningMessages(warnings)...)
+		outcome.warnings = append(outcome.warnings, warningMessages(warnings, t.dateLayout, t.timeLayout)...)
 		outcome.done++
 		projects += n
 	}

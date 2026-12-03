@@ -241,7 +241,7 @@ a warning is printed on stderr, unless --rate sets a new one.`,
 			if err != nil {
 				return err
 			}
-			warnAll(cmd.ErrOrStderr(), warnings)
+			a.warnAll(cmd.ErrOrStderr(), warnings)
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), toProjectJSON(p))
 			}
@@ -294,7 +294,7 @@ restored later. It keeps its name and Slug.`,
 			if err != nil {
 				return err
 			}
-			warnAll(cmd.ErrOrStderr(), warnings)
+			a.warnAll(cmd.ErrOrStderr(), warnings)
 			out := cmd.OutOrStdout()
 			switch {
 			case asJSON:

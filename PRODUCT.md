@@ -92,7 +92,7 @@ the Entry under the cursor with what it is worth.
   that changes its Rate or Currency; the running Timer's
   start can be changed, but it can only be ended with `cronos stop`.
   Entries may overlap: one that overlaps another is saved, with a warning
-  naming the other.
+  naming the other by its date, in `date_format`, and its times.
 - **Dates and times** are typed as in `date_format`, as ISO, or as `today`
   or `yesterday`; times as `HH:MM` or `HH:MM:SS`; and durations as `1h30m`,
   `90m` or `1:30`. An end can also be `+1h30m` after the start.
