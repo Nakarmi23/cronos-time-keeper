@@ -702,14 +702,14 @@ func (t *entriesPane) fitTo(items []entryItem, height int) {
 }
 
 // click moves the cursor to the Entry on line of the pane's content, if
-// one is on that line.
+// one is on that line, scrolling the one cut off at the bottom into view.
 func (t *entriesPane) click(_, line int) {
 	for _, section := range t.above() {
 		line -= lipgloss.Height(section) + 1
 	}
 	items := t.items()
 	from, to := t.scroll.window(len(items))
-	if r := from + line/entryItemHeight; line >= 0 && r < to && items[r].entry != nil {
+	if r := from + line/entryItemHeight; line >= 0 && r <= to && r < len(items) && items[r].entry != nil {
 		t.scroll.moveTo(r)
 	}
 }
@@ -881,6 +881,10 @@ func (t entriesPane) View(width int, now time.Time, fill color.Color) string {
 		cursor = -1
 	}
 	from, to := t.scroll.window(len(items))
+	// The item after the window too, if there is one, for the pane to cut
+	// off at its bottom, so the list runs on to the edge rather than
+	// ending in blank lines that look like its end.
+	to = min(to+1, len(items))
 	ids := t.rowIDs()
 	var lines []string
 	for i := from; i < to; i++ {
