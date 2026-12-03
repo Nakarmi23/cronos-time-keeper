@@ -152,8 +152,9 @@ the Entry under the cursor with what it is worth.
   of them with no paging, under a header for each day: its weekday and
   date in `date_format`, as `Today · Wed 2026-10-28` or
   `Yesterday · Tue 2026-10-27` where they apply, with the day's total on
-  the right, over a rule. An Entry past midnight sits under the day it
-  started. Each Entry is a two-line card beside a bar: its Description
+  the right, over a rule with the day's first Entry straight under it;
+  Entries, and days, are a blank line apart. An Entry past midnight sits
+  under the day it started. Each Entry is a two-line card beside a bar: its Description
   (or a dim `(no description)`) with its duration as `h:mm:ss` on the
   right, then, dimmed, its Client and Project (or `No Project`) and its
   times in `time_format`, as `Acme › Site · 09:00 – 10:30` or
