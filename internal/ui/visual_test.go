@@ -233,3 +233,142 @@ func TestBulkActionsOnProjects(t *testing.T) {
 		}
 	}
 }
+
+// assertNarrowMark checks that, in the pane whose title starts with title,
+// the row named name, and no other, has the mark of the row narrowed to,
+// or that no row has it when name is "".
+func (u *tui) assertNarrowMark(title, name string) {
+	u.t.Helper()
+	var got []string
+	for _, l := range u.paneLines(title) {
+		if i := strings.Index(l, narrowedToMark); i >= 0 {
+			got = append(got, strings.TrimSpace(strings.TrimPrefix(l[i+len(narrowedToMark):], archivedMarkText)))
+		}
+	}
+	switch {
+	case name == "" && len(got) > 0:
+		u.t.Errorf("%s marks %q, want no mark:\n%s", title, got, u.screen())
+	case name != "" && (len(got) != 1 || !strings.HasPrefix(got[0], name)):
+		u.t.Errorf("%s marks %q, want %q:\n%s", title, got, name, u.screen())
+	}
+}
+
+// archivedMarkText is set before an archived row's name.
+const archivedMarkText = "◌ "
+
+func TestClientsMarksTheRowProjectsIsNarrowedTo(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+	u.assertNarrowMark("[1] Clients", "All")
+
+	u.press("j", "j", "enter")
+	u.assertNarrowMark("[1] Clients", "Acme")
+
+	// Moving the cursor and focus leaves the mark on Acme.
+	u.press("j", "2")
+	u.assertNarrowMark("[1] Clients", "Acme")
+
+	u.press("1", "k", "k", "enter")
+	u.assertNarrowMark("[1] Clients", "Personal")
+
+	u.press("g", "g", "enter")
+	u.assertNarrowMark("[1] Clients", "All")
+
+	u.press("j", "j", "j", "enter", "X")
+	u.assertNarrowMark("[1] Clients", "All")
+}
+
+// narrowedToMark is set in the gutter beside the row a neighbouring pane
+// is narrowed to.
+const narrowedToMark = "▸"
+
+func TestProjectsMarksTheRowEntriesIsNarrowedTo(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t))
+	u.assertNarrowMark("[2] Projects", "")
+
+	u.press("j", "j", "enter")
+	u.assertNarrowMark("[2] Projects", "")
+
+	u.press("2", "enter")
+	u.assertNarrowMark("[2] Projects", "Site")
+	u.assertNarrowMark("[1] Clients", "Acme")
+
+	// Widening Entries to Acme, then to nothing, leaves Projects narrowed
+	// to Acme and Entries to no Project.
+	u.press("3", "x")
+	u.assertNarrowMark("[2] Projects", "")
+	u.press("x")
+	u.assertNarrowMark("[1] Clients", "Acme")
+	u.assertNarrowMark("[2] Projects", "")
+
+	u.press("X", "2", "g", "g", "enter")
+	u.assertNarrowMark("[2] Projects", "No Project")
+	u.assertNarrowMark("[1] Clients", "All")
+
+	u.press("j", "enter")
+	u.assertNarrowMark("[2] Projects", "Site")
+	u.press("X")
+	u.assertNarrowMark("[2] Projects", "")
+}
+
+// cellStyle is how a cell on screen is drawn: its foreground colour as an
+// SGR parameter, such as "35", or "" for the terminal's own, whether it is
+// bold, and whether it is filled with a background colour.
+type cellStyle struct {
+	fg   string
+	bold bool
+	fill bool
+}
+
+// styleOf is how the first cell of the first occurrence of text on screen
+// is drawn, from the styles set before it on its line, failing the test
+// when text isn't on screen.
+func (u *tui) styleOf(text string) cellStyle {
+	u.t.Helper()
+	for _, raw := range strings.Split(u.m.View().Content, "\n") {
+		if i := strings.Index(raw, text); i >= 0 {
+			return styleAt(raw[:i])
+		}
+	}
+	u.t.Fatalf("no %q on screen:\n%s", text, u.screen())
+	return cellStyle{}
+}
+
+// styleAt is how the cell after before, the start of a line on screen, is
+// drawn, from the styles set in it.
+func styleAt(before string) cellStyle {
+	var s cellStyle
+	for _, m := range sgrParams.FindAllStringSubmatch(before, -1) {
+		params := strings.Split(m[1], ";")
+		for j := 0; j < len(params); j++ {
+			switch p := params[j]; {
+			case p == "" || p == "0":
+				s = cellStyle{}
+			case p == "1":
+				s.bold = true
+			case p == "22":
+				s.bold = false
+			case p == "39":
+				s.fg = ""
+			case p == "49":
+				s.fill = false
+			case p == "38" || p == "48":
+				// An extended colour: 5;n or 2;r;g;b.
+				n := 2
+				if j+1 < len(params) && params[j+1] == "2" {
+					n = 4
+				}
+				if p == "38" {
+					s.fg = strings.Join(params[j:min(j+n+1, len(params))], ";")
+				} else {
+					s.fill = true
+				}
+				j += n
+			case len(p) == 2 && (p[0] == '3' || p[0] == '9'):
+				s.fg = p
+			case len(p) == 2 && p[0] == '4', len(p) == 3 && p[:2] == "10":
+				s.fill = true
+			}
+		}
+	}
+	return s
+}

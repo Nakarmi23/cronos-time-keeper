@@ -13,11 +13,18 @@ import (
 type listRow struct {
 	name, meta string
 	archived   bool
+	// narrowedTo is whether the row is the one another pane is narrowed
+	// to, marked in the gutter.
+	narrowedTo bool
 }
 
 // listGutter is how many columns a list keeps left of its names: one for
-// the cursor's bar and one for the + of a row selected in visual mode.
+// the cursor's bar and one for the narrowMark, or the + of a row selected
+// in visual mode.
 const listGutter = 2
+
+// narrowMark is set in the gutter beside the row narrowed to.
+const narrowMark = "▸"
 
 // archivedMark is set before an archived row's name, which is dimmed.
 const archivedMark = "◌ "
@@ -26,10 +33,10 @@ const archivedMark = "◌ "
 // with its name on the left and its meta on the right edge, cut off with
 // an ellipsis when they don't both fit. It puts a bar beside the row at
 // cursor (or none, when it is negative) and fills it with fill, if the
-// terminal said what that is, fills the rows selected in visual mode, for
-// which marked is true, with a + before them, and dims archived rows. A
-// rule is drawn above the row at ruleAt, when it is in view and not the
-// first row shown, to set the rows above it apart.
+// terminal said what that is. It fills the rows selected in visual mode,
+// for which marked is true, with a + before them, sets the narrowMark beside the row narrowed to, and
+// dims archived rows. A rule is drawn above the row at ruleAt, when it is
+// in view and not the first row shown, to set the rows above it apart.
 func renderList(rows []listRow, from, to, width, cursor, ruleAt int, marked func(row int) bool, fill color.Color) string {
 	cursorStyle, cursorMetaStyle := selectedStyle, dimStyle
 	if fill != nil {
@@ -60,15 +67,24 @@ func renderList(rows []listRow, from, to, width, cursor, ruleAt int, marked func
 		if r == cursor {
 			bar = selectedStyle.Render("▌")
 		}
+		mark := " "
+		if row.narrowedTo {
+			mark = narrowMarkStyle.Render(narrowMark)
+		}
 		switch {
 		case marked(r):
 			lines = append(lines, bar+markedStyle.Render("+"+name+gap+meta))
 		case r == cursor:
-			lines = append(lines, bar+cursorStyle.Render(" "+name+gap)+cursorMetaStyle.Render(meta))
+			if row.narrowedTo {
+				mark = cursorStyle.Render(narrowMark)
+			} else {
+				mark = cursorStyle.Render(" ")
+			}
+			lines = append(lines, bar+mark+cursorStyle.Render(name+gap)+cursorMetaStyle.Render(meta))
 		case row.archived:
-			lines = append(lines, bar+dimStyle.Render(" "+name+gap+meta))
+			lines = append(lines, bar+mark+dimStyle.Render(name+gap+meta))
 		default:
-			lines = append(lines, bar+" "+name+gap+dimStyle.Render(meta))
+			lines = append(lines, bar+mark+name+gap+dimStyle.Render(meta))
 		}
 	}
 	return strings.Join(lines, "\n")

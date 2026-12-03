@@ -288,7 +288,14 @@ the Entry under the cursor with what it is worth.
   Project. Focus stays where it is, and moving the cursor
   never changes another pane. The narrowing shows as a breadcrumb in the
   pane's title, as in `[2] Projects · Acme` or `[3] Entries · Acme › Site`,
-  and `x` clears it: in Clients and Projects, it clears Entries too, and
+  and as a `▸` mark, in the accent colour, beside the row narrowed to:
+  Clients marks All, Personal or the Client Projects is narrowed to, and
+  Projects marks the Project, or No Project, Entries is narrowed to, and
+  nothing when Entries is narrowed only to a Client or Personal, or not at
+  all. The mark shows whether or not the pane has focus, goes before an
+  archived row's `◌`, gives way to `+` on a row selected in visual mode,
+  and is not shown while its row is scrolled away or hidden by a search or
+  the archived toggle. `x` clears the narrowing: in Clients and Projects, it clears Entries too, and
   in Entries it widens one level at a time, from `Acme › Site` to `Acme` to
   everything, and from `No Project` straight to everything. `X`, from any
   pane, clears every narrowing at once and puts the Clients cursor back on
