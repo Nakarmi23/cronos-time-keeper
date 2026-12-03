@@ -183,7 +183,7 @@ func TestDetailCountsOneMoreProject(t *testing.T) {
 }
 
 func TestDetailListsFewerProjectsInAShortPane(t *testing.T) {
-	u := startOnFirstClient(t, clientWithProjects(t, 80)).resize(detailTerminalWidth, 35)
+	u := startOnFirstClient(t, clientWithProjects(t, 80)).resize(detailTerminalWidth, 36)
 
 	u.assertDetail("Projects (80)")
 	u.assertDetailHides("Project 05")
