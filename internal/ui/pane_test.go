@@ -101,8 +101,9 @@ func TestNoScrollbarShowsWhenEverythingFits(t *testing.T) {
 
 func TestTheEntryAfterTheWindowIsCutOffAtTheBottom(t *testing.T) {
 	svc, c := entriesFixture(t)
-	// Entries has room for three items and the first line of a fourth.
-	u := startTUI(t, svc, c).resize(120, 22).press("3")
+	// Entries has room for Today's header and Entry, then Yesterday's
+	// header and the first line of its first Entry.
+	u := startTUI(t, svc, c).resize(120, 19).press("3")
 
 	u.assertCursorOn("(no description)", "1 of 4")
 	u.assertShows("Review PR")
