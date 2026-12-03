@@ -216,7 +216,9 @@ the Entry under the cursor with what it is worth.
   Each pane keeps a blank line between its title and its content.
   Lists scroll inside their pane with vim motions and show the cursor's
   position, and a scrollbar on the pane's right border whenever they run
-  past it. The cursor's row has a bar beside it and is faintly filled. The focused pane has a bright border and the others are dim,
+  past it. Entries runs on to the pane's bottom edge, cutting off the next
+  Entry there rather than ending in blank lines. The cursor's row has a
+  bar beside it and is faintly filled. The focused pane has a bright border and the others are dim,
   in the terminal's own colours. The hint bar is laid out like vim's
   lualine. It starts with the mode in a block coloured by it: `NORMAL`,
   `VISUAL (3)` while three rows are selected, `FILTER` while typing a
