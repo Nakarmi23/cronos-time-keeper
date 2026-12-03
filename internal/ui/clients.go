@@ -48,10 +48,13 @@ type clientsPane struct {
 	clients      []service.Client // as loaded, before the search
 	showArchived bool
 	hasArchived  bool // whether any Client is archived, when none are shown
-	search       textinput.Model
-	scroll       scroller  // the cursor, an index into rows(), and the rows in view
-	selection    selection // the rows picked while selecting
-	form         clientForm
+	// narrowed is whether Projects or Entries is narrowed, a read-only
+	// copy only trackData writes.
+	narrowed  bool
+	search    textinput.Model
+	scroll    scroller  // the cursor, an index into rows(), and the rows in view
+	selection selection // the rows picked while selecting
+	form      clientForm
 }
 
 // deleteClientMsg answers the question whether to delete client.
@@ -94,6 +97,11 @@ const (
 // Clients.
 func (t clientsPane) rows() int {
 	return pinnedRows + len(t.visible())
+}
+
+// toAll puts the cursor on All, for when every narrowing ends.
+func (t *clientsPane) toAll() {
+	t.scroll.moveTo(allRow)
 }
 
 // toFirstClient puts the cursor on the first visible Client, or on All
@@ -259,6 +267,8 @@ func (t clientsPane) updateBrowse(msg tea.Msg) (clientsPane, tea.Cmd, effects) {
 		t.form = newClientForm(&c, t.defaultCurrency)
 	case key.Matches(press, keys.narrowProjects):
 		e.narrow = t.narrowIntent()
+	case key.Matches(press, keys.clearNarrowing) && t.narrowed:
+		e.narrow = narrowIntent{act: clearAllNarrowing}
 	case key.Matches(press, keys.selectRange) && hasSelection, key.Matches(press, keys.toggleSelected) && hasSelection:
 		t.mode, t.selection = selecting, newSelection()
 		return t.updateSelect(msg)
@@ -547,7 +557,11 @@ func (t clientsPane) shortHelp() []key.Binding {
 	case selecting:
 		return selectingHelp()
 	}
-	return []key.Binding{keys.narrowProjects, keys.add, keys.edit, keys.search, keys.showArchived}
+	bindings := []key.Binding{keys.narrowProjects, keys.add, keys.edit, keys.search}
+	if t.narrowed {
+		return append(bindings, keys.clearNarrowing)
+	}
+	return append(bindings, keys.showArchived)
 }
 
 // fullHelp is every key that applies to what is on screen, for the help
@@ -559,6 +573,9 @@ func (t clientsPane) fullHelp() []key.Binding {
 	bindings := append(motionHelp(),
 		keys.add, keys.edit, keys.narrowProjects, keys.archive,
 		keys.restore, keys.del, keys.selectRange, keys.toggleSelected, keys.search, keys.showArchived)
+	if t.narrowed {
+		bindings = append(bindings, keys.clearNarrowing)
+	}
 	if t.search.Value() != "" {
 		bindings = append(bindings, keys.clearSearch)
 	}
