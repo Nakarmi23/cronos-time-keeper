@@ -174,3 +174,15 @@ func TestTheRunningTimerCanBeSelected(t *testing.T) {
 	u.assertMessages("✓ Deleted 1 entry.")
 	u.assertStatusBar("No Timer")
 }
+
+func TestEntriesDimsItsCursorWithoutFocus(t *testing.T) {
+	svc, c := entriesFixture(t)
+	u := startTUI(t, svc, c).paintBackground().press("3", "j")
+	u.assertCursorFocused("Review PR")
+
+	u.press("2")
+	u.assertCursorDimmed("Review PR")
+
+	u.press("3")
+	u.assertCursorFocused("Review PR")
+}

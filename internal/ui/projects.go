@@ -591,12 +591,13 @@ func (t projectsPane) fullHelp() []key.Binding {
 }
 
 // View is the pane's content: any search, the rows, and what to say when
-// no Projects are listed.
-func (t projectsPane) View(width int, fill color.Color) string {
+// no Projects are listed, with the cursor's row, while the pane is
+// focused, filled with fill.
+func (t projectsPane) View(width int, focused bool, fill color.Color) string {
 	if t.rows() == 0 {
 		return stackList(t.above(), dimStyle.Render(wrap(t.empty(), width)), nil)
 	}
-	return stackList(t.above(), t.list(width, fill), t.below(width))
+	return stackList(t.above(), t.list(width, focused, fill), t.below(width))
 }
 
 // above is what the pane shows above its list.
@@ -686,7 +687,7 @@ func (t projectsPane) empty() string {
 // list renders any No Project row, then the visible Projects with their
 // Client (or Personal), one per row, with the row Entries is narrowed to
 // marked and archived ones dimmed.
-func (t projectsPane) list(width int, fill color.Color) string {
+func (t projectsPane) list(width int, focused bool, fill color.Color) string {
 	n := t.entriesNarrowing
 	var rows []listRow
 	if t.pinnedRows() > 0 {
@@ -707,5 +708,5 @@ func (t projectsPane) list(width int, fill color.Color) string {
 	from, to := t.scroll.window(len(rows))
 	ids := t.rowIDs()
 	marked := func(r int) bool { return t.mode == selecting && t.selection.has(ids, r, t.scroll.cursor) }
-	return renderList(rows, from, to, width, cursor, t.ruleAt(), marked, fill)
+	return renderList(rows, from, to, width, cursor, t.ruleAt(), marked, focused, fill)
 }
