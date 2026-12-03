@@ -65,8 +65,8 @@ func newEntryForm(editing *service.Entry, picker projectPicker, dateLayout strin
 	placeholders := [entryFieldCount]string{
 		entryFieldDescription: "what you did, e.g. Fix login bug",
 		entryFieldDate:        "today, yesterday or " + now.Local().Format(dateLayout),
-		entryFieldStart:       "HH:MM, e.g. 09:00",
-		entryFieldEnd:         "HH:MM, or +duration, e.g. +1h30m",
+		entryFieldStart:       "HH:MM or 9:15 PM, e.g. 09:00",
+		entryFieldEnd:         "HH:MM, 9:15 PM or +duration, e.g. +1h30m",
 	}
 	for i := range f.inputs {
 		in := textinput.New()
@@ -238,7 +238,7 @@ func (f entryForm) times(now time.Time) (start time.Time, end *time.Time, err er
 		return time.Time{}, nil, fieldError{entryFieldDate, err}
 	}
 	if strings.TrimSpace(f.inputs[entryFieldStart].Value()) == "" {
-		return time.Time{}, nil, fieldError{entryFieldStart, errors.New("type when it started, as HH:MM, e.g. 09:00")}
+		return time.Time{}, nil, fieldError{entryFieldStart, errors.New("type when it started, as HH:MM or 9:15 PM, e.g. 09:00")}
 	}
 	if start, err = timeinput.TimeOfDay(f.inputs[entryFieldStart].Value(), day); err != nil {
 		return time.Time{}, nil, fieldError{entryFieldStart, err}
@@ -247,7 +247,7 @@ func (f entryForm) times(now time.Time) (start time.Time, end *time.Time, err er
 		return start, nil, nil
 	}
 	if strings.TrimSpace(f.inputs[entryFieldEnd].Value()) == "" {
-		return time.Time{}, nil, fieldError{entryFieldEnd, errors.New("type when it ended, as HH:MM, or +duration, e.g. +1h30m")}
+		return time.Time{}, nil, fieldError{entryFieldEnd, errors.New("type when it ended, as HH:MM, 9:15 PM or +duration, e.g. +1h30m")}
 	}
 	e, err := timeinput.End(f.inputs[entryFieldEnd].Value(), start)
 	if err != nil {

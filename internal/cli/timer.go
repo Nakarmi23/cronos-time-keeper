@@ -36,7 +36,10 @@ later changes to the Project's Rate don't change it.
 If a Timer is already running, it ends where the new one starts (a switch),
 and the Entry it ended is reported: on stdout, or on stderr with --json.
 A running Timer with no Description needs one to end: start asks for it,
-or, when stdin is not a terminal, needs --stop-description.`,
+or, when stdin is not a terminal, needs --stop-description.
+
+--at starts it earlier today, at a time on the 24-hour clock, as HH:MM or
+HH:MM:SS, or on the 12-hour clock, as in 9am or 9:15 PM.`,
 		Example: `  cronos start website -d "Fix login bug"
   cronos start                          # no Project yet
   cronos start Website --client acme --at 09:15
@@ -86,7 +89,7 @@ or, when stdin is not a terminal, needs --stop-description.`,
 	f := cmd.Flags()
 	f.StringVarP(&in.Description, "description", "d", "", "what you are doing, e.g. \"Fix login bug\"")
 	f.StringVar(&client, "client", "", "the Client whose Project a name refers to, by ID, Slug or name")
-	f.StringVar(&at, "at", "", "start earlier today instead of now, as HH:MM or HH:MM:SS")
+	f.StringVar(&at, "at", "", "start earlier today instead of now, as HH:MM[:SS] or 9:15 PM")
 	f.StringVar(&stopDescription, "stop-description", "",
 		"the Description of the running Timer this ends, needed when it has none and stdin is not a terminal")
 	addBillableFlags(cmd, &billable, &notBillable)
@@ -105,10 +108,14 @@ func (a *app) newStopCmd() *cobra.Command {
 		Long: `Stop the running Timer, now or at an earlier time today with --at. Fails when
 no Timer is running.
 
+--at takes a time on the 24-hour clock, as HH:MM or HH:MM:SS, or on the
+12-hour clock, as in 5pm or 5:30 PM.
+
 A Timer needs a Description to stop. One started without one needs -d,
 which also replaces a Description it has.`,
 		Example: `  cronos stop
   cronos stop --at 17:30
+  cronos stop --at "5:30 PM"
   cronos stop -d "Fix login bug"`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -134,7 +141,7 @@ which also replaces a Description it has.`,
 			return a.printEntry(cmd.OutOrStdout(), e, now)
 		},
 	}
-	cmd.Flags().StringVar(&at, "at", "", "stop at an earlier time today instead of now, as HH:MM or HH:MM:SS")
+	cmd.Flags().StringVar(&at, "at", "", "stop at an earlier time today instead of now, as HH:MM[:SS] or 9:15 PM")
 	cmd.Flags().StringVarP(&description, "description", "d", "", "what you did, needed when the Timer has no Description")
 	addJSONFlag(cmd, &asJSON)
 	return cmd
