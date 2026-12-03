@@ -1,6 +1,7 @@
 package ui_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -319,4 +320,88 @@ func TestTheFirstDaysHeaderShowsOnOpenWithMoreEntriesThanFit(t *testing.T) {
 
 	u.assertEntries("Today · Wed 2026-10-28 0:30:00", "(no description) 0:30:00")
 	u.assertCursorOn("(no description)", "1 of 24")
+}
+
+func TestADaysFirstCardComesStraightUnderItsRule(t *testing.T) {
+	svc, c := entriesFixture(t)
+	u := startTUI(t, svc, c)
+
+	lines := u.paneLines("[3] Entries")
+	rules := 0
+	for i, l := range lines {
+		if strings.Trim(l, "─") != "" || l == "" {
+			continue
+		}
+		rules++
+		if i+1 >= len(lines) || strings.TrimLeft(lines[i+1], "▌┃ ") == "" {
+			t.Errorf("the line under a day's rule is blank, want its first card:\n%s", strings.Join(lines, "\n"))
+		}
+		// One blank line before every header but the first.
+		if i >= 3 && (lines[i-2] != "" || lines[i-3] == "") {
+			t.Errorf("want exactly one blank line before the header over rule %d:\n%s", rules, strings.Join(lines, "\n"))
+		}
+	}
+	if rules != 3 {
+		t.Errorf("want 3 days' rules, got %d:\n%s", rules, strings.Join(lines, "\n"))
+	}
+}
+
+func TestClickingEitherLineOfACardMovesTheCursorToIt(t *testing.T) {
+	svc, c := entriesFixture(t)
+	u := startTUI(t, svc, c).resize(160, 50)
+
+	for i, card := range []string{"(no description)", "Review PR", "Write post", "Deploy"} {
+		u.click(card)
+		u.assertCursorOn(card, fmt.Sprintf("%d of 4", i+1))
+		u.press("g", "g")
+	}
+	// The detail line too.
+	u.click("Acme › Site · 14:00")
+	u.assertCursorOn("Review PR", "2 of 4")
+	u.click("Globex › Portal")
+	u.assertCursorOn("Deploy", "4 of 4")
+}
+
+func TestAWholeCardOnScreenIsReachedWithoutScrolling(t *testing.T) {
+	svc, c := entriesFixture(t)
+	// Room for Today's header and Entry, then Yesterday's header and
+	// both its Entries: the headers' shorter lines make room for one more.
+	u := startTUI(t, svc, c).resize(120, 25).press("3")
+	u.assertShows("Today · Wed", "Personal › Blog · 10:00 – 11:00")
+
+	u.click("Write post")
+	u.assertCursorOn("Write post", "3 of 4")
+	u.assertShows("Today · Wed")
+
+	u.press("k", "k", "j", "j")
+	u.assertCursorOn("Write post", "3 of 4")
+	u.assertShows("Today · Wed")
+}
+
+func TestClickingACardOfAScrolledListLandsOnIt(t *testing.T) {
+	svc, c := entriesFixture(t)
+	u := startTUI(t, svc, c).resize(120, 21).press("3", "G")
+	u.assertHides("Today · Wed")
+
+	u.click("Write post")
+	u.assertCursorOn("Write post", "3 of 4")
+	u.click("Globex › Portal")
+	u.assertCursorOn("Deploy", "4 of 4")
+}
+
+func TestThePinnedTimerKeepsItsGap(t *testing.T) {
+	svc, c := entriesFixture(t)
+	mustStartTimer(t, svc, service.NewTimer{Description: "Plan"})
+	u := startTUI(t, svc, c)
+
+	lines := u.paneLines("[3] Entries")
+	for i, l := range lines {
+		if strings.Contains(l, "Today · Wed") {
+			if i < 1 || lines[i-1] != "" || !strings.Contains(lines[i-2], "No Project · 09:00") {
+				t.Errorf("want a blank line between the pinned Timer and Today's header:\n%s", strings.Join(lines, "\n"))
+			}
+			return
+		}
+	}
+	t.Fatalf("no Today header:\n%s", strings.Join(lines, "\n"))
 }

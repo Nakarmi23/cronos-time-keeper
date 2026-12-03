@@ -34,7 +34,9 @@ type entriesPane struct {
 	narrowing narrowing
 	entries   []service.Entry // as loaded for the narrowing, newest first, before the search
 	search    textinput.Model
-	scroll    scroller  // the cursor, an index into items(), and the items in view
+	scroll    scroller // the cursor, an index into items(), and the items in view
+	// room is how many lines the list has, as of the last fit.
+	room      int
 	selection selection // the Entries picked while selecting
 	form      entryForm
 	// move is the popup picking where to move the Entries selected, while
@@ -62,9 +64,9 @@ type saveEntryMsg struct {
 	confirmed bool
 }
 
-// entryItemHeight is how many lines each item of the Entries list takes:
-// an Entry's two lines, or a day's header over a rule, and a blank line
-// after either. Every item is as tall, so the list scrolls by items.
+// entryItemHeight is how many lines the tallest item of the Entries list
+// takes: an Entry's two lines and a blank line after. A day's header is a
+// line shorter, its rule straight above its first Entry.
 const entryItemHeight = 3
 
 // entryItem is an item of the Entries list: an Entry, or the header of
@@ -77,6 +79,15 @@ type entryItem struct {
 	// dayEntries is a header's day's Entries, for its total, the Timer
 	// included.
 	dayEntries []service.Entry
+}
+
+// height is how many lines the item takes, with the blank line after an
+// Entry.
+func (item entryItem) height() int {
+	if item.entry == nil {
+		return entryItemHeight - 1
+	}
+	return entryItemHeight
 }
 
 // newEntriesPane is the pane over svc, with every Entry loaded.
@@ -158,7 +169,7 @@ func (t *entriesPane) cursorTo(id int64) {
 			break
 		}
 	}
-	t.fitTo(items, t.scroll.height)
+	t.fitTo(items, false)
 }
 
 // visible is the loaded Entries whose Description, Project or Client
@@ -442,7 +453,7 @@ func (t *entriesPane) finishAll(outcome bulkOutcome, news string) effects {
 		at := t.scroll.cursor
 		e.noteErr(t.reload(0))
 		t.scroll.moveTo(at)
-		t.fitTo(t.items(), t.scroll.height)
+		t.fitTo(t.items(), false)
 	}
 	return e
 }
@@ -563,7 +574,7 @@ func (t *entriesPane) delete(msg deleteEntryMsg) effects {
 	e.wrote = wroteEntries
 	e.noteErr(t.reload(0))
 	t.scroll.moveTo(at)
-	t.fitTo(t.items(), t.scroll.height)
+	t.fitTo(t.items(), false)
 	return e
 }
 
@@ -677,7 +688,7 @@ func (t *entriesPane) snap(items []entryItem, dir int) {
 		for i := c; i >= 0 && i < len(items); i += s {
 			if items[i].entry != nil {
 				t.scroll.cursor = i
-				t.scroll.fit(len(items), t.scroll.height)
+				t.fitWindow(items)
 				t.showHeader(items)
 				return
 			}
@@ -689,24 +700,55 @@ func (t *entriesPane) snap(items []entryItem, dir int) {
 // just above the window and the window has room for it too.
 func (t *entriesPane) showHeader(items []entryItem) {
 	if above := t.scroll.cursor - 1; above >= 0 && above < len(items) && items[above].entry == nil &&
-		t.scroll.offset > above && t.scroll.height > 1 {
+		t.scroll.offset > above && t.fitting(items, above) > t.scroll.cursor-above {
 		t.scroll.offset = above
+		t.fitWindow(items)
 	}
 }
 
 // fit scrolls the list to fit a pane with room for content height lines
-// tall, as many items as fit whole.
+// tall.
 func (t *entriesPane) fit(height int) {
-	t.fitTo(t.items(), max(listRows(height, t.above(), nil, false)/entryItemHeight, 1))
+	room := listRows(height, t.above(), nil, false)
+	grew := room > t.room
+	t.room = room
+	t.fitTo(t.items(), grew)
 }
 
-// fitTo scrolls items into a window height items tall, keeping the
-// cursor on an Entry. A window that grew shows the header of the
-// cursor's day, which one too short for it left out: as the pane opens
-// before the terminal's size is known, the first day's header.
-func (t *entriesPane) fitTo(items []entryItem, height int) {
-	grew := height > t.scroll.height
-	t.scroll.fit(len(items), height)
+// fitting is how many of items, from the one at first, fit whole in the
+// pane's room, at least one. The last needs no blank line after it.
+func (t entriesPane) fitting(items []entryItem, first int) int {
+	n, used := 0, 0
+	for i := first; i < len(items); i++ {
+		if used+items[i].height()-1 > t.room {
+			break
+		}
+		used += items[i].height()
+		n++
+	}
+	return max(n, 1)
+}
+
+// fitWindow makes the window as many items tall as fit from its first,
+// moving it so the cursor is in it.
+func (t *entriesPane) fitWindow(items []entryItem) {
+	// Moving the window down to the cursor changes which items it starts
+	// with, and so how many fit; it only ever moves further down, so it
+	// settles.
+	for range len(items) + 1 {
+		t.scroll.fit(len(items), t.fitting(items, t.scroll.offset))
+		if t.fitting(items, t.scroll.offset) == t.scroll.height {
+			return
+		}
+	}
+}
+
+// fitTo scrolls items into the window, keeping the cursor on an Entry. A
+// window that grew shows the header of the cursor's day, which one too
+// short for it left out: as the pane opens before the terminal's size is
+// known, the first day's header.
+func (t *entriesPane) fitTo(items []entryItem, grew bool) {
+	t.fitWindow(items)
 	if c := t.scroll.cursor; c < len(items) && items[c].entry == nil {
 		t.snap(items, 1)
 	} else if grew {
@@ -720,10 +762,19 @@ func (t *entriesPane) click(_, line int) {
 	for _, section := range t.above() {
 		line -= lipgloss.Height(section) + 1
 	}
+	if line < 0 {
+		return
+	}
 	items := t.items()
-	from, to := t.scroll.window(len(items))
-	if r := from + line/entryItemHeight; line >= 0 && r <= to && r < len(items) && items[r].entry != nil {
-		t.scroll.moveTo(r)
+	from, _ := t.scroll.window(len(items))
+	for r := from; r < len(items); r++ {
+		if line < items[r].height() {
+			if items[r].entry != nil {
+				t.scroll.moveTo(r)
+			}
+			return
+		}
+		line -= items[r].height()
 	}
 }
 
@@ -894,12 +945,12 @@ func (t entriesPane) View(width int, now time.Time, focused bool, fill color.Col
 		cursor = -1
 	}
 	from, to := t.scroll.window(len(items))
+	ids := t.rowIDs()
+	var lines []string
 	// The item after the window too, if there is one, for the pane to cut
 	// off at its bottom, so the list runs on to the edge rather than
 	// ending in blank lines that look like its end.
 	to = min(to+1, len(items))
-	ids := t.rowIDs()
-	var lines []string
 	for i := from; i < to; i++ {
 		switch {
 		case items[i].entry == nil:
@@ -910,7 +961,10 @@ func (t entriesPane) View(width int, now time.Time, focused bool, fill color.Col
 		default:
 			lines = append(lines, entryCard(items[i], width, now, t.timeLayout, i == cursor, focused, fill)...)
 		}
-		lines = append(lines, "")
+		// A blank line after each Entry, but none under a header's rule.
+		if items[i].entry != nil {
+			lines = append(lines, "")
+		}
 	}
 	return stackList(t.above(), strings.Join(lines, "\n"), nil)
 }
