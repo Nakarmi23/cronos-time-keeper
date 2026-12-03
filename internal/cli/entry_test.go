@@ -39,6 +39,20 @@ func TestEntryAddJSON(t *testing.T) {
 	assertJSON(t, got, want)
 }
 
+func TestEntryAddTakesTheTwelveHourClock(t *testing.T) {
+	db := tempDB(t)
+
+	r := mustRunAt(t, db, at(0), "entry", "add", "--date", "2026-10-23", "--start", "2pm", "--end", "3:30pm", "--json")
+
+	got := decodeJSON[map[string]any](t, r.stdout)
+	if want := time.Date(2026, 10, 23, 14, 0, 0, 0, time.Local).UTC().Format(time.RFC3339); got["start"] != want {
+		t.Errorf("start = %v, want %v", got["start"], want)
+	}
+	if want := time.Date(2026, 10, 23, 15, 30, 0, 0, time.Local).UTC().Format(time.RFC3339); got["end"] != want {
+		t.Errorf("end = %v, want %v", got["end"], want)
+	}
+}
+
 func TestEntryAddWithDurationAndNoProject(t *testing.T) {
 	db := tempDB(t)
 
@@ -97,7 +111,7 @@ func TestEntryAddRefusals(t *testing.T) {
 		{[]string{"--start", "09:00", "--end", "10:00", "--duration", "1h"}, "end duration"},
 		{[]string{"--start", "10:00", "--end", "09:00"}, "before the start"},
 		{[]string{"--start", "13:00", "--duration", "2h"}, "future"},
-		{[]string{"--start", "9am", "--duration", "1h"}, "HH:MM"},
+		{[]string{"--start", "9xm", "--duration", "1h"}, "9:15 PM"},
 		{[]string{"--start", "09:00", "--duration", "1.5h"}, "1h30m"},
 		{[]string{"--start", "09:00", "--end", "+soon"}, "duration"},
 		{[]string{"--start", "09:00", "--duration", "1h", "--date", "tomorrow"}, "not a date"},

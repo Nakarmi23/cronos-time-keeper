@@ -1,6 +1,7 @@
 package timeinput_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -22,9 +23,42 @@ func TestTimeOfDay(t *testing.T) {
 			t.Errorf("TimeOfDay(%q) = %v, %v; want %v", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"", "9", "9am", "24:00", "12:60", "12:00:60", "1:2:3:4", "-1:00", "+1:00", "123:00"} {
+	for _, in := range []string{"", "9", "24:00", "12:60", "12:00:60", "1:2:3:4", "-1:00", "+1:00", "123:00"} {
 		if _, err := timeinput.TimeOfDay(in, now); err == nil {
 			t.Errorf("TimeOfDay(%q) accepted, want an error", in)
+		}
+	}
+}
+
+func TestTimeOfDayAcceptsTheTwelveHourClock(t *testing.T) {
+	at := func(h, m, s int) time.Time { return time.Date(2026, 10, 24, h, m, s, 0, time.Local) }
+	for in, want := range map[string]time.Time{
+		"9pm":        at(21, 0, 0),
+		"9:15pm":     at(21, 15, 0),
+		"9:15 PM":    at(21, 15, 0),
+		"9:15 pm":    at(21, 15, 0),
+		"9:15:30 PM": at(21, 15, 30),
+		"9:15 p.m.":  at(21, 15, 0),
+		"9:15 P.M.":  at(21, 15, 0),
+		"9:15am":     at(9, 15, 0),
+		" 09:15 Am ": at(9, 15, 0),
+		"12am":       at(0, 0, 0),
+		"12pm":       at(12, 0, 0),
+		"12:30am":    at(0, 30, 0),
+		"12:30 p.m.": at(12, 30, 0),
+		"3:00":       at(3, 0, 0),
+		"21:15:30":   at(21, 15, 30),
+	} {
+		if got, err := timeinput.TimeOfDay(in, now); err != nil || !got.Equal(want) {
+			t.Errorf("TimeOfDay(%q) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"13pm", "0am", "9p", "9:15 xm", "9:60pm", "pm", "9pmx", "9 :15pm", "9:15  pm", "21:00pm", "9.15pm"} {
+		_, err := timeinput.TimeOfDay(in, now)
+		if err == nil {
+			t.Errorf("TimeOfDay(%q) accepted, want an error", in)
+		} else if msg := err.Error(); !strings.Contains(msg, "HH:MM") || !strings.Contains(msg, "9:15 PM") {
+			t.Errorf("TimeOfDay(%q) error = %q, want it to show both HH:MM and 9:15 PM", in, msg)
 		}
 	}
 }

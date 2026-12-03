@@ -94,8 +94,9 @@ the Entry under the cursor with what it is worth.
   Entries may overlap: one that overlaps another is saved, with a warning
   naming the other by its date, in `date_format`, and its times.
 - **Dates and times** are typed as in `date_format`, as ISO, or as `today`
-  or `yesterday`; times as `HH:MM` or `HH:MM:SS`; and durations as `1h30m`,
-  `90m` or `1:30`. An end can also be `+1h30m` after the start.
+  or `yesterday`; times in 24h, as `HH:MM` or `HH:MM:SS`, or in 12h, as
+  `9pm` or `9:15 PM`; and durations as `1h30m`, `90m` or `1:30`. An end
+  can also be `+1h30m` after the start.
 - **Tracked time stays safe:** starting a Timer on an archived Project,
   or one whose Client is archived, is refused. Archiving a Project or
   Client while its Timer runs works, with a warning that the Timer keeps
