@@ -65,6 +65,29 @@ func TestConfigSetRejectsInvalidValueWithoutChangingIt(t *testing.T) {
 	}
 }
 
+func TestConfigSetTimeFormat(t *testing.T) {
+	db := tempDB(t)
+
+	for _, tc := range []struct{ value, want string }{{"12H", "12h"}, {" 24h ", "24h"}, {"12h", "12h"}} {
+		mustRun(t, db, "config", "set", "time_format", tc.value)
+		if got := strings.TrimSpace(mustRun(t, db, "config", "get", "time_format").stdout); got != tc.want {
+			t.Errorf("after set %q: time_format = %q, want %q", tc.value, got, tc.want)
+		}
+	}
+
+	for _, bad := range []string{"12", "ampm"} {
+		r := runCLIAt(t, db, "config", "set", "time_format", bad)
+		if r.code == 0 {
+			t.Errorf("set %q: exit 0, want non-zero", bad)
+		}
+		for _, want := range []string{bad, "24h", "12h"} {
+			if !strings.Contains(r.stderr, want) {
+				t.Errorf("set %q: stderr lacks %q:\n%s", bad, want, r.stderr)
+			}
+		}
+	}
+}
+
 func TestConfigDoesNotOpenDatabase(t *testing.T) {
 	r := runCLI(t, "config", "set", "week_start", "sunday")
 
@@ -86,7 +109,7 @@ func TestStartupWritesDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("config file not created on startup: %v", err)
 	}
-	for _, want := range []string{`default_currency = "USD"`, `date_format = "iso"`, `week_start = "monday"`} {
+	for _, want := range []string{`default_currency = "USD"`, `date_format = "iso"`, `week_start = "monday"`, `time_format = "24h"`} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("config file missing %s:\n%s", want, data)
 		}
@@ -98,10 +121,11 @@ func TestStartupKeepsExistingSettings(t *testing.T) {
 	mustRun(t, db, "config", "set", "week_start", "sunday")
 	mustRun(t, db, "config", "set", "date_format", "dmy")
 	mustRun(t, db, "config", "set", "default_currency", "NPR")
+	mustRun(t, db, "config", "set", "time_format", "12h")
 
 	mustRun(t, db, "client", "list")
 
-	for key, want := range map[string]string{"week_start": "sunday", "date_format": "dmy", "default_currency": "NPR"} {
+	for key, want := range map[string]string{"week_start": "sunday", "date_format": "dmy", "default_currency": "NPR", "time_format": "12h"} {
 		if got := strings.TrimSpace(mustRun(t, db, "config", "get", key).stdout); got != want {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
@@ -113,6 +137,7 @@ func TestHandWrittenInvalidValueFailsEveryCommand(t *testing.T) {
 		{`week_start = "funday"`, "week_start", "funday"},
 		{`date_format = "yyyy"`, "date_format", "yyyy"},
 		{`default_currency = "dollars"`, "default_currency", "dollars"},
+		{`time_format = "ampm"`, "time_format", "ampm"},
 	} {
 		db := tempDB(t)
 		writeConfig(t, db, tc.contents)
@@ -132,7 +157,11 @@ func TestHandWrittenInvalidValueFailsEveryCommand(t *testing.T) {
 
 func TestHandWrittenValuesAreNormalised(t *testing.T) {
 	db := tempDB(t)
-	writeConfig(t, db, "default_currency = \"npr\"\nweek_start = \"Sunday\"\n")
+	writeConfig(t, db, "default_currency = \"npr\"\nweek_start = \"Sunday\"\ntime_format = \" 12H \"\n")
+
+	if got := strings.TrimSpace(mustRun(t, db, "config", "get", "time_format").stdout); got != "12h" {
+		t.Errorf("time_format = %q, want 12h", got)
+	}
 
 	if got := strings.TrimSpace(mustRun(t, db, "config", "get", "default_currency").stdout); got != "NPR" {
 		t.Errorf("default_currency = %q, want NPR", got)

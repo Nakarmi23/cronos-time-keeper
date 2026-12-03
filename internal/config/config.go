@@ -29,6 +29,8 @@ type Config struct {
 	DateFormat string `toml:"date_format,omitempty"`
 	// WeekStart is the first day of the week, e.g. monday.
 	WeekStart string `toml:"week_start,omitempty"`
+	// TimeFormat is how times of day are shown: 24h or 12h.
+	TimeFormat string `toml:"time_format,omitempty"`
 }
 
 // key is one setting: where it lives in Config, how a typed value is checked
@@ -46,6 +48,7 @@ var keys = []key{
 	{"date_format", func(c *Config) *string { return &c.DateFormat }, oneOf("iso", "dmy", "mdy"), "iso"},
 	{"week_start", func(c *Config) *string { return &c.WeekStart },
 		oneOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), "monday"},
+	{"time_format", func(c *Config) *string { return &c.TimeFormat }, oneOf("24h", "12h"), "24h"},
 }
 
 // dateLayouts is the time.Format layout of each date_format.
@@ -67,10 +70,19 @@ type TimeLayout struct {
 	Second string
 }
 
-// TimeLayout returns the layouts times of day are shown in: a 24-hour
-// clock.
+// timeLayouts is the layouts of each time_format.
+var timeLayouts = map[string]TimeLayout{
+	"24h": {Minute: "15:04", Second: "15:04:05"},
+	"12h": {Minute: "3:04 PM", Second: "3:04:05 PM"},
+}
+
+// TimeLayout returns the layouts times of day are shown in, from the
+// time_format setting, a 24-hour clock when it is unset.
 func (c Config) TimeLayout() TimeLayout {
-	return TimeLayout{Minute: "15:04", Second: "15:04:05"}
+	if layout, ok := timeLayouts[c.TimeFormat]; ok {
+		return layout
+	}
+	return timeLayouts["24h"]
 }
 
 // FirstWeekday is the first day of the week, from the week_start setting,
