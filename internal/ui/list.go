@@ -23,6 +23,15 @@ type listRow struct {
 // in visual mode.
 const listGutter = 2
 
+// cursorBar is the bar beside the cursor's row or card: in the accent
+// colour in the focused pane, and dim in the others.
+func cursorBar(focused bool) string {
+	if focused {
+		return selectedStyle.Render("▌")
+	}
+	return dimStyle.Render("▌")
+}
+
 // narrowMark is set in the gutter beside the row narrowed to.
 const narrowMark = "▸"
 
@@ -31,13 +40,15 @@ const archivedMark = "◌ "
 
 // renderList lays out the rows from up to to, width columns wide, each
 // with its name on the left and its meta on the right edge, cut off with
-// an ellipsis when they don't both fit. It puts a bar beside the row at
-// cursor (or none, when it is negative) and fills it with fill, if the
-// terminal said what that is. It fills the rows selected in visual mode,
-// for which marked is true, with a + before them, sets the narrowMark beside the row narrowed to, and
+// an ellipsis when they don't both fit. It puts the cursorBar beside the
+// row at cursor (or none, when it is negative) and, in a focused pane,
+// draws that row in the accent colour, filled with fill, if the terminal
+// said what that is; without focus the row is drawn as any other. It
+// fills the rows selected in visual mode, for which marked is true, with
+// a + before them, sets the narrowMark beside the row narrowed to, and
 // dims archived rows. A rule is drawn above the row at ruleAt, when it is
 // in view and not the first row shown, to set the rows above it apart.
-func renderList(rows []listRow, from, to, width, cursor, ruleAt int, marked func(row int) bool, fill color.Color) string {
+func renderList(rows []listRow, from, to, width, cursor, ruleAt int, marked func(row int) bool, focused bool, fill color.Color) string {
 	cursorStyle, cursorMetaStyle := selectedStyle, dimStyle
 	if fill != nil {
 		cursorStyle, cursorMetaStyle = cursorStyle.Background(fill), cursorMetaStyle.Background(fill)
@@ -65,7 +76,7 @@ func renderList(rows []listRow, from, to, width, cursor, ruleAt int, marked func
 
 		bar := " "
 		if r == cursor {
-			bar = selectedStyle.Render("▌")
+			bar = cursorBar(focused)
 		}
 		mark := " "
 		if row.narrowedTo {
@@ -74,7 +85,7 @@ func renderList(rows []listRow, from, to, width, cursor, ruleAt int, marked func
 		switch {
 		case marked(r):
 			lines = append(lines, bar+markedStyle.Render("+"+name+gap+meta))
-		case r == cursor:
+		case r == cursor && focused:
 			if row.narrowedTo {
 				mark = cursorStyle.Render(narrowMark)
 			} else {
