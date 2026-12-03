@@ -81,9 +81,9 @@ func (m Model) detail(width, height int) string {
 }
 
 // formatTime is t where the user is: its date, as date_format says, and
-// its time to the minute on a 24-hour clock.
+// its time to the minute.
 func (m Model) formatTime(t time.Time) string {
-	return t.Local().Format(m.dateLayout + " 15:04")
+	return t.Local().Format(m.dateLayout + " " + m.timeLayout.Minute)
 }
 
 // status is the Status field of an item archived at archivedAt, or not
@@ -115,7 +115,7 @@ func (m Model) entryCard(e service.Entry) detailCard {
 	start := e.Start.Local()
 	end := "running"
 	if e.End != nil {
-		end = clockText(e.End.Local())
+		end = timeText(e.End.Local(), m.timeLayout)
 		if !startDay(e).Equal(startDay(service.Entry{Start: *e.End})) {
 			end += " on " + e.End.Local().Format("Mon "+m.dateLayout)
 		}
@@ -132,7 +132,7 @@ func (m Model) entryCard(e service.Entry) detailCard {
 	}
 	fields = append(fields,
 		field{label: "Date", value: start.Format("Mon " + m.dateLayout)},
-		field{label: "Start", value: clockText(start)},
+		field{label: "Start", value: timeText(start, m.timeLayout)},
 		field{label: "End", value: end},
 		// What it is worth before how, so a short pane cuts off the Rate.
 		field{label: "Duration", value: formatElapsed(e.Duration(now))},

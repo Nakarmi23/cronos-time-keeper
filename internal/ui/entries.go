@@ -13,6 +13,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/timeinput"
 )
@@ -22,8 +23,9 @@ import (
 // pinned above them. Its cursor is only ever on an Entry, never a header.
 type entriesPane struct {
 	svc        *service.Service
-	dateLayout string       // how a day's header shows its date, from date_format
-	weekStart  time.Weekday // the first day of the week, for the week's total
+	dateLayout string            // how a day's header shows its date, from date_format
+	timeLayout config.TimeLayout // how an Entry's times are shown
+	weekStart  time.Weekday      // the first day of the week, for the week's total
 	// now is the time, which the root model sets, for reading the dates
 	// and times typed into the form.
 	now func() time.Time
@@ -288,7 +290,7 @@ func (t entriesPane) Update(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 		return t.openForm(&selected)
 	case key.Matches(press, keys.del) && hasSelection:
 		e.ask = &confirmDialog{
-			question: fmt.Sprintf("Delete %s permanently?", entrySummary(selected, t.dateLayout)),
+			question: fmt.Sprintf("Delete %s permanently?", entrySummary(selected, t.dateLayout, t.timeLayout)),
 			action:   "Delete",
 			yes:      deleteEntryMsg{entry: selected, confirmed: true},
 			no:       deleteEntryMsg{entry: selected},
@@ -374,12 +376,12 @@ func (t *entriesPane) flipBillableAll(es []service.Entry) effects {
 	var outcome bulkOutcome
 	for _, e := range es {
 		if e.Project == nil {
-			outcome.fail("Skipped %s: an Entry with no Project is never Billable.", entryLabel(e))
+			outcome.fail("Skipped %s: an Entry with no Project is never Billable.", t.entryLabel(e))
 			continue
 		}
 		billable := !e.Billable
 		if _, _, err := t.svc.UpdateEntry(context.Background(), e.ID, service.EntryChanges{Billable: &billable}); err != nil {
-			outcome.fail("Can't flip Billable on %s: %v", entryLabel(e), err)
+			outcome.fail("Can't flip Billable on %s: %v", t.entryLabel(e), err)
 			continue
 		}
 		outcome.done++
@@ -397,7 +399,7 @@ func (t *entriesPane) moveAll(es []service.Entry, p *service.Project) effects {
 	var outcome bulkOutcome
 	for _, e := range es {
 		if _, _, err := t.svc.UpdateEntry(context.Background(), e.ID, service.EntryChanges{ProjectID: &id}); err != nil {
-			outcome.fail("Can't move %s: %v", entryLabel(e), err)
+			outcome.fail("Can't move %s: %v", t.entryLabel(e), err)
 			continue
 		}
 		outcome.done++
@@ -415,7 +417,7 @@ func (t *entriesPane) deleteAll(msg deleteEntriesMsg) effects {
 	var outcome bulkOutcome
 	for _, e := range msg.entries {
 		if _, err := t.svc.DeleteEntry(context.Background(), e.ID); err != nil {
-			outcome.fail("Can't delete %s: %v", entryLabel(e), err)
+			outcome.fail("Can't delete %s: %v", t.entryLabel(e), err)
 			continue
 		}
 		outcome.done++
@@ -457,7 +459,7 @@ func (t entriesPane) openForm(e *service.Entry) (entriesPane, tea.Cmd, effects) 
 		chosen = e.Project
 	}
 	var cmd tea.Cmd
-	t.form, cmd = newEntryForm(e, newProjectPicker(projects, chosen), t.dateLayout, t.now())
+	t.form, cmd = newEntryForm(e, newProjectPicker(projects, chosen), t.dateLayout, t.timeLayout, t.now())
 	t.mode = editing
 	return t, cmd, effects{}
 }
@@ -540,7 +542,7 @@ func (t entriesPane) commit() (entriesPane, tea.Cmd, effects) {
 		return t, cmd, effects{}
 	}
 	t.mode = browsing
-	e := messageEffects(fmt.Sprintf("%s %s.", done, entryLabel(saved)), messageInfo)
+	e := messageEffects(fmt.Sprintf("%s %s.", done, t.entryLabel(saved)), messageInfo)
 	e.wrote = wroteEntries
 	e.noteErr(t.reload(saved.ID))
 	return t, nil, e
@@ -557,7 +559,7 @@ func (t *entriesPane) delete(msg deleteEntryMsg) effects {
 	if err != nil {
 		return messageEffects("Can't delete: "+err.Error(), messageError)
 	}
-	e := messageEffects(fmt.Sprintf("Deleted %s.", entryLabel(deleted)), messageInfo)
+	e := messageEffects(fmt.Sprintf("Deleted %s.", t.entryLabel(deleted)), messageInfo)
 	e.wrote = wroteEntries
 	e.noteErr(t.reload(0))
 	t.scroll.moveTo(at)
@@ -568,18 +570,18 @@ func (t *entriesPane) delete(msg deleteEntryMsg) effects {
 // entryLabel names an Entry in Messages: by its Description, as in
 // `"Fix login bug"`, or else by its Project and start, as in
 // `the Entry on Acme › Site at 14:00`.
-func entryLabel(e service.Entry) string {
+func (t entriesPane) entryLabel(e service.Entry) string {
 	if e.Description != "" {
 		return fmt.Sprintf("%q", e.Description)
 	}
-	return fmt.Sprintf("the Entry on %s at %s", timerProject(e), e.Start.Local().Format("15:04"))
+	return fmt.Sprintf("the Entry on %s at %s", timerProject(e), e.Start.Local().Format(t.timeLayout.Minute))
 }
 
 // entrySummary describes an Entry fully enough to be sure which it is, as
 // in `"Review PR" on Acme › Site, Tue 2026-10-27 14:00 – 15:30`, with its
-// date in layout, or for the Timer, as in
+// date in layout and its times in timeLayout, or for the Timer, as in
 // `the running Timer "Fix login bug" on No Project, since 08:45`.
-func entrySummary(e service.Entry, layout string) string {
+func entrySummary(e service.Entry, layout string, timeLayout config.TimeLayout) string {
 	name := "the Entry"
 	if e.Description != "" {
 		name = fmt.Sprintf("%q", e.Description)
@@ -591,14 +593,14 @@ func entrySummary(e service.Entry, layout string) string {
 		} else {
 			name = "the running Timer"
 		}
-		return fmt.Sprintf("%s on %s, since %s", name, timerProject(e), start.Format("15:04"))
+		return fmt.Sprintf("%s on %s, since %s", name, timerProject(e), start.Format(timeLayout.Minute))
 	}
 	end := e.End.Local()
-	ends := end.Format("15:04")
+	ends := end.Format(timeLayout.Minute)
 	if y, m, d := end.Date(); y != start.Year() || m != start.Month() || d != start.Day() {
-		ends = end.Format("Mon " + layout + " 15:04")
+		ends = end.Format("Mon " + layout + " " + timeLayout.Minute)
 	}
-	return fmt.Sprintf("%s on %s, %s – %s", name, timerProject(e), start.Format("Mon "+layout+" 15:04"), ends)
+	return fmt.Sprintf("%s on %s, %s – %s", name, timerProject(e), start.Format("Mon "+layout+" "+timeLayout.Minute), ends)
 }
 
 // rowIDs is the ID of each item's Entry, or 0 for a day's header, which
@@ -904,9 +906,9 @@ func (t entriesPane) View(width int, now time.Time, focused bool, fill color.Col
 			lines = append(lines, t.headerItem(items[i], width, now)...)
 		// They stay marked while the move popup picks where they go.
 		case (t.mode == selecting || t.move != nil) && t.selection.has(ids, i, t.scroll.cursor):
-			lines = append(lines, markedCard(items[i], width, now, i == cursor, focused)...)
+			lines = append(lines, markedCard(items[i], width, now, t.timeLayout, i == cursor, focused)...)
 		default:
-			lines = append(lines, entryCard(items[i], width, now, i == cursor, focused, fill)...)
+			lines = append(lines, entryCard(items[i], width, now, t.timeLayout, i == cursor, focused, fill)...)
 		}
 		lines = append(lines, "")
 	}
@@ -955,7 +957,7 @@ func (t entriesPane) headerItem(l entryItem, width int, now time.Time) []string 
 // marked with ● and runs until now. The cursor's card has the cursor's
 // bar and, while the pane is focused, is filled with fill; without focus
 // its bar is dim and the card drawn as any other.
-func entryCard(l entryItem, width int, now time.Time, cursor, focused bool, fill color.Color) []string {
+func entryCard(l entryItem, width int, now time.Time, timeLayout config.TimeLayout, cursor, focused bool, fill color.Color) []string {
 	e := *l.entry
 	base, nameStyle, metaStyle, bar := lipgloss.NewStyle(), lipgloss.NewStyle(), dimStyle, dimStyle.Render("┃")
 	switch {
@@ -980,9 +982,9 @@ func entryCard(l entryItem, width int, now time.Time, cursor, focused bool, fill
 
 	end := "now"
 	if e.End != nil {
-		end = e.End.Local().Format("15:04")
+		end = e.End.Local().Format(timeLayout.Minute)
 	}
-	details := metaStyle.Render(timerProject(e) + " · " + e.Start.Local().Format("15:04") + " – " + end)
+	details := metaStyle.Render(timerProject(e) + " · " + e.Start.Local().Format(timeLayout.Minute) + " – " + end)
 	if e.Billable {
 		details += metaStyle.Render(" · ") + successStyle.Inherit(base).Render("$ billable")
 	}
@@ -999,8 +1001,8 @@ func entryCard(l entryItem, width int, now time.Time, cursor, focused bool, fill
 // selected in visual mode: filled in, with a + before it, as the other
 // lists mark a row, keeping the cursor's bar, dim without focus, when it
 // is on it.
-func markedCard(l entryItem, width int, now time.Time, cursor, focused bool) []string {
-	plain := entryCard(l, width, now, false, focused, nil)
+func markedCard(l entryItem, width int, now time.Time, timeLayout config.TimeLayout, cursor, focused bool) []string {
+	plain := entryCard(l, width, now, timeLayout, false, focused, nil)
 	bar := dimStyle.Render("┃")
 	if cursor {
 		bar = cursorBar(focused)

@@ -176,16 +176,16 @@ those on Personal Projects, and --no-project those with no Project, which
 				_, err := fmt.Fprintln(out, "No entries. Start the Timer with: cronos start, or log time with: cronos entry add")
 				return err
 			}
-			layout := a.cfg.DateLayout()
+			layout, timeLayout := a.cfg.DateLayout(), a.cfg.TimeLayout().Minute
 			tw := newTable(out)
 			fmt.Fprintln(tw, "ID\tDATE\tSTART\tEND\tDURATION\tDESCRIPTION\tPROJECT\tCLIENT\tBILLABLE")
 			for _, e := range entries {
 				start, end := e.Start.Local(), "running"
 				if e.End != nil {
-					end = e.End.Local().Format("15:04")
+					end = e.End.Local().Format(timeLayout)
 				}
 				fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-					e.ID, start.Format(layout), start.Format("15:04"), end, formatDuration(e.Duration(now)),
+					e.ID, start.Format(layout), start.Format(timeLayout), end, formatDuration(e.Duration(now)),
 					orEmpty(e.Description), entryProjectCell(e), entryClientCell(e), yesNo(e.Billable))
 			}
 			return tw.Flush()

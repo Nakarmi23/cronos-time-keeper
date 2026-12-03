@@ -58,9 +58,10 @@ var modeNames = [...]string{"NORMAL", "VISUAL", "FILTER", "INSERT", "COMMAND"}
 type Model struct {
 	width        int
 	height       int
-	cfg          config.Config // the settings in use, which :set changes
-	configPath   string        // the config file :set saves to
-	dateLayout   string        // how dates are shown, from date_format
+	cfg          config.Config     // the settings in use, which :set changes
+	configPath   string            // the config file :set saves to
+	dateLayout   string            // how dates are shown, from date_format
+	timeLayout   config.TimeLayout // how times of day are shown
 	focus        pane
 	lastLeft     pane             // the left column's pane last focused, for h
 	lastRight    pane             // the right column's pane last focused, for l
@@ -114,12 +115,14 @@ func New(svc *service.Service, cfg config.Config, configPath string) Model {
 }
 
 // applyConfig puts the settings in cfg to use, for the items added and
-// the dates shown from now on.
+// the dates and times shown from now on.
 func (m *Model) applyConfig() {
 	m.dateLayout = m.cfg.DateLayout()
+	m.timeLayout = m.cfg.TimeLayout()
 	m.track.clients.defaultCurrency = m.cfg.DefaultCurrency
 	m.track.projects.defaultCurrency = m.cfg.DefaultCurrency
 	m.track.entries.dateLayout = m.dateLayout
+	m.track.entries.timeLayout = m.timeLayout
 	m.track.entries.weekStart = m.cfg.FirstWeekday()
 }
 

@@ -9,6 +9,8 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 )
 
 // messagesPane shows the session's messageHistory, newest at the bottom. It
@@ -63,7 +65,7 @@ var messageMarks = [...]struct {
 // header, dim, or highlighted for the batch whose id is highlighted, then
 // one line for each Message, marked and coloured by its kind and
 // word-wrapped under its first line.
-func renderHistory(h messageHistory, width int, dateLayout string, highlighted int) []messageLine {
+func renderHistory(h messageHistory, width int, dateLayout string, timeLayout config.TimeLayout, highlighted int) []messageLine {
 	var lines []messageLine
 	var before time.Time
 	for _, b := range h.batches {
@@ -72,7 +74,7 @@ func renderHistory(h messageHistory, width int, dateLayout string, highlighted i
 		if b.id == highlighted {
 			style = highlightStyle
 		}
-		lines = append(lines, messageLine{style.Render(batchHeader(b, before, dateLayout)), header, b.first})
+		lines = append(lines, messageLine{style.Render(batchHeader(b, before, dateLayout, timeLayout)), header, b.first})
 		before = b.at
 		for i, msg := range b.messages {
 			mark := messageMarks[msg.kind]
@@ -93,10 +95,11 @@ func renderHistory(h messageHistory, width int, dateLayout string, highlighted i
 
 // batchHeader is the line above b's Messages, after a batch delivered at
 // before, or the zero time for the first: b's time, its date too, laid
-// out as dateLayout, when the day has changed since before, and ×N when
-// it was delivered N times in a row.
-func batchHeader(b messageBatch, before time.Time, dateLayout string) string {
-	header := b.at.Format("15:04:05")
+// out as dateLayout, when the day has changed since before, its time to
+// the second in timeLayout, and ×N when it was delivered N times in a
+// row.
+func batchHeader(b messageBatch, before time.Time, dateLayout string, timeLayout config.TimeLayout) string {
+	header := b.at.Format(timeLayout.Second)
 	if !before.IsZero() && !sameDay(before, b.at) {
 		header = b.at.Format(dateLayout) + " " + header
 	}

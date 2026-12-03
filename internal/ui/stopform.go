@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
@@ -19,18 +20,20 @@ import (
 // checking the Description to the service.
 type stopForm struct {
 	timer       service.Entry
-	end         time.Time // when S was pressed, where the Timer stops
+	end         time.Time         // when S was pressed, where the Timer stops
+	timeLayout  config.TimeLayout // how the Timer's times are shown
 	description textinput.Model
 	err         string // why the last try to stop failed
 }
 
-// newStopForm opens the popup to stop timer at end.
-func newStopForm(timer service.Entry, end time.Time) (stopForm, tea.Cmd) {
+// newStopForm opens the popup to stop timer at end, showing its times in
+// timeLayout.
+func newStopForm(timer service.Entry, end time.Time, timeLayout config.TimeLayout) (stopForm, tea.Cmd) {
 	in := textinput.New()
 	in.Prompt = ""
 	in.Placeholder = "what you did, e.g. Fix login bug"
 	in.SetWidth(40)
-	f := stopForm{timer: timer, end: end, description: in}
+	f := stopForm{timer: timer, end: end, timeLayout: timeLayout, description: in}
 	return f, f.description.Focus()
 }
 
@@ -65,7 +68,7 @@ func (f stopForm) help() []key.Binding {
 func (f stopForm) View() string {
 	t := f.timer
 	summary := successStyle.Render("●") + " " + headerStyle.Render(formatElapsed(t.Duration(f.end))) +
-		dimStyle.Render(" · "+timerProject(t)+" · "+t.Start.Local().Format("15:04")+" – "+f.end.Local().Format("15:04"))
+		dimStyle.Render(" · "+timerProject(t)+" · "+t.Start.Local().Format(f.timeLayout.Minute)+" – "+f.end.Local().Format(f.timeLayout.Minute))
 	lines := []string{
 		headerStyle.Render("Stop Timer"), "",
 		summary,
