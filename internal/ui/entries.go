@@ -676,13 +676,19 @@ func (t *entriesPane) snap(items []entryItem, dir int) {
 			if items[i].entry != nil {
 				t.scroll.cursor = i
 				t.scroll.fit(len(items), t.scroll.height)
-				if above := t.scroll.cursor - 1; above >= 0 && items[above].entry == nil &&
-					t.scroll.offset > above && t.scroll.height > 1 {
-					t.scroll.offset = above
-				}
+				t.showHeader(items)
 				return
 			}
 		}
+	}
+}
+
+// showHeader scrolls the header of the cursor's day into view when it is
+// just above the window and the window has room for it too.
+func (t *entriesPane) showHeader(items []entryItem) {
+	if above := t.scroll.cursor - 1; above >= 0 && above < len(items) && items[above].entry == nil &&
+		t.scroll.offset > above && t.scroll.height > 1 {
+		t.scroll.offset = above
 	}
 }
 
@@ -693,11 +699,16 @@ func (t *entriesPane) fit(height int) {
 }
 
 // fitTo scrolls items into a window height items tall, keeping the
-// cursor on an Entry.
+// cursor on an Entry. A window that grew shows the header of the
+// cursor's day, which one too short for it left out: as the pane opens
+// before the terminal's size is known, the first day's header.
 func (t *entriesPane) fitTo(items []entryItem, height int) {
+	grew := height > t.scroll.height
 	t.scroll.fit(len(items), height)
 	if c := t.scroll.cursor; c < len(items) && items[c].entry == nil {
 		t.snap(items, 1)
+	} else if grew {
+		t.showHeader(items)
 	}
 }
 
