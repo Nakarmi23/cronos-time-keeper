@@ -213,6 +213,11 @@ func (p messagesPane) View(lines []messageLine, width int) string {
 	return strings.Join(shown, "\n")
 }
 
+// bar is the pane's scrollbar over the lines it last fit.
+func (p messagesPane) bar() scrollbar {
+	return scrollbar{p.offset, p.lastInView(len(p.lines)) - p.offset, len(p.lines)}
+}
+
 // footer is "↓ N new" while unseen Messages are below the window, and the
 // window's last line out of all of them otherwise, as in "40 of 52".
 func (p messagesPane) footer(unseen int) string {

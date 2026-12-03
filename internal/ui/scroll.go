@@ -118,6 +118,12 @@ func (s scroller) window(count int) (from, to int) {
 	return min(s.offset, count), min(s.offset+s.height, count)
 }
 
+// bar is the pane's scrollbar over count rows.
+func (s scroller) bar(count int) scrollbar {
+	from, to := s.window(count)
+	return scrollbar{from, to - from, count}
+}
+
 // position is the footer for a list of count rows, such as "12 of 240",
 // or nothing when the list is empty.
 func (s scroller) position(count int) string {

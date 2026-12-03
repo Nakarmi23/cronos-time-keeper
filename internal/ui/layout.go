@@ -214,19 +214,20 @@ func (m Model) screen() string {
 		title   string
 		footer  string
 		focused bool
+		bar     scrollbar
 		content func(width, height int) string
 	}{
-		{l.clients, "[1] Clients", m.track.clients.position(), m.focus == clientsPaneID,
+		{l.clients, "[1] Clients", m.track.clients.position(), m.focus == clientsPaneID, m.track.clients.bar(),
 			func(width, _ int) string { return m.track.clients.View(width, m.stripColor) }},
-		{l.projects, m.track.projects.narrowing.breadcrumb("[2] Projects"), m.track.projects.position(), m.focus == projectsPaneID,
+		{l.projects, m.track.projects.narrowing.breadcrumb("[2] Projects"), m.track.projects.position(), m.focus == projectsPaneID, m.track.projects.bar(),
 			func(width, _ int) string { return m.track.projects.View(width, m.stripColor) }},
-		{l.entries, m.track.entries.title(m.now()), m.track.entries.position(), m.focus == entriesPaneID,
+		{l.entries, m.track.entries.title(m.now()), m.track.entries.position(), m.focus == entriesPaneID, m.track.entries.bar(),
 			func(width, _ int) string { return m.track.entries.View(width, m.now(), m.stripColor) }},
-		{l.detail, "Detail", "", false, m.detail},
-		{l.messages, "[4] Messages", m.messagesPane.footer(m.history.unseen()), m.focus == messagesPaneID,
+		{l.detail, "Detail", "", false, scrollbar{}, m.detail},
+		{l.messages, "[4] Messages", m.messagesPane.footer(m.history.unseen()), m.focus == messagesPaneID, m.messagesPane.bar(),
 			func(width, _ int) string { return m.messagesPane.View(m.historyLines(width), width) }},
 	} {
-		if pane := p.box.render(p.title, p.footer, p.focused, p.content); pane != "" {
+		if pane := p.box.render(p.title, p.footer, p.focused, p.bar, p.content); pane != "" {
 			layers = append(layers, lipgloss.NewLayer(pane).X(p.box.x).Y(p.box.y))
 		}
 	}
@@ -234,9 +235,9 @@ func (m Model) screen() string {
 }
 
 // render draws a pane in b with content, which is only asked for when the
-// pane is tall enough to show it, as wide and tall as its text can be. It
-// is "" when b is not shown.
-func (b box) render(title, footer string, focused bool, content func(width, height int) string) string {
+// pane is tall enough to show it, as wide and tall as its text can be, and
+// bar's thumb. It is "" when b is not shown.
+func (b box) render(title, footer string, focused bool, bar scrollbar, content func(width, height int) string) string {
 	if b.height < 1 {
 		return ""
 	}
@@ -244,7 +245,7 @@ func (b box) render(title, footer string, focused bool, content func(width, heig
 	if b.height > 1 { // not collapsed
 		text = content(paneTextWidth(b.width), paneTextHeight(b.height))
 	}
-	return renderPane(title, footer, text, b.width, b.height, focused)
+	return renderPane(title, footer, text, b.width, b.height, focused, bar)
 }
 
 // tooSmallView is the whole screen while the terminal is too small for
