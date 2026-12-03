@@ -50,11 +50,14 @@ type clientsPane struct {
 	hasArchived  bool // whether any Client is archived, when none are shown
 	// narrowed is whether Projects or Entries is narrowed, a read-only
 	// copy only trackData writes.
-	narrowed  bool
-	search    textinput.Model
-	scroll    scroller  // the cursor, an index into rows(), and the rows in view
-	selection selection // the rows picked while selecting
-	form      clientForm
+	narrowed bool
+	// projectsNarrowing is what Projects is narrowed to, whose row is
+	// marked, a read-only copy only trackData writes.
+	projectsNarrowing narrowing
+	search            textinput.Model
+	scroll            scroller  // the cursor, an index into rows(), and the rows in view
+	selection         selection // the rows picked while selecting
+	form              clientForm
 }
 
 // deleteClientMsg answers the question whether to delete client.
@@ -658,12 +661,17 @@ func (t clientsPane) ruleAt() int {
 	return pinnedRows
 }
 
-// list renders the pinned rows, then the visible Clients, one per row, with the selected one marked and archived ones
-// dimmed.
+// list renders the pinned rows, then the visible Clients, one per row,
+// with the row Projects is narrowed to marked and archived ones dimmed.
 func (t clientsPane) list(width int, fill color.Color) string {
-	rows := []listRow{{name: "All"}, {name: "Personal"}}
+	n := t.projectsNarrowing
+	rows := []listRow{
+		{name: "All", narrowedTo: !n.on()},
+		{name: "Personal", narrowedTo: n.to == narrowPersonal},
+	}
 	for _, c := range t.visible() {
-		rows = append(rows, listRow{name: c.Name, archived: c.Archived()})
+		rows = append(rows, listRow{name: c.Name, archived: c.Archived(),
+			narrowedTo: n.to == narrowClient && n.client.ID == c.ID})
 	}
 	cursor := t.scroll.cursor
 	if t.mode == searching {

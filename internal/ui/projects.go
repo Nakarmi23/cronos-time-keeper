@@ -21,10 +21,13 @@ type projectsPane struct {
 	svc             *service.Service
 	defaultCurrency string
 
-	mode         listMode
-	projects     []service.Project // as loaded, before the narrowing and search
-	narrowing    narrowing
-	showArchived bool
+	mode      listMode
+	projects  []service.Project // as loaded, before the narrowing and search
+	narrowing narrowing
+	// entriesNarrowing is what Entries is narrowed to, whose Project or No
+	// Project row is marked, a read-only copy only trackData writes.
+	entriesNarrowing narrowing
+	showArchived     bool
 	// archivedForNarrowing is whether archived Projects were shown only for
 	// a narrowing to an archived Client, so are hidden again when it ends.
 	archivedForNarrowing bool
@@ -681,19 +684,21 @@ func (t projectsPane) empty() string {
 }
 
 // list renders any No Project row, then the visible Projects with their
-// Client (or Personal), one per row, with the selected one marked and
-// archived ones dimmed.
+// Client (or Personal), one per row, with the row Entries is narrowed to
+// marked and archived ones dimmed.
 func (t projectsPane) list(width int, fill color.Color) string {
+	n := t.entriesNarrowing
 	var rows []listRow
 	if t.pinnedRows() > 0 {
-		rows = append(rows, listRow{name: noProjectChoice})
+		rows = append(rows, listRow{name: noProjectChoice, narrowedTo: n.to == narrowNoProject})
 	}
 	for _, p := range t.visible() {
 		client := "Personal"
 		if !p.Personal() {
 			client = p.Client.Name
 		}
-		rows = append(rows, listRow{name: p.Name, meta: client, archived: p.Archived()})
+		rows = append(rows, listRow{name: p.Name, meta: client, archived: p.Archived(),
+			narrowedTo: n.project != nil && n.project.ID == p.ID})
 	}
 	cursor := t.scroll.cursor
 	if t.mode == searching {
