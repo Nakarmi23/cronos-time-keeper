@@ -213,6 +213,7 @@ the Entry under the cursor with what it is worth.
   With no row selected it sums up what is listed (for Entries, how many
   and their total time), and with Messages focused it gives a hint, so it
   is never blank.
+  Each pane keeps a blank line between its title and its content.
   Lists scroll inside their pane with vim motions and show the cursor's
   position, and the cursor's row has a bar beside it and is faintly
   filled. The focused pane has a bright border and the others are dim,

@@ -31,7 +31,8 @@ func (u *tui) paneLines(title string) []string {
 			right++
 		}
 		var text []string
-		for _, inner := range lines[row+1:] {
+		// Past the title and the blank line under it.
+		for _, inner := range lines[row+2:] {
 			r := []rune(inner)
 			if right >= len(r) || r[left] == '╰' {
 				break
@@ -246,15 +247,15 @@ func TestMessagesScrollsLikeAPager(t *testing.T) {
 	u.assertMessagesFooter("39 of 40")
 	u.press("g", "g")
 	u.assertMessages("10:00:00")
-	u.assertMessagesFooter("11 of 40")
+	u.assertMessagesFooter("10 of 40")
 	u.press("ctrl+d")
-	u.assertMessagesFooter("16 of 40")
+	u.assertMessagesFooter("15 of 40")
 	u.press("ctrl+f")
-	u.assertMessagesFooter("27 of 40")
+	u.assertMessagesFooter("25 of 40")
 	u.press("ctrl+b", "ctrl+u")
-	u.assertMessagesFooter("11 of 40")
+	u.assertMessagesFooter("10 of 40")
 	u.press("j")
-	u.assertMessagesFooter("12 of 40")
+	u.assertMessagesFooter("11 of 40")
 	u.press("G")
 	u.assertMessagesFooter("40 of 40")
 
@@ -474,7 +475,7 @@ func TestMessagesKeepsOnlyTheNewest500(t *testing.T) {
 
 	u.assertMessages("10:00:01", "✓ Set default_currency to EUR.")
 	u.assertMessagesHide("10:00:00")
-	u.assertMessagesFooter("11 of 1000")
+	u.assertMessagesFooter("10 of 1000")
 	u.press("G")
 	u.assertMessages("10:08:20", "✓ Set default_currency to USD.")
 

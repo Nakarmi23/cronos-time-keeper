@@ -8,8 +8,9 @@ import (
 )
 
 // renderPane draws content in a rounded box of the given size, with title
-// set into the top border and footer, if any, into the bottom one, or, one
-// line tall, collapses it to a rule with the title set into it. The
+// set into the top border and footer, if any, into the bottom one, and a
+// blank line of padding between the title and the content, or, one line
+// tall, collapses it to a rule with the title set into it. The
 // focused pane's border is in the accent colour and the others are dim.
 // Lines too wide for the box are cut off with an ellipsis, so prose should
 // be wrapped to paneTextWidth first, and content too tall for the box is
@@ -47,7 +48,7 @@ func renderPane(title, footer, content string, width, height int, focused bool) 
 	rows := []string{top}
 	for i := range height - 2 {
 		line := ""
-		if i < len(lines) {
+		if i -= paneTopPadding; i >= 0 && i < len(lines) {
 			line = ansi.Truncate(lines[i], textWidth, "…")
 		}
 		rows = append(rows, left+" "+line+strings.Repeat(" ", max(textWidth-lipgloss.Width(line), 0))+" "+right)
@@ -66,8 +67,12 @@ func wrap(text string, width int) string {
 	return ansi.Wrap(text, width, "")
 }
 
+// paneTopPadding is how many blank lines a pane keeps between its title
+// and its content, so the first row doesn't crowd the title.
+const paneTopPadding = 1
+
 // paneTextHeight is how many lines of content fit in a pane height lines
-// tall: inside its top and bottom borders.
+// tall: inside its top and bottom borders, below its padding.
 func paneTextHeight(height int) int {
-	return max(height-2, 0)
+	return max(height-2-paneTopPadding, 0)
 }

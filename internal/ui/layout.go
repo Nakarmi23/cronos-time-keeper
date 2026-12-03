@@ -66,9 +66,9 @@ func (b box) contains(x, y int) bool {
 }
 
 // contentLine is the line of b's content at screen line y, if it is
-// inside b's borders: never in a collapsed pane.
+// inside b's borders, below its padding: never in a collapsed pane.
 func (b box) contentLine(y int) (int, bool) {
-	line := y - b.y - 1
+	line := y - b.y - 1 - paneTopPadding
 	return line, line >= 0 && line < paneTextHeight(b.height)
 }
 
