@@ -98,3 +98,17 @@ func TestNoScrollbarShowsWhenEverythingFits(t *testing.T) {
 		t.Errorf("the thumb covers rows %d to %d with every Entry in view", from, to)
 	}
 }
+
+func TestTheEntryAfterTheWindowIsCutOffAtTheBottom(t *testing.T) {
+	svc, c := entriesFixture(t)
+	// Entries has room for three items and the first line of a fourth.
+	u := startTUI(t, svc, c).resize(120, 22).press("3")
+
+	u.assertCursorOn("(no description)", "1 of 4")
+	u.assertShows("Review PR")
+	u.assertHides("14:00 – 15:30")
+
+	// Clicking it scrolls it into view.
+	u.click("Review PR")
+	u.assertCursorOn("Review PR", "2 of 4")
+}
