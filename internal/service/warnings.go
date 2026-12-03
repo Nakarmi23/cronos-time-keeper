@@ -8,4 +8,17 @@ package service
 // before a change is made, so it can be confirmed first.
 type Warning struct {
 	Message string
+	// Overlaps is the other Entry an overlap warning is about, so an
+	// adapter can name it in the user's formats; nil for other warnings.
+	Overlaps *Entry
+}
+
+// Text is the warning to show, with any Entry it names dated in
+// dateLayout and its times in minuteLayout, or secondLayout when either
+// time has seconds.
+func (w Warning) Text(dateLayout, minuteLayout, secondLayout string) string {
+	if w.Overlaps == nil {
+		return w.Message
+	}
+	return "Overlaps " + w.Overlaps.label(dateLayout, minuteLayout, secondLayout)
 }

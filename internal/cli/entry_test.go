@@ -148,6 +148,18 @@ func TestEntryOverlapWarnsOnAddAndEdit(t *testing.T) {
 	}
 }
 
+func TestEntryOverlapWarningUsesDateFormat(t *testing.T) {
+	db := tempDB(t)
+	mustRun(t, db, "config", "set", "date_format", "dmy")
+	mustRunAt(t, db, at(0), "entry", "add", "-d", "morning", "--start", "09:00", "--end", "11:00")
+
+	add := mustRunAt(t, db, at(0), "entry", "add", "--start", "10:00", "--end", "12:00")
+
+	if !strings.Contains(add.stderr, `entry 1 "morning", 24/10/2026 09:00–11:00`) {
+		t.Errorf("stderr = %q, want the overlapped Entry's date in date_format", add.stderr)
+	}
+}
+
 // listFixture is a database with Entries spread over two weeks, fixed at
 // at(0), Saturday 24 October 2026: "site" and "shop" on Acme's Projects,
 // "blog" on a Personal Project and "loose" with no Project.

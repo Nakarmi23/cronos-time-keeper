@@ -508,7 +508,7 @@ func (t entriesPane) save() (entriesPane, tea.Cmd, effects) {
 		return t, cmd, effects{}
 	}
 	if len(warnings) > 0 {
-		return t, nil, effects{ask: warningsDialog(warnings, saveEntryMsg{confirmed: true}, saveEntryMsg{})}
+		return t, nil, effects{ask: warningsDialog(warnings, t.dateLayout, t.timeLayout, saveEntryMsg{confirmed: true}, saveEntryMsg{})}
 	}
 	return t.commit()
 }

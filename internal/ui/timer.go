@@ -247,7 +247,7 @@ func (m Model) logStarted(started service.Started, warnings []service.Warning) M
 		})
 	}
 	m.messages = append(m.messages, message{fmt.Sprintf("Started %s.", timerLabel(started.Timer)), messageInfo})
-	m.messages = append(m.messages, warningMessages(warnings)...)
+	m.messages = append(m.messages, warningMessages(warnings, m.dateLayout, m.timeLayout)...)
 	m.loadTimer()
 	m.messages = noteErr(m.messages, m.track.entries.reload(started.Timer.ID))
 	return m

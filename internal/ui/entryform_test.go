@@ -214,6 +214,14 @@ func TestOverlapsWarnBeforeSavingWithCancelAndContinue(t *testing.T) {
 	u.entry("Overlap")
 }
 
+func TestOverlapWarningUsesDateFormat(t *testing.T) {
+	svc, c := entriesFixture(t)
+	u := startTUI(t, svc, c).command("set date_format dmy").press("3", "n")
+	u.typeText("Overlap").press("tab", "tab", "tab").typeText("07:45").press("tab").typeText("08:15").press("enter")
+
+	u.assertShows("Warning", "Overlaps entry 4, 28/10/2026 08:00–08:30")
+}
+
 func TestEscCancelsTheEntryForm(t *testing.T) {
 	svc, c := entriesFixture(t)
 	u := onReviewPR(t, svc, c)
