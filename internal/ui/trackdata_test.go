@@ -235,14 +235,15 @@ func TestARefreshEndsTheNarrowingToADeletedClient(t *testing.T) {
 	}
 }
 
-func TestAProjectWriteLeavesClientsAlone(t *testing.T) {
+func TestAProjectWriteReloadsClients(t *testing.T) {
 	f := newTrackFixture(t)
 	f.client(service.NewClient{Name: "Initech", Currency: "USD"})
 
+	// Clients count their active Projects.
 	f.apply(projectsPaneID, effects{wrote: wroteProjects})
 
-	if got := clientNames(f.data.clients.visible()); slices.Contains(got, "Initech") {
-		t.Errorf("Clients lists %v after a Project write, want it not reloaded", got)
+	if got := clientNames(f.data.clients.visible()); !slices.Contains(got, "Initech") {
+		t.Errorf("Clients lists %v after a Project write, want it reloaded", got)
 	}
 }
 

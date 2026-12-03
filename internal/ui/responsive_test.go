@@ -24,9 +24,8 @@ func TestMediumTerminalCollapsesTheLeftPaneWithoutFocus(t *testing.T) {
 
 	u.press("2")
 	u.assertShows("[1] Clients", "[2] Projects", "[3] Entries", "Detail", "Portal")
-	if u.rowLine("Globex") >= 0 {
-		t.Errorf("Clients rows shown while Clients is collapsed:\n%s", u.screen())
-	}
+	// Globex's card in Clients; Projects shows Globex under Portal.
+	u.assertHides("EUR · no default rate")
 }
 
 func TestMediumTerminalShowsDetailOnlyBesideTheLeftColumn(t *testing.T) {
@@ -36,9 +35,8 @@ func TestMediumTerminalShowsDetailOnlyBesideTheLeftColumn(t *testing.T) {
 
 	u.assertShows("[1] Clients", "[2] Projects", "[3] Entries", "No Entries yet. Press s to start a Timer", "Portal")
 	u.assertHides("Detail")
-	if u.rowLine("Globex") >= 0 {
-		t.Errorf("Clients rows shown while Projects was the last left pane focused:\n%s", u.screen())
-	}
+	// Globex's card in Clients; Projects shows Globex under Portal.
+	u.assertHides("EUR · no default rate")
 
 	u.press("1")
 	u.assertShows("Detail", "Globex")

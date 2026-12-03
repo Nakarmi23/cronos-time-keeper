@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/timeinput"
 )
 
 // trackData is the Track view's data: the Clients, Projects and Entries
@@ -37,6 +39,12 @@ type trackData struct {
 	// may be out of date.
 	preview   service.ClientProjectsPreview
 	previewOf int64
+
+	// weekFrom and weekLoads are when the panes' times this Week were
+	// counted: for the Week starting weekFrom, after the Entries'
+	// weekLoads-th fetch. Any change to the Entries comes with a fetch.
+	weekFrom  time.Time
+	weekLoads int
 }
 
 // lookups is how trackData resolves the Clients and Projects narrowed to.
@@ -72,9 +80,9 @@ func (d *trackData) apply(from pane, e effects) []message {
 		// The Clients pane reloaded itself; its Projects show the Client.
 		messages = d.refresh(projectsPaneID)
 	case wroteProjects:
-		// Clients lists only Client names, which no Project write changes,
-		// and the Projects pane reloaded itself.
-		messages = d.refresh()
+		// Clients count their Projects, and the Projects pane reloaded
+		// itself.
+		messages = d.refresh(clientsPaneID)
 	}
 	return append(messages, d.narrow(from, e.narrow)...)
 }
@@ -261,6 +269,24 @@ func (r *resolver) keepClient(id int64, c *service.Client) {
 		r.clients = map[int64]*service.Client{}
 	}
 	r.clients[id] = c
+}
+
+// countWeek counts each Client's and Project's time this Week again, the
+// Week by now that starts on weekStart, unless it was already counted, or
+// tried, since the Entries were last fetched.
+func (d *trackData) countWeek(now time.Time, weekStart time.Weekday) []message {
+	from := timeinput.WeekStart(now, weekStart)
+	if d.weekLoads == d.entries.loads && d.weekFrom.Equal(from) {
+		return nil
+	}
+	// A failure is told once, not tried again until the next fetch.
+	d.weekFrom, d.weekLoads = from, d.entries.loads
+	week, err := d.svc.WeekTotals(context.Background(), weekStart)
+	if err != nil {
+		return noteErr(nil, err)
+	}
+	d.clients.week, d.projects.week = week, week
+	return nil
 }
 
 // noteErr is messages with err, if any, added.

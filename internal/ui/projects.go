@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/color"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
@@ -30,7 +31,10 @@ type projectsPane struct {
 	// entriesNarrowing is what Entries is narrowed to, whose Project or No
 	// Project row is marked, a read-only copy only trackData writes.
 	entriesNarrowing narrowing
-	showArchived     bool
+	// week is each row's time this Week, a read-only copy only trackData
+	// writes.
+	week         service.WeekTotals
+	showArchived bool
 	// archivedForNarrowing is whether archived Projects were shown only for
 	// a narrowing to an archived Client, so are hidden again when it ends.
 	archivedForNarrowing bool
@@ -593,14 +597,14 @@ func (t projectsPane) fullHelp() []key.Binding {
 	return bindings
 }
 
-// View is the pane's content: any search, the rows, and what to say when
-// no Projects are listed, with the cursor's row, while the pane is
-// focused, filled with fill.
-func (t projectsPane) View(width int, focused bool, fill color.Color) string {
+// View is the pane's content: any search, the cards, and what to say
+// when no Projects are listed, with the times this Week worked out by now
+// and the cursor's card, while the pane is focused, filled with fill.
+func (t projectsPane) View(width int, now time.Time, focused bool, fill color.Color) string {
 	if t.rows() == 0 {
 		return stackList(t.above(), dimStyle.Render(wrap(t.empty(), width)), nil)
 	}
-	return stackList(t.above(), t.list(width, focused, fill), t.below(width))
+	return stackList(t.above(), t.list(width, now, focused, fill), t.below(width))
 }
 
 // above is what the pane shows above its list.
@@ -623,21 +627,22 @@ func (t projectsPane) below(width int) []string {
 // fit scrolls the list to fit a pane with room for content width columns
 // wide and height lines tall.
 func (t *projectsPane) fit(width, height int) {
-	t.scroll.fit(t.rows(), listRows(height, t.above(), t.below(width), t.ruleAt() > 0))
+	t.scroll.fit(t.rows(), listCards(height, t.above(), t.below(width)))
 }
 
-// click moves the cursor to the row on line of the pane's content, if a
-// row is on that line. What is above the rows doesn't depend on the
-// pane's width.
+// click moves the cursor to the card on line of the pane's content, if
+// either line of a card is on that line. What is above the cards doesn't
+// depend on the pane's width.
 func (t *projectsPane) click(_, line int) {
 	if r, ok := listRowAt(line, t.above(), t.scroll, t.rows(), t.ruleAt()); ok {
 		t.scroll.moveTo(r)
 	}
 }
 
-// wheel scrolls the list n rows down, or up when n is negative.
+// wheel scrolls the list by about n lines down, or up when n is
+// negative: by whole cards, at least one.
 func (t *projectsPane) wheel(n int) {
-	t.scroll.scrollBy(n, t.rows())
+	t.scroll.scrollBy(wheelItems(n, cardHeight), t.rows())
 }
 
 // bar is the pane's scrollbar over its rows.
@@ -687,22 +692,18 @@ func (t projectsPane) empty() string {
 	return ""
 }
 
-// list renders any No Project row, then the visible Projects with their
-// Client (or Personal), one per row, with the row Entries is narrowed to
-// marked and archived ones dimmed.
-func (t projectsPane) list(width int, focused bool, fill color.Color) string {
+// list renders any No Project card, then the visible Projects, with the
+// row Entries is narrowed to marked and archived ones dimmed.
+func (t projectsPane) list(width int, now time.Time, focused bool, fill color.Color) string {
 	n := t.entriesNarrowing
 	var rows []listRow
 	if t.pinnedRows() > 0 {
-		rows = append(rows, listRow{name: noProjectChoice, narrowedTo: n.to == narrowNoProject})
+		rows = append(rows, listRow{name: noProjectChoice, details: []string{"Entries to sort later"},
+			week: t.week.NoProject, narrowedTo: n.to == narrowNoProject})
 	}
 	for _, p := range t.visible() {
-		client := "Personal"
-		if !p.Personal() {
-			client = p.Client.Name
-		}
-		rows = append(rows, listRow{name: p.Name, meta: client, archived: p.Archived(),
-			narrowedTo: n.project != nil && n.project.ID == p.ID})
+		rows = append(rows, listRow{name: p.Name, details: projectDetails(p), week: t.week.Projects[p.ID],
+			archived: p.Archived(), narrowedTo: n.project != nil && n.project.ID == p.ID})
 	}
 	cursor := t.scroll.cursor
 	if t.mode == searching {
@@ -711,5 +712,18 @@ func (t projectsPane) list(width int, focused bool, fill color.Color) string {
 	from, to := t.scroll.window(len(rows))
 	ids := t.rowIDs()
 	marked := func(r int) bool { return t.mode == selecting && t.selection.has(ids, r, t.scroll.cursor) }
-	return renderList(rows, from, to, width, cursor, t.ruleAt(), marked, focused, fill)
+	return renderList(rows, from, to, width, now, cursor, t.ruleAt(), marked, focused, fill)
+}
+
+// projectDetails is what p's card says under its name: its Client, or
+// Personal, the Rate new time is charged at, and $ when it is Billable.
+func projectDetails(p service.Project) []string {
+	details := []string{projectOwner(p), "not billable yet"}
+	if rate := p.EffectiveRate(); rate != nil {
+		details[1] = rate.String() + " " + p.Currency
+	}
+	if p.Billable {
+		details = append(details, "$")
+	}
+	return details
 }

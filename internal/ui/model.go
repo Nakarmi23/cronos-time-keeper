@@ -111,6 +111,7 @@ func New(svc *service.Service, cfg config.Config, configPath string) Model {
 	m.applyConfig()
 	m.loadTimer()
 	m.messages = append(m.messages, m.track.previewSelectedClient(m.focus)...)
+	m.messages = append(m.messages, m.track.countWeek(m.now(), m.cfg.FirstWeekday())...)
 	return m
 }
 
@@ -138,6 +139,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// change how many rows each list has room for.
 	m.fitLists()
 	m.messages = append(m.messages, m.track.previewSelectedClient(m.focus)...)
+	m.messages = append(m.messages, m.track.countWeek(m.now(), m.cfg.FirstWeekday())...)
 	deliver := m.deliverMessages()
 	// After delivering, so the pane follows what was just delivered, and
 	// what it shows counts as seen.
