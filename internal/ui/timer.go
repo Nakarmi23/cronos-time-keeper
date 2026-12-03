@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
@@ -49,7 +50,7 @@ func (m Model) stopTimer() (Model, tea.Cmd) {
 	if errors.Is(err, service.ErrNoDescription) {
 		m.loadTimer()
 		if m.timer != nil {
-			f, cmd := newStopForm(*m.timer, end)
+			f, cmd := newStopForm(*m.timer, end, m.timeLayout)
 			m.timerForm = f
 			return m, cmd
 		}
@@ -164,7 +165,7 @@ func (m *Model) openStartWith(projects []service.Project, chosen *service.Projec
 		since string
 	)
 	if m.timer != nil && m.timer.Description == "" {
-		ends, since = m.timer, timerSince(*m.timer, m.now(), m.dateLayout)
+		ends, since = m.timer, timerSince(*m.timer, m.now(), m.dateLayout, m.timeLayout)
 	}
 	return newStartForm(newProjectPicker(projects, chosen), ends, since)
 }
@@ -315,11 +316,11 @@ func (m Model) openContinue(e service.Entry) (Model, tea.Cmd) {
 }
 
 // timerSince is when t started, by now, as in "since 09:00", with its date
-// in layout when it started on an earlier day.
-func timerSince(t service.Entry, now time.Time, layout string) string {
+// in layout when it started on an earlier day, and its time in timeLayout.
+func timerSince(t service.Entry, now time.Time, layout string, timeLayout config.TimeLayout) string {
 	start := t.Start.Local()
 	if y, m, d := now.Local().Date(); start.Year() != y || start.Month() != m || start.Day() != d {
-		return "since " + start.Format(layout+" 15:04")
+		return "since " + start.Format(layout+" "+timeLayout.Minute)
 	}
-	return "since " + start.Format("15:04")
+	return "since " + start.Format(timeLayout.Minute)
 }

@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/timeinput"
 )
@@ -42,6 +43,7 @@ type entryForm struct {
 	billable   bool
 	billableOf int64 // as on startForm
 	dateLayout string
+	timeLayout config.TimeLayout
 	focus      int
 	fieldErr   [entryFieldCount]string
 	formErr    string
@@ -56,10 +58,10 @@ type fieldError struct {
 func (e fieldError) Error() string { return e.err.Error() }
 
 // newEntryForm opens a form for editing, or for a new Entry when it is
-// nil, with picker set up. Dates are shown in dateLayout, and a new Entry
-// is on now's day.
-func newEntryForm(editing *service.Entry, picker projectPicker, dateLayout string, now time.Time) (entryForm, tea.Cmd) {
-	f := entryForm{editing: editing, picker: picker, dateLayout: dateLayout, billableOf: -1}
+// nil, with picker set up. Dates are shown in dateLayout and times in
+// timeLayout, and a new Entry is on now's day.
+func newEntryForm(editing *service.Entry, picker projectPicker, dateLayout string, timeLayout config.TimeLayout, now time.Time) (entryForm, tea.Cmd) {
+	f := entryForm{editing: editing, picker: picker, dateLayout: dateLayout, timeLayout: timeLayout, billableOf: -1}
 	placeholders := [entryFieldCount]string{
 		entryFieldDescription: "what you did, e.g. Fix login bug",
 		entryFieldDate:        "today, yesterday or " + now.Local().Format(dateLayout),
@@ -103,10 +105,10 @@ func (f entryForm) original() [entryFieldCount]string {
 	var v [entryFieldCount]string
 	v[entryFieldDescription] = e.Description
 	v[entryFieldDate] = start.Format(f.dateLayout)
-	v[entryFieldStart] = clockText(start)
+	v[entryFieldStart] = timeText(start, f.timeLayout)
 	if e.End != nil {
 		end := e.End.Local()
-		v[entryFieldEnd] = clockText(end)
+		v[entryFieldEnd] = timeText(end, f.timeLayout)
 		if y, m, d := end.Date(); y != start.Year() || m != start.Month() || d != start.Day() {
 			v[entryFieldEnd] = "+" + durationText(end.Sub(start))
 		}
@@ -114,12 +116,13 @@ func (f entryForm) original() [entryFieldCount]string {
 	return v
 }
 
-// clockText is t's time of day as HH:MM, or HH:MM:SS when it has seconds.
-func clockText(t time.Time) string {
+// timeText is t's time of day in timeLayout: to the minute, or to the
+// second when it has seconds.
+func timeText(t time.Time, timeLayout config.TimeLayout) string {
 	if t.Second() != 0 {
-		return t.Format("15:04:05")
+		return t.Format(timeLayout.Second)
 	}
-	return t.Format("15:04")
+	return t.Format(timeLayout.Minute)
 }
 
 // durationText is d with units, as timeinput.Duration reads it, such as

@@ -208,7 +208,7 @@ func (a *app) now() time.Time {
 // printEntry shows one Entry's details as a table, with how long it has
 // run by now if it is the Timer.
 func (a *app) printEntry(w io.Writer, e service.Entry, now time.Time) error {
-	layout := a.cfg.DateLayout() + " 15:04:05"
+	layout := a.cfg.DateLayout() + " " + a.cfg.TimeLayout().Second
 	end, duration := emptyCell+" (running)", "Elapsed:"
 	if e.End != nil {
 		end, duration = e.End.Local().Format(layout), "Duration:"
@@ -363,14 +363,15 @@ func (a *app) timerSpan(t service.Entry, end *time.Time, now time.Time) string {
 	if t.Project != nil {
 		s += " on " + t.Project.Name
 	}
+	timeLayout := a.cfg.TimeLayout().Minute
 	to, until := "now", now
 	if end != nil {
-		to, until = end.Local().Format("15:04"), *end
+		to, until = end.Local().Format(timeLayout), *end
 	}
 	start := t.Start.Local()
-	from := start.Format("15:04")
+	from := start.Format(timeLayout)
 	if y, m, d := until.Local().Date(); start.Year() != y || start.Month() != m || start.Day() != d {
-		from = start.Format(a.cfg.DateLayout() + " 15:04")
+		from = start.Format(a.cfg.DateLayout() + " " + timeLayout)
 	}
 	return fmt.Sprintf("%s from %s to %s (%s)", s, from, to, formatDuration(until.Sub(t.Start)))
 }

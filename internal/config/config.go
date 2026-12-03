@@ -60,6 +60,19 @@ func (c Config) DateLayout() string {
 	return dateLayouts["iso"]
 }
 
+// TimeLayout is the time.Format layouts a time of day is shown in: to
+// the minute, and to the second.
+type TimeLayout struct {
+	Minute string
+	Second string
+}
+
+// TimeLayout returns the layouts times of day are shown in: a 24-hour
+// clock.
+func (c Config) TimeLayout() TimeLayout {
+	return TimeLayout{Minute: "15:04", Second: "15:04:05"}
+}
+
 // FirstWeekday is the first day of the week, from the week_start setting,
 // Monday when it is unset.
 func (c Config) FirstWeekday() time.Weekday {
