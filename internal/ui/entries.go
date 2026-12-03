@@ -880,9 +880,9 @@ func (t entriesPane) above() []string {
 }
 
 // View is the pane's content, width columns wide, with the times worked
-// out by now and the cursor's item filled with fill, if the terminal said
-// what that is.
-func (t entriesPane) View(width int, now time.Time, fill color.Color) string {
+// out by now and the cursor's item, while the pane is focused, filled
+// with fill, if the terminal said what that is.
+func (t entriesPane) View(width int, now time.Time, focused bool, fill color.Color) string {
 	items := t.items()
 	if len(items) == 0 {
 		return stackList(t.above(), dimStyle.Render(wrap(t.empty(), width)), nil)
@@ -904,9 +904,9 @@ func (t entriesPane) View(width int, now time.Time, fill color.Color) string {
 			lines = append(lines, t.headerItem(items[i], width, now)...)
 		// They stay marked while the move popup picks where they go.
 		case (t.mode == selecting || t.move != nil) && t.selection.has(ids, i, t.scroll.cursor):
-			lines = append(lines, markedCard(items[i], width, now, i == cursor)...)
+			lines = append(lines, markedCard(items[i], width, now, i == cursor, focused)...)
 		default:
-			lines = append(lines, entryCard(items[i], width, now, i == cursor, fill)...)
+			lines = append(lines, entryCard(items[i], width, now, i == cursor, focused, fill)...)
 		}
 		lines = append(lines, "")
 	}
@@ -953,13 +953,16 @@ func (t entriesPane) headerItem(l entryItem, width int, now time.Time) []string 
 // on the right, its duration by now; then, dim, its Client and Project,
 // its times, and "$ billable" when it is Billable. The running Timer is
 // marked with ● and runs until now. The cursor's card has the cursor's
-// bar and is filled with fill.
-func entryCard(l entryItem, width int, now time.Time, cursor bool, fill color.Color) []string {
+// bar and, while the pane is focused, is filled with fill; without focus
+// its bar is dim and the card drawn as any other.
+func entryCard(l entryItem, width int, now time.Time, cursor, focused bool, fill color.Color) []string {
 	e := *l.entry
 	base, nameStyle, metaStyle, bar := lipgloss.NewStyle(), lipgloss.NewStyle(), dimStyle, dimStyle.Render("┃")
 	switch {
+	case cursor && !focused:
+		bar = cursorBar(false)
 	case cursor:
-		nameStyle, bar = selectedStyle, selectedStyle.Render("▌")
+		nameStyle, bar = selectedStyle, cursorBar(true)
 		if fill != nil {
 			base, nameStyle, metaStyle = base.Background(fill), nameStyle.Background(fill), metaStyle.Background(fill)
 		}
@@ -994,12 +997,13 @@ func entryCard(l entryItem, width int, now time.Time, cursor bool, fill color.Co
 
 // markedCard is an Entry's card, as entryCard has it, for an Entry
 // selected in visual mode: filled in, with a + before it, as the other
-// lists mark a row, keeping the cursor's bar when it is on it.
-func markedCard(l entryItem, width int, now time.Time, cursor bool) []string {
-	plain := entryCard(l, width, now, false, nil)
+// lists mark a row, keeping the cursor's bar, dim without focus, when it
+// is on it.
+func markedCard(l entryItem, width int, now time.Time, cursor, focused bool) []string {
+	plain := entryCard(l, width, now, false, focused, nil)
 	bar := dimStyle.Render("┃")
 	if cursor {
-		bar = selectedStyle.Render("▌")
+		bar = cursorBar(focused)
 	}
 	lines := make([]string, len(plain))
 	for i, line := range plain {

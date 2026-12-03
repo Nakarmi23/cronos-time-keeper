@@ -3,8 +3,12 @@ package ui_test
 import (
 	"context"
 	"errors"
+	"image/color"
 	"strings"
 	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
@@ -371,4 +375,121 @@ func styleAt(before string) cellStyle {
 		}
 	}
 	return s
+}
+
+// cursorOn is how the cursor's bar and the name after it are drawn, on
+// the row of a list, or the first line of an Entries card, starting with
+// name, failing the test when the cursor isn't on such a row.
+func (u *tui) cursorOn(name string) (bar, text cellStyle) {
+	u.t.Helper()
+	for _, raw := range strings.Split(u.m.View().Content, "\n") {
+		plain := ansi.Strip(raw)
+		for _, gutter := range []string{"▌ ", "▌" + narrowedToMark} {
+			if !strings.Contains(plain, gutter+name) {
+				continue
+			}
+			b := strings.Index(raw, "▌")
+			n := b + strings.Index(raw[b:], name)
+			return styleAt(raw[:b]), styleAt(raw[:n])
+		}
+	}
+	u.t.Fatalf("no cursor on %q:\n%s", name, u.screen())
+	return cellStyle{}, cellStyle{}
+}
+
+// paintBackground tells the TUI the terminal's background, as the
+// terminal answers its request for it, so the cursor's row is filled.
+func (u *tui) paintBackground() *tui {
+	u.m, u.cmd = u.m.Update(tea.BackgroundColorMsg{Color: color.Black})
+	return u
+}
+
+// assertCursorFocused checks the cursor on the row starting with name is
+// drawn as the focused pane's: an accent bar, and bold accent text,
+// filled.
+func (u *tui) assertCursorFocused(name string) {
+	u.t.Helper()
+	bar, text := u.cursorOn(name)
+	if bar.fg != accentSGR || text.fg != accentSGR || !text.bold || !text.fill {
+		u.t.Errorf("cursor on %q drawn with bar %+v and text %+v, want accent, bold and filled:\n%s", name, bar, text, u.screen())
+	}
+}
+
+// assertCursorDimmed checks the cursor on the row starting with name is
+// drawn as an unfocused pane's: a dim bar, and text neither bold, in the
+// accent colour, nor filled.
+func (u *tui) assertCursorDimmed(name string) {
+	u.t.Helper()
+	bar, text := u.cursorOn(name)
+	if bar.fg != dimSGR || bar.bold || text.fg == accentSGR || text.bold || text.fill {
+		u.t.Errorf("cursor on %q drawn with bar %+v and text %+v, want a dim bar and plain text:\n%s", name, bar, text, u.screen())
+	}
+}
+
+// dimSGR is the SGR colour parameter of the dim colour, bright black.
+const dimSGR = "90"
+
+func TestOnlyTheFocusedPaneDrawsItsCursorInTheAccentColour(t *testing.T) {
+	u := start(t, twoClientsAndPersonal(t)).paintBackground()
+
+	u.press("j", "j", "j")
+	u.assertCursorFocused("Globex")
+
+	u.press("2", "j")
+	u.assertCursorDimmed("Globex")
+	u.assertCursorFocused("Portal")
+
+	// Coming back resumes where the cursor was.
+	u.press("1")
+	u.assertCursorFocused("Globex")
+	u.assertCursorDimmed("Portal")
+
+	// The row narrowed to keeps its accent mark under a dimmed cursor.
+	u.press("enter", "2")
+	u.assertCursorDimmed("Globex")
+	if s := u.styleOf(narrowedToMark); s.fg != accentSGR {
+		t.Errorf("mark under a dimmed cursor drawn in %+v, want the accent colour", s)
+	}
+}
+
+func TestTheNarrowMarkSitsInTheGutterInTheAccentColour(t *testing.T) {
+	svc := twoClientsAndPersonal(t)
+	old := mustCreateClient(t, svc, service.NewClient{Name: "Oldco", Currency: "USD"})
+	if _, _, _, err := svc.ArchiveClient(context.Background(), old.ID); err != nil {
+		t.Fatal(err)
+	}
+	u := start(t, svc)
+
+	u.press("j", "j", "enter", "j")
+	u.assertShows("│  ▸Acme ")
+	if s := u.styleOf(narrowedToMark); s.fg != accentSGR {
+		t.Errorf("mark beside Acme drawn in %+v, want the accent colour", s)
+	}
+
+	// It stays in the accent colour under the cursor.
+	u.press("k")
+	u.assertShows("│ ▌▸Acme ")
+	if s := u.styleOf(narrowedToMark); s.fg != accentSGR {
+		t.Errorf("mark under the cursor drawn in %+v, want the accent colour", s)
+	}
+
+	// A row picked in visual mode shows its + instead.
+	u.press("V")
+	u.assertMarked("Acme")
+	u.assertNarrowMark("[1] Clients", "")
+	u.press("esc")
+
+	// It goes before an archived row's ◌.
+	u.press(".", "G", "enter")
+	u.assertShows("▸◌ Oldco")
+	u.assertNarrowMark("[1] Clients", "Oldco")
+	u.press(".")
+	u.assertNarrowMark("[1] Clients", "")
+
+	// A search that hides the row hides the mark.
+	u.press("g", "g", "j", "j", "enter", "/")
+	u.typeText("glo").press("enter")
+	u.assertNarrowMark("[1] Clients", "")
+	u.press("esc")
+	u.assertNarrowMark("[1] Clients", "Acme")
 }

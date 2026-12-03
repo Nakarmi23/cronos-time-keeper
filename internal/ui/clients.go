@@ -586,11 +586,11 @@ func (t clientsPane) fullHelp() []key.Binding {
 }
 
 // View is the pane's content, width columns wide: the search, the list
-// and what to say when it lists no Clients, with the cursor's row filled
-// with fill. The form, while open, is shown in a popup by formView.
-func (t clientsPane) View(width int, fill color.Color) string {
+// and what to say when it lists no Clients, with the cursor's row, while
+// the pane is focused, filled with fill. The form, while open, is shown in a popup by formView.
+func (t clientsPane) View(width int, focused bool, fill color.Color) string {
 	above, below := t.sections(width)
-	return stackList(above, t.list(width, fill), below)
+	return stackList(above, t.list(width, focused, fill), below)
 }
 
 // sections is what the pane shows above and below its list.
@@ -663,7 +663,7 @@ func (t clientsPane) ruleAt() int {
 
 // list renders the pinned rows, then the visible Clients, one per row,
 // with the row Projects is narrowed to marked and archived ones dimmed.
-func (t clientsPane) list(width int, fill color.Color) string {
+func (t clientsPane) list(width int, focused bool, fill color.Color) string {
 	n := t.projectsNarrowing
 	rows := []listRow{
 		{name: "All", narrowedTo: !n.on()},
@@ -680,5 +680,5 @@ func (t clientsPane) list(width int, fill color.Color) string {
 	from, to := t.scroll.window(len(rows))
 	ids := t.rowIDs()
 	marked := func(r int) bool { return t.mode == selecting && t.selection.has(ids, r, t.scroll.cursor) }
-	return renderList(rows, from, to, width, cursor, t.ruleAt(), marked, fill)
+	return renderList(rows, from, to, width, cursor, t.ruleAt(), marked, focused, fill)
 }

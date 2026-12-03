@@ -218,11 +218,15 @@ func (m Model) screen() string {
 		content func(width, height int) string
 	}{
 		{l.clients, "[1] Clients", m.track.clients.position(), m.focus == clientsPaneID, m.track.clients.bar(),
-			func(width, _ int) string { return m.track.clients.View(width, m.stripColor) }},
+			func(width, _ int) string { return m.track.clients.View(width, m.focus == clientsPaneID, m.stripColor) }},
 		{l.projects, m.track.projects.narrowing.breadcrumb("[2] Projects"), m.track.projects.position(), m.focus == projectsPaneID, m.track.projects.bar(),
-			func(width, _ int) string { return m.track.projects.View(width, m.stripColor) }},
+			func(width, _ int) string {
+				return m.track.projects.View(width, m.focus == projectsPaneID, m.stripColor)
+			}},
 		{l.entries, m.track.entries.title(m.now()), m.track.entries.position(), m.focus == entriesPaneID, m.track.entries.bar(),
-			func(width, _ int) string { return m.track.entries.View(width, m.now(), m.stripColor) }},
+			func(width, _ int) string {
+				return m.track.entries.View(width, m.now(), m.focus == entriesPaneID, m.stripColor)
+			}},
 		{l.detail, "Detail", "", false, scrollbar{}, m.detail},
 		{l.messages, "[4] Messages", m.messagesPane.footer(m.history.unseen()), m.focus == messagesPaneID, m.messagesPane.bar(),
 			func(width, _ int) string { return m.messagesPane.View(m.historyLines(width), width) }},

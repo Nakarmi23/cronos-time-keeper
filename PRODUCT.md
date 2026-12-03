@@ -218,9 +218,11 @@ the Entry under the cursor with what it is worth.
   position, and a scrollbar on the pane's right border whenever they run
   past it. Entries runs on to the pane's bottom edge, cutting off the next
   Entry there rather than ending in blank lines. The cursor's row has a
-  bar beside it and is faintly filled. The focused pane has a bright border and the others are dim,
-  in the terminal's own colours. The hint bar is laid out like vim's
-  lualine. It starts with the mode in a block coloured by it: `NORMAL`,
+  bar beside it and is faintly filled. In a pane without focus the
+  cursor stays where it was, so coming back resumes there, but its bar is
+  dim and its row unfilled. The focused pane has a bright border and the
+  others are dim, in the terminal's own colours. The hint bar is laid
+  out like vim's lualine. It starts with the mode in a block coloured by it: `NORMAL`,
   `VISUAL (3)` while three rows are selected, `FILTER` while typing a
   search, `INSERT` while a form is open, or `COMMAND` on the command line. A
   strip, the terminal's background slightly faded, then shows a few of the
