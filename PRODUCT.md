@@ -140,12 +140,26 @@ the Entry under the cursor with what it is worth.
   shows within a second. The left column, a quarter of the width (at
   least 24 columns and at most 40, so a wide terminal gives the rest to
   Entries), has `[1] Clients` above `[2] Projects`, laid out as sidebar
-  lists with no header row. Clients lists just names, leaving their Currency to Detail,
-  and Projects has each name on the left and its Client (or Personal) dim
-  on the pane's right edge, either cut off with `…` when they don't both
-  fit. Clients sets its
-  All and Personal rows apart from the Clients with a rule, and an
-  archived row is dimmed with a `◌` before its name. The right column gives most of its height to `[3] Entries`
+  lists with no header row. Each row is a two-line card, a blank line
+  apart, as in Entries: its name, with its time this Week (counting from
+  `week_start`) dim on the right edge as `h:mm:ss` unless it is 0, over a
+  dim detail line. A Client's says its Default Rate, which names its
+  Currency, and how many active Projects it has, as
+  `80.00 USD · 3 projects` or `USD · no default rate · 1 project`; a
+  Project's says its Client (or Personal), the Rate new time is charged
+  at (or `not billable yet`) and `$` when it is Billable, as
+  `Acme · 80.00 USD · $`. All says `2 clients · 3 projects`, Personal
+  `1 project` and No Project `Entries to sort later`. A Client's time
+  counts its archived Projects too, and the times never follow a
+  narrowing, search or `.`: All's always matches the week's total in
+  Entries with nothing narrowed. While the Timer runs, its Project's,
+  Client's (or Personal's or No Project's) and All's times tick with a
+  `●` before them. A detail line too long for the pane drops whole parts
+  from its end, never cutting one off, while a name too long is cut off
+  with `…`. The cursor's bar and fill cover both lines of its card.
+  Clients sets its All and Personal cards apart from the Clients with a
+  rule, and an archived card is dimmed, both lines, with a `◌` before
+  its name. The right column gives most of its height to `[3] Entries`
   (see below), above **Detail** and, beside it, `[4] Messages` (see
   below).
   **Entries** lists every Entry inside the narrowing, newest first, all
@@ -370,6 +384,7 @@ the Entry under the cursor with what it is worth.
 | Manage Entries by hand from the CLI            | Done    |
 | TUI Timer in the status bar, `S` to stop       | Done    |
 | TUI Entries list by day, with totals           | Done    |
+| TUI Clients and Projects cards, Week times     | Done    |
 | TUI Start popup on `s`, with a Project picker  | Done    |
 | TUI Continue an Entry with `s`                 | Done    |
 | TUI add, edit and delete Entries               | Done    |

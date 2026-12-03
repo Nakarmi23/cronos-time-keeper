@@ -121,7 +121,7 @@ func TestNarrowingToAnArchivedClientShowsItsArchivedProjects(t *testing.T) {
 
 	u.press(".", "g", "g", "j", "j", "enter", "2")
 	u.assertShows("[2] Projects · Acme")
-	u.assertRow("◌ Site", "Acme")
+	u.assertCard("◌ Site", "Acme")
 
 	u.press("x")
 	u.assertHides("Site")
@@ -150,7 +150,7 @@ func TestClearingKeepsArchivedProjectsShownIfTheyWereAlready(t *testing.T) {
 
 	u.press("2", ".", "1", ".", "g", "g", "j", "j", "enter", "2", "x")
 
-	u.assertRow("◌ Site", "Acme")
+	u.assertCard("◌ Site", "Acme")
 }
 
 func TestAnEmptyNarrowedPaneSaysWhatItIsNarrowedTo(t *testing.T) {
@@ -264,7 +264,7 @@ func TestShiftXHidesAnArchivedClientsProjectsAgain(t *testing.T) {
 	}
 	u := start(t, svc)
 	u.press(".", "g", "g", "j", "j", "enter", "2")
-	u.assertRow("◌ Site", "Acme")
+	u.assertCard("◌ Site", "Acme")
 
 	u.press("X")
 

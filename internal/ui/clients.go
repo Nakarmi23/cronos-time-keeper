@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/color"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/textinput"
@@ -57,10 +58,20 @@ type clientsPane struct {
 	// projectsNarrowing is what Projects is narrowed to, whose row is
 	// marked, a read-only copy only trackData writes.
 	projectsNarrowing narrowing
-	search            textinput.Model
-	scroll            scroller  // the cursor, an index into rows(), and the rows in view
-	selection         selection // the rows picked while selecting
-	form              clientForm
+	// week is each row's time this Week, a read-only copy only trackData
+	// writes.
+	week service.WeekTotals
+	// projectCounts is how many active Projects each Client has, and
+	// personalProjects how many active Personal Projects there are.
+	projectCounts    map[int64]int
+	personalProjects int
+	// activeClients and activeProjects count every active Client and
+	// Project, for All.
+	activeClients, activeProjects int
+	search                        textinput.Model
+	scroll                        scroller  // the cursor, an index into rows(), and the rows in view
+	selection                     selection // the rows picked while selecting
+	form                          clientForm
 }
 
 // deleteClientMsg answers the question whether to delete client.
@@ -138,7 +149,25 @@ func (t *clientsPane) reload(id int64) error {
 	if err != nil {
 		return err
 	}
+	active, err := t.svc.ListProjects(context.Background(), service.ProjectFilter{})
+	if err != nil {
+		return err
+	}
 	t.clients = clients
+	t.projectCounts, t.personalProjects = map[int64]int{}, 0
+	for _, p := range active {
+		if p.Personal() {
+			t.personalProjects++
+		} else {
+			t.projectCounts[p.Client.ID]++
+		}
+	}
+	t.activeClients, t.activeProjects = 0, len(active)
+	for _, c := range clients {
+		if !c.Archived() {
+			t.activeClients++
+		}
+	}
 	t.hasArchived = false
 	if len(clients) == 0 && !t.showArchived {
 		hasArchived, err := t.svc.HasArchivedClients(context.Background())
@@ -589,11 +618,13 @@ func (t clientsPane) fullHelp() []key.Binding {
 }
 
 // View is the pane's content, width columns wide: the search, the list
-// and what to say when it lists no Clients, with the cursor's row, while
-// the pane is focused, filled with fill. The form, while open, is shown in a popup by formView.
-func (t clientsPane) View(width int, focused bool, fill color.Color) string {
+// and what to say when it lists no Clients, with the times this Week
+// worked out by now and the cursor's card, while the pane is focused,
+// filled with fill. The form, while open, is shown in a popup by
+// formView.
+func (t clientsPane) View(width int, now time.Time, focused bool, fill color.Color) string {
 	above, below := t.sections(width)
-	return stackList(above, t.list(width, focused, fill), below)
+	return stackList(above, t.list(width, now, focused, fill), below)
 }
 
 // sections is what the pane shows above and below its list.
@@ -624,11 +655,11 @@ func (t clientsPane) empty() string {
 // wide and height lines tall.
 func (t *clientsPane) fit(width, height int) {
 	above, below := t.sections(width)
-	t.scroll.fit(t.rows(), listRows(height, above, below, t.ruleAt() > 0))
+	t.scroll.fit(t.rows(), listCards(height, above, below))
 }
 
-// click moves the cursor to the row on line of the pane's content, width
-// columns wide, if a row is on that line.
+// click moves the cursor to the card on line of the pane's content, width
+// columns wide, if either line of a card is on that line.
 func (t *clientsPane) click(width, line int) {
 	above, _ := t.sections(width)
 	if r, ok := listRowAt(line, above, t.scroll, t.rows(), t.ruleAt()); ok {
@@ -636,9 +667,10 @@ func (t *clientsPane) click(width, line int) {
 	}
 }
 
-// wheel scrolls the list n rows down, or up when n is negative.
+// wheel scrolls the list by about n lines down, or up when n is
+// negative: by whole cards, at least one.
 func (t *clientsPane) wheel(n int) {
-	t.scroll.scrollBy(n, t.rows())
+	t.scroll.scrollBy(wheelItems(n, cardHeight), t.rows())
 }
 
 // bar is the pane's scrollbar over its rows.
@@ -664,17 +696,19 @@ func (t clientsPane) ruleAt() int {
 	return pinnedRows
 }
 
-// list renders the pinned rows, then the visible Clients, one per row,
-// with the row Projects is narrowed to marked and archived ones dimmed.
-func (t clientsPane) list(width int, focused bool, fill color.Color) string {
+// list renders the pinned cards, then the visible Clients, with the row
+// Projects is narrowed to marked and archived ones dimmed.
+func (t clientsPane) list(width int, now time.Time, focused bool, fill color.Color) string {
 	n := t.projectsNarrowing
 	rows := []listRow{
-		{name: "All", narrowedTo: !n.on()},
-		{name: "Personal", narrowedTo: n.to == narrowPersonal},
+		{name: "All", week: t.week.All, narrowedTo: !n.on(),
+			details: []string{count(t.activeClients, "client"), count(t.activeProjects, "project")}},
+		{name: "Personal", week: t.week.Personal, narrowedTo: n.to == narrowPersonal,
+			details: []string{count(t.personalProjects, "project")}},
 	}
 	for _, c := range t.visible() {
-		rows = append(rows, listRow{name: c.Name, archived: c.Archived(),
-			narrowedTo: n.to == narrowClient && n.client.ID == c.ID})
+		rows = append(rows, listRow{name: c.Name, details: t.clientDetails(c), week: t.week.Clients[c.ID],
+			archived: c.Archived(), narrowedTo: n.to == narrowClient && n.client.ID == c.ID})
 	}
 	cursor := t.scroll.cursor
 	if t.mode == searching {
@@ -683,5 +717,15 @@ func (t clientsPane) list(width int, focused bool, fill color.Color) string {
 	from, to := t.scroll.window(len(rows))
 	ids := t.rowIDs()
 	marked := func(r int) bool { return t.mode == selecting && t.selection.has(ids, r, t.scroll.cursor) }
-	return renderList(rows, from, to, width, cursor, t.ruleAt(), marked, focused, fill)
+	return renderList(rows, from, to, width, now, cursor, t.ruleAt(), marked, focused, fill)
+}
+
+// clientDetails is what c's card says under its name: its Default Rate,
+// which names its Currency, and how many active Projects it has.
+func (t clientsPane) clientDetails(c service.Client) []string {
+	projects := count(t.projectCounts[c.ID], "project")
+	if c.DefaultRate == nil {
+		return []string{c.Currency, "no default rate", projects}
+	}
+	return []string{c.DefaultRate.String() + " " + c.Currency, projects}
 }

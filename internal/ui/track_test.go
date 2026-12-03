@@ -150,7 +150,7 @@ func TestChangesInOnePaneShowInTheOther(t *testing.T) {
 
 	u.assertShows(`Archived client "Acme" and 1 of its projects`)
 	u.assertHides("Site")
-	u.assertRow("Portal", "Globex")
+	u.assertCard("Portal", "Globex")
 }
 
 func TestListsFitBesideTheWideEntriesPane(t *testing.T) {
@@ -165,7 +165,7 @@ func TestListsFitBesideTheWideEntriesPane(t *testing.T) {
 	u.press(".")
 	u.assertRow("◌ Initech")
 	u.press("2", ".")
-	u.assertRow("◌ Portal", "Initech")
+	u.assertCard("◌ Portal", "Initech")
 }
 
 func TestLongRowsAreCutOffInsideTheirPane(t *testing.T) {
@@ -176,7 +176,9 @@ func TestLongRowsAreCutOffInsideTheirPane(t *testing.T) {
 
 	u.assertRow("Initech Holdings Inter", "…", "││")
 	u.press("2")
-	u.assertRow("Customer Self", "…", "Initech ", "…", "││")
+	// A detail too long to fit is left out whole, not cut off.
+	u.assertRow("Customer Self", "…", "││")
+	u.assertHides("Initech Holdings International Group")
 }
 
 func TestDotTogglesArchivedItemsAndVDoesNot(t *testing.T) {
@@ -198,5 +200,5 @@ func TestDotTogglesArchivedItemsAndVDoesNot(t *testing.T) {
 	u.press("2", "v")
 	u.assertHides("Portal")
 	u.press(".")
-	u.assertRow("◌ Portal", "Initech")
+	u.assertCard("◌ Portal", "Initech")
 }

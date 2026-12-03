@@ -216,7 +216,7 @@ func (u *tui) quit() bool {
 	return ok
 }
 
-func TestListShowsActiveClientsByNameOnly(t *testing.T) {
+func TestListShowsActiveClients(t *testing.T) {
 	svc := newService(t)
 	mustCreateClient(t, svc, service.NewClient{Name: "Acme Corp", Currency: "USD"})
 	mustCreateClient(t, svc, service.NewClient{Name: "Globex", Currency: "JPY"})
@@ -229,7 +229,7 @@ func TestListShowsActiveClientsByNameOnly(t *testing.T) {
 
 	u.assertRow("Acme Corp")
 	u.assertRow("Globex")
-	u.assertHides("Initech", "USD", "JPY")
+	u.assertHides("Initech")
 }
 
 func TestQuitKeys(t *testing.T) {

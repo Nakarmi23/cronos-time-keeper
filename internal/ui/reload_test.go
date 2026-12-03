@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
@@ -133,17 +134,15 @@ func TestTickKeepsAVisualRangeOnTheSameRows(t *testing.T) {
 	u.assertUnmarked("Aardvark")
 }
 
-func TestAProjectWriteLeavesClientsAsTheyWere(t *testing.T) {
+func TestAProjectWriteReloadsClientsAtOnce(t *testing.T) {
 	u := start(t, twoClientsAndPersonal(t))
 	other := u.elsewhere()
 	mustCreateClient(t, other, service.NewClient{Name: "Initech", Currency: "USD"})
 
+	// Clients count their active Projects.
 	u.press("2", "a")
-	u.assertShows("Archived project")
-	u.assertHides("Initech")
 
-	u.tick()
-	u.assertShows("Initech")
+	u.assertShows("Archived project", "Initech")
 }
 
 func TestAClientWriteReloadsProjectsAtOnce(t *testing.T) {
@@ -156,13 +155,16 @@ func TestAClientWriteReloadsProjectsAtOnce(t *testing.T) {
 }
 
 func TestATickAfterTheTUIsOwnWriteDoesNotReload(t *testing.T) {
-	u := start(t, twoClientsAndPersonal(t))
+	svc := twoClientsAndPersonal(t)
+	mustCreateEntry(t, svc, service.NewEntry{Description: "Draft", Start: time.Now().Add(-time.Hour), End: time.Now()})
+	u := start(t, svc)
 	// Added through the TUI's own service, Initech is only shown once the
-	// panes are reloaded in full, which a write in the TUI does not do.
+	// panes are reloaded in full, which an Entry write in the TUI does not
+	// do.
 	mustCreateClient(t, u.svc, service.NewClient{Name: "Initech", Currency: "USD"})
 
-	u.press("2", "a")
-	u.assertShows("Archived project")
+	u.press("3", "d", "y")
+	u.assertShows("Deleted")
 	u.tick()
 
 	u.assertHides("Initech")
