@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest something Cronos should do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cronos is meant to stay a single-user, local tool, so multiple
+        users, sync and remote storage are out of scope. Check the roadmap
+        in the README too: your idea may already be planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem or workflow, rather than a solution. What gets in your way today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like Cronos to do?
+      description: How you'd like it to work, in the TUI, the CLI, or both.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do instead now?
+      description: Workarounds or other tools you've tried.

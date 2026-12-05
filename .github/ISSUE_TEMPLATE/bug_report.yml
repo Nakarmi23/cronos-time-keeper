@@ -1,0 +1,56 @@
+name: Bug report
+description: Something in Cronos doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please don't report
+        security problems here; see SECURITY.md instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran or the keys you pressed, in order.
+      placeholder: |
+        1. cronos client add "Acme" --currency USD
+        2. cronos start acme -d "Fix login bug"
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - TUI
+        - CLI
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Cronos version
+      description: The output of `cronos --version`.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and terminal
+      placeholder: e.g. macOS 15, Ghostty; Ubuntu 24.04, GNOME Terminal
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Error output, screenshots, or your config file (`~/.config/cronos/config.toml`).
