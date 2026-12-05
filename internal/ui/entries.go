@@ -40,8 +40,8 @@ type entriesPane struct {
 	scroll    scroller // the cursor, an index into items(), and the items in view
 	// room is how many lines the list has, as of the last fit.
 	room      int
-	selection selection // the Entries picked while selecting
-	form      entryForm
+	selection selection  // the Entries picked while selecting
+	form      *entryForm // the add or edit form, set when it opens: held by pointer, as Bubble Tea copies the model on every update
 	// move is the popup picking where to move the Entries selected, while
 	// it is open; the add and edit form is open otherwise while editing.
 	move *moveForm
@@ -474,7 +474,9 @@ func (t entriesPane) openForm(e *service.Entry) (entriesPane, tea.Cmd, effects) 
 		chosen = e.Project
 	}
 	var cmd tea.Cmd
-	t.form, cmd = newEntryForm(e, newProjectPicker(projects, chosen), t.dateLayout, t.timeLayout, t.now())
+	var updated entryForm
+	updated, cmd = newEntryForm(e, newProjectPicker(projects, chosen), t.dateLayout, t.timeLayout, t.now())
+	t.form = &updated
 	t.mode = editing
 	return t, cmd, effects{}
 }
@@ -490,7 +492,9 @@ func (t entriesPane) updateForm(msg tea.Msg) (entriesPane, tea.Cmd, effects) {
 		}
 	}
 	var cmd tea.Cmd
-	t.form, cmd = t.form.Update(msg)
+	var updated entryForm
+	updated, cmd = t.form.Update(msg)
+	t.form = &updated
 	return t, cmd, effects{}
 }
 
@@ -519,7 +523,9 @@ func (t entriesPane) save() (entriesPane, tea.Cmd, effects) {
 	}
 	if err != nil {
 		var cmd tea.Cmd
-		t.form, cmd = t.form.showError(err)
+		var updated entryForm
+		updated, cmd = t.form.showError(err)
+		t.form = &updated
 		return t, cmd, effects{}
 	}
 	if len(warnings) > 0 {
@@ -553,7 +559,9 @@ func (t entriesPane) commit() (entriesPane, tea.Cmd, effects) {
 	}
 	if err != nil {
 		var cmd tea.Cmd
-		t.form, cmd = t.form.showError(err)
+		var updated entryForm
+		updated, cmd = t.form.showError(err)
+		t.form = &updated
 		return t, cmd, effects{}
 	}
 	t.mode = browsing
