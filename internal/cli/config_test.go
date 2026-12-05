@@ -3,6 +3,7 @@ package cli_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -172,9 +173,7 @@ func TestHandWrittenValuesAreNormalised(t *testing.T) {
 }
 
 func TestUnwritableConfigWarnsAndUsesDefaults(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root ignores directory permissions")
-	}
+	skipIfPermissionsIgnored(t)
 	db := tempDB(t)
 	dir := filepath.Join(filepath.Dir(db), "config")
 	if err := os.Mkdir(dir, 0o500); err != nil {
@@ -196,9 +195,7 @@ func TestUnwritableConfigWarnsAndUsesDefaults(t *testing.T) {
 }
 
 func TestConfigSetFailsWhenConfigIsUnwritable(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root ignores directory permissions")
-	}
+	skipIfPermissionsIgnored(t)
 	db := tempDB(t)
 	dir := filepath.Join(filepath.Dir(db), "config")
 	if err := os.Mkdir(dir, 0o500); err != nil {
@@ -208,5 +205,18 @@ func TestConfigSetFailsWhenConfigIsUnwritable(t *testing.T) {
 
 	if r := runCLIAt(t, db, "config", "set", "week_start", "sunday"); r.code == 0 {
 		t.Errorf("exit 0, want non-zero; stderr: %s", r.stderr)
+	}
+}
+
+// skipIfPermissionsIgnored skips a test that needs a read-only directory
+// when this process can write to one anyway: as root, or on Windows, which
+// ignores Unix permission bits.
+func skipIfPermissionsIgnored(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows ignores Unix directory permissions")
+	}
+	if os.Getuid() == 0 {
+		t.Skip("root ignores directory permissions")
 	}
 }
