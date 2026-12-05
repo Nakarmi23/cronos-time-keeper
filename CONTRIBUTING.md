@@ -109,6 +109,24 @@ key.
 - Pull requests are merged with **rebase**, so each of your commits lands
   on `main` as you wrote it.
 
+## Releases
+
+Releases are automated with
+[release-please](https://github.com/googleapis/release-please) and
+[GoReleaser](https://goreleaser.com/), so your commit types decide what
+goes out:
+
+- `feat`, `fix`, `perf`, `revert` and `build` commits are listed in
+  `CHANGELOG.md` and cut a release. `docs`, `style`, `refactor`, `test`,
+  `ci` and `chore` commits don't.
+- Cronos is pre-1.0: a `fix` bumps the patch version, and a `feat` or a
+  breaking change bumps the minor version.
+- After each push to `main`, release-please updates an open **Release PR**
+  with the next version and changelog. Merging it tags the release, and
+  GoReleaser attaches binaries for macOS, Linux and Windows.
+- The **Release build** check runs a GoReleaser snapshot build on every pull
+  request, so a broken release config is caught before it ships.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the
