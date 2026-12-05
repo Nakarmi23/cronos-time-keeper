@@ -1,8 +1,7 @@
 # Cronos Time Keeper
 
 [![Checks](https://github.com/Nakarmi23/cronos-time-keeper/actions/workflows/checks.yml/badge.svg)](https://github.com/Nakarmi23/cronos-time-keeper/actions/workflows/checks.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/Nakarmi23/cronos-time-keeper)](https://goreportcard.com/report/github.com/Nakarmi23/cronos-time-keeper)
-[![Go version](https://img.shields.io/github/go-mod/go-version/Nakarmi23/cronos-time-keeper)](go.mod)
+[![Go 1.26+](https://img.shields.io/badge/go-1.26%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A local-first time tracker for freelancers, built for the terminal.
