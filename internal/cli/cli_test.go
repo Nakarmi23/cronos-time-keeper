@@ -11,6 +11,7 @@ import (
 	"github.com/Nakarmi23/cronos-time-keeper/internal/cli"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/testdb"
 )
 
 // result is what one in-process run of the cronos command produced.
@@ -22,10 +23,17 @@ type result struct {
 	configPath     string
 }
 
-// runCLI runs the cronos root command with args against a fresh database in
-// a temp dir, capturing its output and exit code. The TUI is replaced by a
-// stub that only counts how often it was launched.
+// runCLI runs the cronos root command with args against a fresh, migrated
+// database in a temp dir, capturing its output and exit code. The TUI is
+// replaced by a stub that only counts how often it was launched.
 func runCLI(t *testing.T, args ...string) result {
+	t.Helper()
+	return runCLIAt(t, testdb.Path(t), args...)
+}
+
+// runCLIOnNoDatabase is runCLI where no database exists yet, for tests of
+// creating one.
+func runCLIOnNoDatabase(t *testing.T, args ...string) result {
 	t.Helper()
 	return runCLIAt(t, filepath.Join(t.TempDir(), "data", "cronos.db"), args...)
 }
@@ -99,7 +107,7 @@ func TestHelpPrintsUsageAndExitsZero(t *testing.T) {
 }
 
 func TestNoArgsOpensDatabaseAndLaunchesTUI(t *testing.T) {
-	r := runCLI(t)
+	r := runCLIOnNoDatabase(t)
 
 	if r.code != 0 {
 		t.Errorf("exit code = %d, want 0; stderr: %s", r.code, r.stderr)
@@ -149,7 +157,7 @@ func TestUnopenableDatabaseFailsWithoutLaunchingTUI(t *testing.T) {
 }
 
 func TestVersionPrintsVersionWithoutOpeningDatabase(t *testing.T) {
-	r := runCLI(t, "--version")
+	r := runCLIOnNoDatabase(t, "--version")
 
 	if r.code != 0 {
 		t.Errorf("exit code = %d, want 0; stderr: %s", r.code, r.stderr)
