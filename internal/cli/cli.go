@@ -34,6 +34,9 @@ type Env struct {
 	// RunTUI launches the interactive UI over the opened service, with the
 	// config loaded from the file at the path it is given.
 	RunTUI func(svc *service.Service, cfg config.Config, configPath string) error
+	// Version is what --version prints. Empty means "dev", an untagged
+	// build.
+	Version string
 }
 
 // Run executes the command tree with args (without the program name) and
@@ -106,11 +109,16 @@ func (a *app) close() {
 }
 
 func (a *app) newRootCmd() *cobra.Command {
+	version := a.env.Version
+	if version == "" {
+		version = "dev"
+	}
 	root := &cobra.Command{
 		Use:               "cronos",
 		Short:             "Track the time you spend on work and turn it into billable records",
 		Long:              "Track the time you spend on work and turn it into billable records.\n\nRun cronos with no arguments to open the interactive terminal UI.",
 		Args:              cobra.NoArgs,
+		Version:           version,
 		SilenceErrors:     true,
 		SilenceUsage:      true,
 		PersistentPreRunE: a.open,
