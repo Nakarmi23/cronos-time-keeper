@@ -56,21 +56,6 @@ func TestOpenRejectsDatabaseFromNewerBuild(t *testing.T) {
 	}
 }
 
-func TestDefaultPathIsUnderLocalShare(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-
-	got, err := service.DefaultPath()
-	if err != nil {
-		t.Fatalf("DefaultPath: %v", err)
-	}
-	want := filepath.Join(home, ".local", "share", "cronos", "cronos.db")
-	if got != want {
-		t.Errorf("DefaultPath = %q, want %q", got, want)
-	}
-}
-
 func TestClientsSurviveReopeningTheDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cronos.db")
 	ctx := context.Background()

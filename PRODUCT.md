@@ -358,6 +358,7 @@ the Entry under the cursor with what it is worth.
 | `--version` flag                               | Done    |
 | Local SQLite storage, no setup needed          | Done    |
 | Config file for defaults (e.g. currency)       | Done    |
+| Platform file locations (XDG, AppData)         | Done    |
 | Add, list, show and edit Clients               | Done    |
 | Archive, restore and delete Clients            | Done    |
 | Add, list, show and edit Projects              | Done    |
@@ -452,12 +453,23 @@ one, which stops working.
 
 ## Configuration
 
-Preferences live in `~/.config/cronos/config.toml`, edited by hand, with
+Preferences live in a config file, edited by hand, with
 `cronos config set`, or with `:set` in the TUI. Values written by hand are checked the same way, and
 `cronos` stops with an error naming the bad setting until it is fixed. Settings
 only fill in defaults for new items and choose how things look; changing a
-setting never changes existing data. The database
-location is fixed and not configurable.
+setting never changes existing data.
+
+The config file and database sit where each platform expects them, and their
+location is not a setting:
+
+| What     | Linux and macOS                                                  | Windows                           |
+| -------- | ---------------------------------------------------------------- | --------------------------------- |
+| Config   | `$XDG_CONFIG_HOME/cronos/config.toml`, else `~/.config/cronos/`  | `%AppData%\cronos\config.toml`    |
+| Database | `$XDG_DATA_HOME/cronos/cronos.db`, else `~/.local/share/cronos/` | `%LocalAppData%\cronos\cronos.db` |
+
+XDG variables count only when they're absolute paths. On Windows, files from
+an earlier version in `.config\cronos\` and `.local\share\cronos\` under
+the profile keep being used until one exists at the new location.
 
 On every start, `cronos` creates the file if it is missing and writes the
 default for any unset setting that has one; settings you have chosen are kept.

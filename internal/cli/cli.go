@@ -24,9 +24,9 @@ type Env struct {
 	// Without one, commands that would ask for confirmation need --yes.
 	StdinIsTerminal bool
 	Stdout, Stderr  io.Writer
-	// DBPath is the database to open. main passes service.DefaultPath().
+	// DBPath is the database to open. main passes the one paths.Default locates.
 	DBPath string
-	// ConfigPath is the config file. main passes config.DefaultPath().
+	// ConfigPath is the config file. main passes the one paths.Default locates.
 	ConfigPath string
 	// Now reads the current time for the service. Nil, as main leaves it,
 	// means the real clock.
