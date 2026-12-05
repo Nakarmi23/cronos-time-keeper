@@ -1,4 +1,4 @@
-.PHONY: run build test fmt vet
+.PHONY: run build test fmt vet demo
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
 LDFLAGS := -X main.version=$(VERSION)
@@ -17,3 +17,8 @@ fmt:
 
 vet:
 	go vet ./...
+
+# demo records docs/demo.gif for the README. Needs vhs:
+# https://github.com/charmbracelet/vhs
+demo: build
+	vhs docs/demo.tape

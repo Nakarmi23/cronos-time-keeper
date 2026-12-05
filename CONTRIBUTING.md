@@ -28,6 +28,7 @@ make build    # build to bin/cronos
 make test     # run the tests
 make fmt      # gofmt
 make vet      # go vet
+make demo     # record docs/demo.gif again (needs vhs)
 ```
 
 `make run` uses your real database in `~/.local/share/cronos/`. To try
