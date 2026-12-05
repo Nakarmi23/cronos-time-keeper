@@ -172,3 +172,99 @@ func TestVersionPrintsVersionWithoutOpeningDatabase(t *testing.T) {
 		t.Errorf("--version created the database (stat err: %v)", err)
 	}
 }
+
+// filesCreated reports, for the database and the config file, whether the
+// run left one behind.
+func filesCreated(r result) map[string]bool {
+	created := map[string]bool{}
+	for what, path := range map[string]string{"database": r.dbPath, "config file": r.configPath} {
+		_, err := os.Stat(path)
+		created[what] = !os.IsNotExist(err)
+	}
+	return created
+}
+
+// assertNoFiles fails t if the run created the database or the config file.
+func assertNoFiles(t *testing.T, r result) {
+	t.Helper()
+	for what, created := range filesCreated(r) {
+		if created {
+			t.Errorf("created the %s", what)
+		}
+	}
+}
+
+func TestCompletionScriptsCreateNoFiles(t *testing.T) {
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell"} {
+		t.Run(shell, func(t *testing.T) {
+			r := runCLIOnNoDatabase(t, "completion", shell)
+
+			if r.code != 0 {
+				t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
+			}
+			if !strings.Contains(r.stdout, "cronos") {
+				t.Errorf("stdout is not a completion script for cronos:\n%.200s", r.stdout)
+			}
+			assertNoFiles(t, r)
+		})
+	}
+}
+
+func TestHelpAndVersionCreateNoFiles(t *testing.T) {
+	for _, args := range [][]string{
+		{"--version"},
+		{"--help"},
+		{"help"},
+		{"client", "--help"},
+		{"entry", "list", "--help"},
+		{"help", "client"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			r := runCLIOnNoDatabase(t, args...)
+
+			if r.code != 0 {
+				t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
+			}
+			if r.stdout == "" {
+				t.Error("printed nothing")
+			}
+			assertNoFiles(t, r)
+		})
+	}
+}
+
+func TestTabCompletionWorksAndCreatesNoFiles(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"__complete", "cl"}, "client"},
+		{[]string{"__completeNoDesc", "cl"}, "client"},
+		{[]string{"__complete", "client", "add", "--"}, "--currency"},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			r := runCLIOnNoDatabase(t, tc.args...)
+
+			if r.code != 0 {
+				t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
+			}
+			if !strings.Contains(r.stdout, tc.want) {
+				t.Errorf("completions lack %q:\n%s", tc.want, r.stdout)
+			}
+			assertNoFiles(t, r)
+		})
+	}
+}
+
+func TestDataCommandsStillCreateBothFiles(t *testing.T) {
+	r := runCLIOnNoDatabase(t, "client", "list")
+
+	if r.code != 0 {
+		t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
+	}
+	for what, created := range filesCreated(r) {
+		if !created {
+			t.Errorf("did not create the %s", what)
+		}
+	}
+}
