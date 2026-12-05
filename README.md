@@ -7,7 +7,7 @@
 
 A local-first time tracker for freelancers, built for the terminal.
 
-![Cronos: Clients, Projects and Entries panes, narrowed to one Client, with a Timer running](docs/demo.gif)
+![The Cronos TUI: Clients, Projects and Entries panes, narrowed to one Client, with a Timer running](docs/demo/tui.gif)
 
 Cronos keeps track of who you work for, what you work on, and what that work
 is worth. Use it as an interactive full-screen terminal UI, or script
@@ -58,6 +58,8 @@ make build        # binary at bin/cronos
 ```
 
 ## Quick start
+
+![The Cronos CLI: adding a Client and Project, logging time, running a Timer, and listing Entries as a table and Clients as JSON](docs/demo/cli.gif)
 
 ```sh
 # Open the interactive TUI

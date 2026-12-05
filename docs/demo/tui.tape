@@ -1,10 +1,10 @@
-# The README's demo GIF. Run `make demo` to record it again with
-# https://github.com/charmbracelet/vhs. It runs bin/cronos against a
+# The README's TUI demo. `make demo` records it again, with the CLI demo,
+# using https://github.com/charmbracelet/vhs. It runs bin/cronos against a
 # throwaway HOME filled with sample data, never your own. The sample
 # Entries are dated the two days before, so record it from Wednesday on
 # to keep them all in the week shown.
 
-Output docs/demo.gif
+Output docs/demo/tui.gif
 
 Set Shell bash
 Set FontSize 15
