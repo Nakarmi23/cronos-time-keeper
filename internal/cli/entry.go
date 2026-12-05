@@ -93,7 +93,9 @@ with a warning on stderr naming the other.`,
 	f.StringVar(&start, "start", "", "when it started, as HH:MM[:SS] or 9:15 PM")
 	f.StringVar(&end, "end", "", "when it ended, as HH:MM[:SS], 9:15 PM or +duration")
 	f.StringVar(&duration, "duration", "", "how long it lasted instead of --end, e.g. 1h30m, 90m or 1:30")
-	cmd.MarkFlagRequired("start")
+	if err := cmd.MarkFlagRequired("start"); err != nil {
+		panic(err) // only if the flag is missing, a bug
+	}
 	cmd.MarkFlagsMutuallyExclusive("end", "duration")
 	addBillableFlags(cmd, &billable, &notBillable)
 	addJSONFlag(cmd, &asJSON)

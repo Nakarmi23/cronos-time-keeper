@@ -179,7 +179,11 @@ func TestUnwritableConfigWarnsAndUsesDefaults(t *testing.T) {
 	if err := os.Mkdir(dir, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Errorf("make %s writable again: %v", dir, err)
+		}
+	})
 
 	r := runCLIAt(t, db, "client", "add", "Acme", "--json")
 
@@ -201,7 +205,11 @@ func TestConfigSetFailsWhenConfigIsUnwritable(t *testing.T) {
 	if err := os.Mkdir(dir, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			t.Errorf("make %s writable again: %v", dir, err)
+		}
+	})
 
 	if r := runCLIAt(t, db, "config", "set", "week_start", "sunday"); r.code == 0 {
 		t.Errorf("exit 0, want non-zero; stderr: %s", r.stderr)
