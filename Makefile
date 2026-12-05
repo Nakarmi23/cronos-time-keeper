@@ -18,7 +18,8 @@ fmt:
 vet:
 	go vet ./...
 
-# demo records docs/demo.gif for the README. Needs vhs:
+# demo records the README's TUI and CLI demos in docs/demo/. Needs vhs:
 # https://github.com/charmbracelet/vhs
 demo: build
-	vhs docs/demo.tape
+	vhs docs/demo/tui.tape
+	vhs docs/demo/cli.tape
