@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/Nakarmi23/cronos-time-keeper/compare/v0.1.0...v0.2.0) (2026-12-05)
+
+
+### Features
+
+* add install scripts for macOS, Linux and Windows ([0501d66](https://github.com/Nakarmi23/cronos-time-keeper/commit/0501d661c88cf98779411b755e6de3f8a0fc5fb0))
+
 ## 0.1.0 (2026-12-05)
 
 
