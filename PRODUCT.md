@@ -355,6 +355,7 @@ the Entry under the cursor with what it is worth.
 | Feature                                        | Status  |
 | ---------------------------------------------- | ------- |
 | CLI alongside the TUI (`cronos --help`)        | Done    |
+| `--version` flag                               | Done    |
 | Local SQLite storage, no setup needed          | Done    |
 | Config file for defaults (e.g. currency)       | Done    |
 | Add, list, show and edit Clients               | Done    |
@@ -402,6 +403,7 @@ the Entry under the cursor with what it is worth.
 | Command                       | What it does                                   |
 | ----------------------------- | ---------------------------------------------- |
 | `cronos`                      | Open the TUI                                   |
+| `cronos --version`            | Print the version of Cronos                    |
 | `cronos start [project]`      | Start the Timer, on a Project or with no Project (`-d` Description, `--at` an earlier time today, `--billable`/`--no-billable`); switches if one is running, asking for its Description first when it has none (`--stop-description` in scripts) |
 | `cronos stop`                 | Stop the Timer (`--at` an earlier time today, `-d` a Description, needed when it has none) |
 | `cronos status`               | Show the running Timer and how long it has run |
