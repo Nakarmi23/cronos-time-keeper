@@ -228,3 +228,14 @@ func skipIfPermissionsIgnored(t *testing.T) {
 		t.Skip("root ignores directory permissions")
 	}
 }
+
+func TestHandWrittenInvalidValueFailsConfigCommands(t *testing.T) {
+	db := tempDB(t)
+	writeConfig(t, db, `week_start = "funday"`)
+
+	for _, args := range [][]string{{"config", "get", "date_format"}, {"config", "set", "date_format", "dmy"}} {
+		if r := runCLIAt(t, db, args...); r.code == 0 || !strings.Contains(r.stderr, "funday") {
+			t.Errorf("%v: exit %d, stderr %q; want a failure naming funday", args, r.code, r.stderr)
+		}
+	}
+}

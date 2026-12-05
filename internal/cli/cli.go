@@ -42,12 +42,7 @@ type Env struct {
 // Run executes the command tree with args (without the program name) and
 // returns the process exit code.
 func Run(args []string, env Env) int {
-	cfg, err := loadConfig(env)
-	if err != nil {
-		printError(env.Stderr, err)
-		return 1
-	}
-	a := &app{env: env, cfg: cfg}
+	a := &app{env: env}
 	defer a.close()
 
 	root := a.newRootCmd()
@@ -63,33 +58,62 @@ func Run(args []string, env Env) int {
 	return 0
 }
 
-// loadConfig reads the config file and writes the defaults of any unset
-// settings into it. Failing to save them is only a warning: the defaults
-// still apply to this run.
-func loadConfig(env Env) (config.Config, error) {
-	cfg, err := config.Load(env.ConfigPath)
-	if err != nil {
-		return config.Config{}, err
-	}
-	if cfg.FillDefaults() {
-		if err := config.Save(env.ConfigPath, cfg); err != nil {
-			warn(env.Stderr, "could not save config defaults, using them for this run only: %v", err)
-		}
-	}
-	return cfg, nil
-}
-
-// app is the state shared by the commands of one run. The config is loaded
-// before anything else. The service is opened
-// before any command runs (help and other built-ins skip it) and closed when
-// the run ends.
+// app is the state shared by the commands of one run. Before a command
+// runs, the config is loaded and the service opened; commands that only
+// print skip both, and --help and --version run no command at all. The
+// service is closed when the run ends.
 type app struct {
 	env Env
 	cfg config.Config
 	svc *service.Service
 }
 
-func (a *app) open(*cobra.Command, []string) error {
+// prepare loads the config and opens the service for cmd, unless it only
+// prints.
+func (a *app) prepare(cmd *cobra.Command, _ []string) error {
+	if printsOnly(cmd) {
+		return nil
+	}
+	if err := a.loadConfig(); err != nil {
+		return err
+	}
+	return a.open()
+}
+
+// printsOnly reports whether cmd only prints, touching no files: help,
+// the completion scripts, and the hidden command the shell runs on every
+// Tab press to complete commands and flags. Cobra adds all of these to the
+// root, so only cmd's top-level command is checked.
+func printsOnly(cmd *cobra.Command) bool {
+	top := cmd
+	for top.HasParent() && top.Parent().HasParent() {
+		top = top.Parent()
+	}
+	switch top.Name() {
+	case "help", "completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:
+		return true
+	}
+	return false
+}
+
+// loadConfig reads the config file and writes the defaults of any unset
+// settings into it. Failing to save them is only a warning: the defaults
+// still apply to this run.
+func (a *app) loadConfig() error {
+	cfg, err := config.Load(a.env.ConfigPath)
+	if err != nil {
+		return err
+	}
+	if cfg.FillDefaults() {
+		if err := config.Save(a.env.ConfigPath, cfg); err != nil {
+			warn(a.env.Stderr, "could not save config defaults, using them for this run only: %v", err)
+		}
+	}
+	a.cfg = cfg
+	return nil
+}
+
+func (a *app) open() error {
 	var opts []service.Option
 	if a.env.Now != nil {
 		opts = append(opts, service.WithClock(a.env.Now))
@@ -121,7 +145,7 @@ func (a *app) newRootCmd() *cobra.Command {
 		Version:           version,
 		SilenceErrors:     true,
 		SilenceUsage:      true,
-		PersistentPreRunE: a.open,
+		PersistentPreRunE: a.prepare,
 		RunE: func(*cobra.Command, []string) error {
 			return a.env.RunTUI(a.svc, a.cfg, a.env.ConfigPath)
 		},

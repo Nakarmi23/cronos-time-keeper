@@ -16,8 +16,9 @@ func (a *app) newConfigCmd() *cobra.Command {
 		Long: fmt.Sprintf("Read and change preferences in the config file.\n\n"+
 			"Settings only fill in defaults for new items; changing one never changes existing data.\n\n"+
 			"Keys: %s", strings.Join(config.Keys(), ", ")),
-		// The config file is all these commands touch, so skip opening the database.
-		PersistentPreRunE: func(*cobra.Command, []string) error { return nil },
+		// The config file is all these commands touch: load it, but skip
+		// opening the database.
+		PersistentPreRunE: func(*cobra.Command, []string) error { return a.loadConfig() },
 	}
 	cmd.AddCommand(a.newConfigGetCmd(), a.newConfigSetCmd())
 	return cmd

@@ -38,7 +38,8 @@ machine, so there's no account, server, or sync to set up.
   Warnings go to stderr, and destructive commands take `--yes` instead of
   asking when they're not run in a terminal.
 - **Nothing to set up.** Cronos creates its database and config file the first
-  time it runs. It's pure Go (no cgo), so you get a single static binary.
+  time you use it; `--help`, `--version` and shell completion create neither.
+  It's pure Go (no cgo), so you get a single static binary.
 
 ## Installation
 

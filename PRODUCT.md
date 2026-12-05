@@ -348,7 +348,8 @@ the Entry under the cursor with what it is worth.
   error is told once, not every second while it lasts, and
   `Reloading works again.` is logged once it clears.
 - **The database** is created automatically on first run, and a config file
-  holds preferences.
+  holds preferences. Commands that only print (`--help`, `--version`,
+  `completion` and Tab completion) create neither.
 
 ## Features
 
@@ -461,6 +462,8 @@ location is fixed and not configurable.
 
 On every start, `cronos` creates the file if it is missing and writes the
 default for any unset setting that has one; settings you have chosen are kept.
+Commands that only print (`--help`, `--version`, `completion` and Tab
+completion) skip this and touch no files.
 If the file can't be written, `cronos` warns and uses the defaults for that
 run only.
 
