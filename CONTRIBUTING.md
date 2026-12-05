@@ -32,12 +32,22 @@ make lint     # golangci-lint (install it first: https://golangci-lint.run/welco
 make demo     # record the demo GIFs in docs/demo/ again (needs vhs)
 ```
 
-`make run` uses your real database in `~/.local/share/cronos/`. To try
-things out without touching it, build first, then run the binary with
-`HOME` pointed somewhere else:
+`make run` uses your real config file and database:
+
+- **Linux and macOS:** the config file in `$XDG_CONFIG_HOME/cronos/`, else
+  `~/.config/cronos/`; the database in `$XDG_DATA_HOME/cronos/`, else
+  `~/.local/share/cronos/`. XDG variables count only when absolute.
+- **Windows:** the config file in `%AppData%\cronos\`, the database in
+  `%LocalAppData%\cronos\`, or either in `.config\cronos\` or
+  `.local\share\cronos\` under your profile if an earlier version left it
+  there.
+
+The rules live in `internal/paths`. To try things out without touching your
+data, build first, then run the binary with `HOME` pointed somewhere else and
+the XDG variables unset:
 
 ```sh
-make build && HOME=$(mktemp -d) ./bin/cronos
+make build && env -u XDG_CONFIG_HOME -u XDG_DATA_HOME HOME=$(mktemp -d) ./bin/cronos
 ```
 
 ## Finding your way around
@@ -46,6 +56,7 @@ make build && HOME=$(mktemp -d) ./bin/cronos
 cmd/cronos/        entrypoint
 internal/cli/      Cobra commands
 internal/config/   config file loading and defaults
+internal/paths/    where the config file and database live on each platform
 internal/service/  domain logic and SQLite storage
 internal/ui/       Bubble Tea models, views and styles
 internal/testdb/   migrated test databases, for tests only

@@ -30,17 +30,6 @@ type Service struct {
 	version int64
 }
 
-// DefaultPath returns the fixed location of the database,
-// ~/.local/share/cronos/cronos.db, on every platform. It is deliberately not
-// configurable; tests pass their own path to Open instead.
-func DefaultPath() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("find home directory: %w", err)
-	}
-	return filepath.Join(home, ".local", "share", "cronos", "cronos.db"), nil
-}
-
 // Option configures a Service when it is opened.
 type Option func(*Service)
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/cli"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/paths"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
 )
@@ -19,12 +20,7 @@ import (
 var version string
 
 func main() {
-	dbPath, err := service.DefaultPath()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "cronos: %v\n", err)
-		os.Exit(1)
-	}
-	configPath, err := config.DefaultPath()
+	locs, err := paths.Default()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "cronos: %v\n", err)
 		os.Exit(1)
@@ -35,8 +31,8 @@ func main() {
 		StdinIsTerminal: isTerminal(os.Stdin),
 		Stdout:          os.Stdout,
 		Stderr:          os.Stderr,
-		DBPath:          dbPath,
-		ConfigPath:      configPath,
+		DBPath:          locs.Database,
+		ConfigPath:      locs.Config,
 		RunTUI:          runTUI,
 		Version:         buildVersion(),
 	}))

@@ -107,10 +107,15 @@ included.
 
 ## Configuration
 
-| What     | Where                             |
-| -------- | --------------------------------- |
-| Config   | `~/.config/cronos/config.toml`    |
-| Database | `~/.local/share/cronos/cronos.db` |
+| What     | Linux and macOS                                                  | Windows                           |
+| -------- | ---------------------------------------------------------------- | --------------------------------- |
+| Config   | `$XDG_CONFIG_HOME/cronos/config.toml`, else `~/.config/cronos/`  | `%AppData%\cronos\config.toml`    |
+| Database | `$XDG_DATA_HOME/cronos/cronos.db`, else `~/.local/share/cronos/` | `%LocalAppData%\cronos\cronos.db` |
+
+The XDG variables count only when they're absolute paths. On Windows, a
+config file or database from an earlier version, in `.config\cronos\` or
+`.local\share\cronos\` under your profile, keeps being used until one
+exists at the new location.
 
 Edit the config by hand or with `cronos config set <key> <value>`:
 
@@ -158,6 +163,7 @@ Project layout:
 cmd/cronos/        entrypoint
 internal/cli/      Cobra commands
 internal/config/   config file loading and defaults
+internal/paths/    where the config file and database live on each platform
 internal/service/  domain logic and SQLite storage
 internal/ui/       Bubble Tea models, views and styles
 docs/adr/          architecture decision records

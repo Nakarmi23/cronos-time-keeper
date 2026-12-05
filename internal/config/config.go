@@ -149,16 +149,6 @@ func (c *Config) Set(name, value string) error {
 	return nil
 }
 
-// DefaultPath returns the fixed location of the config file,
-// ~/.config/cronos/config.toml, on every platform.
-func DefaultPath() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("find home directory: %w", err)
-	}
-	return filepath.Join(home, ".config", "cronos", "config.toml"), nil
-}
-
 // FillDefaults sets every unset setting that has a default and reports
 // whether anything changed. Settings already set are kept.
 func (c *Config) FillDefaults() bool {
