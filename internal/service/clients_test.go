@@ -3,7 +3,6 @@ package service_test
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,11 +10,12 @@ import (
 	"time"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/testdb"
 )
 
 func newService(t *testing.T, opts ...service.Option) *service.Service {
 	t.Helper()
-	svc, err := service.Open(filepath.Join(t.TempDir(), "cronos.db"), opts...)
+	svc, err := service.Open(testdb.Path(t), opts...)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/testdb"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
 )
 
@@ -32,7 +33,7 @@ var dbPaths = map[*service.Service]string{}
 
 func newService(t *testing.T, opts ...service.Option) *service.Service {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "cronos.db")
+	path := testdb.Path(t)
 	svc, err := service.Open(path, opts...)
 	if err != nil {
 		t.Fatalf("Open: %v", err)

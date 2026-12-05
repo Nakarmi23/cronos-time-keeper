@@ -90,7 +90,7 @@ func TestConfigSetTimeFormat(t *testing.T) {
 }
 
 func TestConfigDoesNotOpenDatabase(t *testing.T) {
-	r := runCLI(t, "config", "set", "week_start", "sunday")
+	r := runCLIOnNoDatabase(t, "config", "set", "week_start", "sunday")
 
 	if r.code != 0 {
 		t.Fatalf("exit %d, stderr: %s", r.code, r.stderr)
