@@ -1,0 +1,30 @@
+version: "2"
+
+linters:
+  # The standard set: errcheck, govet, ineffassign, staticcheck, unused.
+  default: standard
+  settings:
+    errcheck:
+      exclude-functions:
+        # Rolling back after a commit, or on an error already returned.
+        - (*database/sql.Tx).Rollback
+    staticcheck:
+      checks:
+        - all
+        # The defaults' exclusions, kept.
+        - -ST1000
+        - -ST1003
+        - -ST1016
+        - -ST1020
+        - -ST1021
+        - -ST1022
+        # De Morgan rewrites: "a && !(b && c)" reads better as written.
+        - -QF1001
+  exclusions:
+    presets:
+      # Unchecked Close, Flush, os.Remove and fmt.Fprint*, as on stderr.
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt

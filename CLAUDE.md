@@ -19,6 +19,7 @@ and [Lip Gloss v2](https://github.com/charmbracelet/lipgloss) (`charm.land/lipgl
 - `make build` — build to `bin/cronos`
 - `make test` — run tests
 - `make fmt` / `make vet` — format and vet
+- `make lint` — golangci-lint, configured in `.golangci.yml`
 
 ## Rules
 
@@ -39,7 +40,7 @@ and [Lip Gloss v2](https://github.com/charmbracelet/lipgloss) (`charm.land/lipgl
   feature, screen, keybinding, or the project's direction, edit `PRODUCT.md`
   (status, features table, keybindings) in the same commit as the code. It is
   a high-level product overview, not technical documentation.
-- Run `gofmt` and `go vet ./...` before committing.
+- Run `gofmt`, `go vet ./...` and `golangci-lint run ./...` before committing.
 - **Branch naming:** `<type>/<ticket-number>-<ticket-title>[-<meta-details>]`,
   all lowercase kebab-case.
   - `<type>` is a Conventional Commits type (`feat`, `fix`, `docs`,
