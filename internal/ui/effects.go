@@ -61,8 +61,9 @@ const (
 type narrowAct int
 
 const (
-	// keepNarrowing leaves the narrowing as it is.
-	keepNarrowing narrowAct = iota
+	// keepNarrowing leaves the narrowing as it is. It is the zero value,
+	// so effects{} keeps the narrowing without naming it.
+	keepNarrowing narrowAct = iota //nolint:unused // names the zero value
 	// narrowIn narrows to narrowIntent.to: from Clients, a Client or
 	// Personal, and from Projects, a Project.
 	narrowIn

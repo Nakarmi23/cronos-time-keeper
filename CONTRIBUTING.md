@@ -28,6 +28,7 @@ make build    # build to bin/cronos
 make test     # run the tests
 make fmt      # gofmt
 make vet      # go vet
+make lint     # golangci-lint (install it first: https://golangci-lint.run/welcome/install/)
 make demo     # record the demo GIFs in docs/demo/ again (needs vhs)
 ```
 
@@ -76,7 +77,7 @@ key.
 4. **Check your work:**
 
    ```sh
-   make fmt && make vet && make test
+   make fmt && make vet && make lint && make test
    ```
 
 ## Commits
@@ -92,8 +93,8 @@ key.
 
 - Fill in the pull request template: what changed, and how you know it
   works.
-- The **Checks** workflow must pass: gofmt, `go vet`, a tidy `go.mod`, and
-  the tests on Linux, macOS and Windows.
+- The **Checks** workflow must pass: gofmt, `go vet`, golangci-lint, a tidy
+  `go.mod`, and the tests on Linux, macOS and Windows.
 - Pull requests are merged with **rebase**, so each of your commits lands
   on `main` as you wrote it.
 
