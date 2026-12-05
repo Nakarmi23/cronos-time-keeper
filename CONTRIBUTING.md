@@ -1,0 +1,102 @@
+# Contributing to Cronos
+
+Thanks for wanting to help. Bug reports, ideas and pull requests are all
+welcome. By taking part you agree to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Before you start
+
+- **Bugs and small fixes:** open a pull request straight away, or an issue
+  first if you'd like to talk it through.
+- **New features or big changes:** please
+  [open an issue](https://github.com/Nakarmi23/cronos-time-keeper/issues/new/choose)
+  first, so we can agree on the approach before you spend time on it.
+  Cronos is meant to stay a single-user, local tool: multiple users, sync
+  and remote storage are out of scope.
+- **Security problems:** don't open an issue. See [SECURITY.md](SECURITY.md).
+
+## Setting up
+
+You need [Go](https://go.dev/dl/) 1.26 or later. Cronos is pure Go (no
+cgo), so nothing else is needed.
+
+```sh
+git clone https://github.com/Nakarmi23/cronos-time-keeper.git
+cd cronos-time-keeper
+make run      # run the app
+make build    # build to bin/cronos
+make test     # run the tests
+make fmt      # gofmt
+make vet      # go vet
+```
+
+`make run` uses your real database in `~/.local/share/cronos/`. To try
+things out without touching it, build first, then run the binary with
+`HOME` pointed somewhere else:
+
+```sh
+make build && HOME=$(mktemp -d) ./bin/cronos
+```
+
+## Finding your way around
+
+```
+cmd/cronos/        entrypoint
+internal/cli/      Cobra commands
+internal/config/   config file loading and defaults
+internal/service/  domain logic and SQLite storage
+internal/ui/       Bubble Tea models, views and styles
+internal/testdb/   migrated test databases, for tests only
+docs/adr/          architecture decision records
+```
+
+- [`PRODUCT.md`](PRODUCT.md) describes every feature, command and
+  keybinding.
+- [`CONTEXT.md`](CONTEXT.md) defines the domain terms (Client, Project,
+  Rate, Entry and so on). Please use them as written, in code and in text.
+- [`docs/adr/`](docs/adr) records the main design decisions.
+- `CLAUDE.md` and `docs/agents/` are instructions for AI coding agents. You
+  don't need to read them, but they follow the same rules as this guide.
+
+The TUI and the CLI are thin layers over `internal/service`. A new
+capability usually goes in the service first, then gets a command and a
+key.
+
+## Making a change
+
+1. **Branch** from an up-to-date `main`, named
+   `<type>/<issue-number>-<short-title>`, e.g. `fix/42-timer-pause-drift`.
+   Leave out the issue number if there is no issue.
+2. **Write tests.** Every package has tests that run the real thing: CLI
+   tests run commands in-process, and UI tests press keys and read the
+   screen. Add tests in the same style for what you change.
+3. **Update `PRODUCT.md`** in the same commit when you add, remove or
+   change a feature, command or keybinding.
+4. **Check your work:**
+
+   ```sh
+   make fmt && make vet && make test
+   ```
+
+## Commits
+
+- Follow [Conventional Commits](https://www.conventionalcommits.org/):
+  `<type>(<optional scope>): <description>`, e.g.
+  `feat(ui): add timer view`. Types: `feat`, `fix`, `docs`, `style`,
+  `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Keep each commit to one logical change that builds and passes the tests
+  on its own. Split a refactor and a feature into separate commits.
+
+## Pull requests
+
+- Fill in the pull request template: what changed, and how you know it
+  works.
+- The **Checks** workflow must pass: gofmt, `go vet`, a tidy `go.mod`, and
+  the tests on Linux, macOS and Windows.
+- Pull requests are merged with **rebase**, so each of your commits lands
+  on `main` as you wrote it.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the
+[MIT License](LICENSE).
