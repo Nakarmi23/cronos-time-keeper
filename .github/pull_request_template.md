@@ -8,6 +8,7 @@
 
 ## Checklist
 
+- [ ] The pull request targets `develop`, not `main`
 - [ ] `make fmt`, `make vet`, `make lint` and `make test` pass
 - [ ] Each commit is one logical change, in [Conventional Commits](https://www.conventionalcommits.org/) style
 - [ ] `PRODUCT.md` is updated if a feature, command or keybinding changed

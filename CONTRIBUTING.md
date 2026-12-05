@@ -64,9 +64,20 @@ The TUI and the CLI are thin layers over `internal/service`. A new
 capability usually goes in the service first, then gets a command and a
 key.
 
+## Branches
+
+- **`develop`** is where work lands. Branch from it, and open your pull
+  request against it.
+- **`main`** holds released code. It is the repo's default branch, so
+  check the base when you open a pull request: it should be `develop`.
+
+A release is a pull request from `develop` into `main`, merged with a
+merge commit and tagged. `main` is then merged back into `develop`, so
+`develop` always holds everything `main` has.
+
 ## Making a change
 
-1. **Branch** from an up-to-date `main`, named
+1. **Branch** from an up-to-date `develop`, named
    `<type>/<issue-number>-<short-title>`, e.g. `fix/42-timer-pause-drift`.
    Leave out the issue number if there is no issue.
 2. **Write tests.** Every package has tests that run the real thing: CLI
@@ -95,8 +106,8 @@ key.
   works.
 - The **Checks** workflow must pass: gofmt, `go vet`, golangci-lint, a tidy
   `go.mod`, and the tests on Linux, macOS and Windows.
-- Pull requests are merged with **rebase**, so each of your commits lands
-  on `main` as you wrote it.
+- Pull requests into `develop` are merged with **rebase**, so each of your
+  commits lands as you wrote it.
 
 ## License
 

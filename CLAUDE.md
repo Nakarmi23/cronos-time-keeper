@@ -51,18 +51,25 @@ and [Lip Gloss v2](https://github.com/charmbracelet/lipgloss) (`charm.land/lipgl
   - `<meta-details>` is optional extra context (e.g. `wip`, `spike`, `v2`).
   - Examples: `feat/2-cobra-root-sqlite-bootstrap`,
     `fix/14-timer-pause-drift-hotfix`.
+- **Branches:** `develop` is where work lands; `main` holds released code
+  and stays the repo's default branch. Ticket PRs target `develop` (pass
+  `--base develop` to `gh pr create`), and are merged with rebase. A
+  release is a PR from `develop` into `main`, merged with a merge commit,
+  after which `main` is merged back into `develop`. Never commit or push
+  to `main` or `develop` directly.
 - **Branching for tickets:** every ticket gets its own branch. Never commit
-  ticket work directly to `main`. Pick the base from the ticket's
+  ticket work directly to `develop` or `main`. Pick the base from the ticket's
   dependencies (its "blocked by" issues, see `docs/agents/issue-tracker.md`):
   - **No unmerged dependencies** (none at all, or all already merged): branch
-    from an up-to-date `main` (`git fetch` and branch from `origin/main`).
+    from an up-to-date `develop` (`git fetch` and branch from
+    `origin/develop`).
   - **Exactly one unmerged dependency:** branch from that dependency's branch,
     and open the PR against that branch so its diff shows only this ticket.
-    Once the dependency merges, rebase onto `main` and retarget the PR to
-    `main`.
-  - **Several unmerged dependencies:** branch from an up-to-date `main`, then
-    `git merge` each unmerged dependency branch into it. Open the PR against
-    `main`, and list the dependency PRs in its description, noting that they
+    Once the dependency merges, rebase onto `develop` and retarget the PR
+    to `develop`.
+  - **Several unmerged dependencies:** branch from an up-to-date `develop`,
+    then `git merge` each unmerged dependency branch into it. Open the PR
+    against `develop`, and list the dependency PRs in its description, noting that they
     must merge first.
   - If a dependency branch changes later, bring those changes in (rebase onto
     it in the single-dependency case, merge it again otherwise).
