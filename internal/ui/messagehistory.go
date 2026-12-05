@@ -2,12 +2,17 @@ package ui
 
 import (
 	"slices"
+	"sync/atomic"
 	"time"
 )
 
 // maxMessages is how many Messages the history keeps, dropping the oldest
 // beyond it, so a session left open for days doesn't grow without bound.
 const maxMessages = 500
+
+// historyRevs numbers each change to any messageHistory, so no two
+// histories, even copies that went separate ways, share a rev.
+var historyRevs atomic.Int64
 
 // messageBatch is the Messages delivered by one update, and when. Batches
 // alike delivered one after another are kept as one, at the latest time.
@@ -36,6 +41,9 @@ type messageHistory struct {
 	// acknowledged is the numbers, from 1, of the Messages after the
 	// first seen that have been seen in an alert.
 	acknowledged map[int]bool
+	// rev changes whenever the batches do, so their rendering can be
+	// cached until then.
+	rev int64
 }
 
 // add keeps messages delivered at at as one batch, or, when they are the
@@ -56,6 +64,7 @@ func (h *messageHistory) add(at time.Time, messages []message) {
 	}
 	h.count += len(messages)
 	h.drop(h.kept - maxMessages)
+	h.rev = historyRevs.Add(1)
 }
 
 // drop forgets the oldest n Messages, counting them as seen, as they can't
