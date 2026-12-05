@@ -160,4 +160,4 @@ can agree on the approach.
 
 ## License
 
-A license hasn't been chosen yet.
+Cronos is released under the [MIT License](LICENSE).
