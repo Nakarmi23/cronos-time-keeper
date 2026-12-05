@@ -41,6 +41,9 @@ deletes Entries by hand, one at a time or several at once in visual
 mode, and can narrow to the Entries with no Project yet. Detail shows
 the Entry under the cursor with what it is worth.
 
+Cronos is released as v0.x: each release has a changelog and prebuilt
+binaries for macOS, Linux and Windows, and installing no longer needs Go.
+
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
   its rates, rounded if the new Currency has fewer decimal places, and warns
@@ -392,6 +395,7 @@ the Entry under the cursor with what it is worth.
 | TUI Continue an Entry with `s`                 | Done    |
 | TUI add, edit and delete Entries               | Done    |
 | TUI visual mode on Entries                     | Done    |
+| Versioned releases with prebuilt binaries      | Done    |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |

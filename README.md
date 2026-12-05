@@ -43,13 +43,29 @@ machine, so there's no account, server, or sync to set up.
 
 ## Installation
 
+### Prebuilt binary
+
+Download the archive for your platform from the
+[latest release](https://github.com/Nakarmi23/cronos-time-keeper/releases/latest).
+There are builds for macOS, Linux and Windows, on amd64 and arm64. Unpack
+it and put `cronos` (`cronos.exe` on Windows) somewhere on your `PATH`:
+
+```sh
+tar -xzf cronos_<version>_darwin_arm64.tar.gz
+sudo mv cronos /usr/local/bin/
+```
+
+`checksums.txt` in the release lists the SHA-256 of every archive.
+
+### With Go
+
 You need [Go](https://go.dev/dl/) 1.26 or later.
 
 ```sh
 go install github.com/Nakarmi23/cronos-time-keeper/cmd/cronos@latest
 ```
 
-Or build from source:
+### From source
 
 ```sh
 git clone https://github.com/Nakarmi23/cronos-time-keeper.git
