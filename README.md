@@ -1,6 +1,13 @@
 # Cronos Time Keeper
 
+[![Checks](https://github.com/Nakarmi23/cronos-time-keeper/actions/workflows/checks.yml/badge.svg)](https://github.com/Nakarmi23/cronos-time-keeper/actions/workflows/checks.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/Nakarmi23/cronos-time-keeper)](https://goreportcard.com/report/github.com/Nakarmi23/cronos-time-keeper)
+[![Go version](https://img.shields.io/github/go-mod/go-version/Nakarmi23/cronos-time-keeper)](go.mod)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A local-first time tracker for freelancers, built for the terminal.
+
+![Cronos: Clients, Projects and Entries panes, narrowed to one Client, with a Timer running](docs/demo.gif)
 
 Cronos keeps track of who you work for, what you work on, and what that work
 is worth. Use it as an interactive full-screen terminal UI, or script
@@ -83,6 +90,20 @@ the focused pane.
 
 For every command, keybinding and setting, see [PRODUCT.md](PRODUCT.md).
 
+## Shell completion
+
+Cronos can complete its commands and flags. Generate the script for your
+shell and load it the usual way, for example:
+
+```sh
+cronos completion zsh > "${fpath[1]}/_cronos"     # zsh
+cronos completion bash > ~/.local/share/bash-completion/completions/cronos
+cronos completion fish > ~/.config/fish/completions/cronos.fish
+```
+
+`cronos completion <shell> --help` explains each shell, PowerShell
+included.
+
 ## Configuration
 
 | What     | Where                             |
@@ -143,6 +164,9 @@ docs/adr/          architecture decision records
 
 `CONTEXT.md` defines the domain terms (Client, Project, Rate and so on), and
 `docs/adr/` records the main design decisions.
+
+`CLAUDE.md` and `docs/agents/` are instructions for AI coding agents that
+work on this repo. You don't need them to use or contribute to Cronos.
 
 ## Contributing
 
