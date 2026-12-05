@@ -90,7 +90,54 @@ shows the time you haven't sorted yet. The hint bar at the
 bottom shows the mode and the most useful keys, and `?` lists every key for
 the focused pane.
 
-For every command, keybinding and setting, see [PRODUCT.md](PRODUCT.md).
+The full lists are below: [Commands](#commands),
+[TUI controls](#tui-controls) and [Configuration](#configuration).
+
+## Commands
+
+| Command                            | What it does |
+| ---------------------------------- | ------------ |
+| `cronos`                           | Open the TUI |
+| `cronos --version`                 | Print the version |
+| `cronos start [project]`           | Start the Timer, on a Project or with no Project. `-d` sets the Description, `--at` starts it earlier today, `--billable`/`--no-billable` override Billable. If a Timer is running, it switches, asking for the old one's Description first if it has none (`--stop-description` in scripts) |
+| `cronos stop`                      | Stop the Timer. `--at` stops it earlier today, `-d` sets the Description (needed when it has none) |
+| `cronos status`                    | Show the running Timer and how long it has run |
+| `cronos entry add`                 | Log time by hand: `--start` with `--end` or `--duration`, on `--date` (today by default), with `--project`, `-d` and `--billable`/`--no-billable` |
+| `cronos entry list`                | List this week's Entries, newest first. `--from`/`--to` pick other days; `--client`, `--project`, `--personal` or `--no-project` narrow the list |
+| `cronos entry show <id>`           | Show one Entry |
+| `cronos entry edit <id>`           | Change an Entry's Description, Project (`--project`, `--no-project`), date, start, end or Billable |
+| `cronos entry delete <id>`         | Permanently delete an Entry |
+| `cronos client add <name>`         | Add a Client with its Currency and Default Rate |
+| `cronos client list`               | List active Clients (`--archived` includes archived ones) |
+| `cronos client show <client>`      | Show one Client |
+| `cronos client edit <client>`      | Change a Client's name, Slug, Currency, Default Rate or notes |
+| `cronos client archive <client>`   | Archive a Client and its active Projects |
+| `cronos client restore <client>`   | Restore a Client and the Projects archived with it |
+| `cronos client delete <client>`    | Permanently delete a Client that has no Projects |
+| `cronos project add <name>`        | Add a Project for a Client (`--client`), or a Personal Project |
+| `cronos project list`              | List active Projects, optionally for one Client (`--client`); `--archived` includes archived ones |
+| `cronos project show <project>`    | Show one Project |
+| `cronos project edit <project>`    | Change a Project's name, Slug, Rate or Billable, a Personal Project's Currency, or move it (`--to-client`, `--to-personal`) |
+| `cronos project archive <project>` | Archive a Project |
+| `cronos project restore <project>` | Restore a Project (its Client must not be archived) |
+| `cronos project delete <project>`  | Permanently delete a Project with no tracked time |
+| `cronos config get <key>`          | Print a setting |
+| `cronos config set <key> <value>`  | Change a setting, creating the config file if needed |
+
+Some things that apply to every command:
+
+- **Naming things.** A Client or Project can be given by its ID, Slug or
+  name. If a name matches more than one, the command fails and lists the
+  matches, so you can retry with a Slug, an ID or `--client`. Entries have
+  no names, so use the ID that `entry list` shows.
+- **Slugs.** Renaming a Client or Project keeps its Slug. Setting a new Slug
+  replaces the old one, which stops working.
+- **Output.** Commands print a table, or JSON with `--json`. In JSON, an
+  Entry's start and end are in UTC and its `duration` is in seconds, and
+  `status --json` prints `null` when no Timer is running. Warnings go to
+  stderr, so they never mix into JSON.
+- **Deleting.** `delete` asks before it deletes. When it isn't run in a
+  terminal, as in scripts, it asks nothing and needs `--yes` instead.
 
 ## Shell completion
 
@@ -106,7 +153,156 @@ cronos completion fish > ~/.config/fish/completions/cronos.fish
 `cronos completion <shell> --help` explains each shell, PowerShell
 included.
 
+## TUI controls
+
+The hint bar at the bottom shows the current mode, a few useful keys, and
+`? help`. The modes are:
+
+| Mode         | When                                   | Keys are |
+| ------------ | -------------------------------------- | -------- |
+| `NORMAL`     | Usually                                | Commands |
+| `VISUAL (n)` | While `n` rows are selected            | Commands on those rows |
+| `FILTER`     | While typing a search                  | Text |
+| `INSERT`     | While a form is open                   | Text |
+| `COMMAND`    | On the command line                    | Text |
+
+### Everywhere
+
+| Key                   | Action |
+| --------------------- | ------ |
+| `?`                   | Show every key for the focused pane (`?` or `esc` closes it) |
+| `1` / `2` / `3` / `4` | Focus Clients, Projects, Entries or Messages |
+| `tab` / `shift+tab`   | Focus the next or previous pane |
+| `h` / `l`             | Focus the left or right column |
+| `s`                   | Start a Timer (in Entries, on a finished Entry, continue it instead) |
+| `S`                   | Stop the running Timer, asking for a Description if it has none |
+| `X`                   | Clear all narrowing in Projects and Entries, keeping searches |
+| `:`                   | Open the [command line](#command-line) |
+| `esc`                 | Close the innermost thing: a popup, form or dialog, then the selection, then the search. It never quits |
+| `q`                   | Quit (in `NORMAL` mode) |
+| `ctrl+c`              | Quit, always |
+
+### Moving in lists
+
+Clients, Projects and Entries scroll inside their pane and show where you
+are in the bottom border, such as `12 of 240`.
+
+| Key                 | Action |
+| ------------------- | ------ |
+| `↑`/`k`, `↓`/`j`    | Move up or down a row |
+| `gg` / `G`          | Jump to the top or bottom |
+| `ctrl+d` / `ctrl+u` | Move down or up half a page |
+| `ctrl+f` / `ctrl+b` | Move down or up a full page |
+
+### Clients pane
+
+| Key           | Action |
+| ------------- | ------ |
+| `n`           | Add a Client |
+| `e`           | Edit the selected Client |
+| `enter`       | Narrow Projects and Entries to this Client or Personal (on **All**, clear the narrowing) |
+| `a`           | Archive the Client and its active Projects |
+| `r`           | Restore the Client |
+| `d`           | Delete the Client, after confirming |
+| `V` / `space` | Select rows ([visual mode](#visual-mode)) |
+| `/`           | Search by name or Slug |
+| `.`           | Show or hide archived Clients |
+| `x`           | Clear all narrowing |
+
+### Projects pane
+
+| Key           | Action |
+| ------------- | ------ |
+| `n`           | Add a Project |
+| `e`           | Edit or move the selected Project |
+| `enter`       | Narrow Entries to this Project (on **No Project**, to Entries with no Project) |
+| `a`           | Archive the Project |
+| `r`           | Restore the Project (its Client must not be archived) |
+| `d`           | Delete the Project, after confirming |
+| `V` / `space` | Select rows ([visual mode](#visual-mode)) |
+| `/`           | Search by name or Slug |
+| `.`           | Show or hide archived Projects |
+| `x`           | Clear the narrowing |
+
+### Entries pane
+
+| Key           | Action |
+| ------------- | ------ |
+| `s`           | Continue the Entry under the cursor: start a new Timer with its Description, Project and Billable |
+| `n`           | Add an Entry |
+| `e`           | Edit the Entry, or move it to another Project |
+| `d`           | Delete the Entry, after confirming |
+| `V` / `space` | Select Entries ([visual mode](#visual-mode)) |
+| `/`           | Search by Description, Project or Client name |
+| `x`           | Widen the narrowing one step: Project → Client → everything |
+
+In a search, `enter` keeps the search and `esc` clears it.
+
+### Visual mode
+
+`V` or `space` in Clients, Projects or Entries starts selecting rows, so you
+can act on several at once.
+
+| Key     | Action |
+| ------- | ------ |
+| `V`     | Select from here to wherever the cursor moves |
+| `space` | Select or unselect this row |
+| `a`     | Archive every selected Client or Project |
+| `r`     | Restore every selected Client or Project |
+| `d`     | Delete every selected item, after confirming once |
+| `b`     | Flip Billable on every selected Entry |
+| `m`     | Move every selected Entry to a Project, or No Project |
+| `esc`   | Clear the selection |
+
+Items that can't be changed, such as a Client that still has Projects, are
+skipped and listed with the reason in Messages. The rest are changed.
+
+### Forms and dialogs
+
+Add and edit forms open as a popup and take typing straight away.
+
+| Key                                   | Action |
+| ------------------------------------- | ------ |
+| `tab`/`↓`, `shift+tab`/`↑`            | Next or previous field |
+| `←`/`h`, `→`/`l`                      | Change a choice, such as a Project's Client |
+| `space`                               | Flip Billable |
+| Typing, then `↑`/`↓` or `ctrl+p`/`ctrl+n` | Search a Project picker and move between matches |
+| `enter`                               | Save |
+| `esc`                                 | Cancel |
+
+In a confirmation dialog, Cancel is focused first. `y` confirms, `n` or
+`esc` cancels, and `←`/`→`, `tab`, `enter` and `space` work the buttons. An
+error popup closes with `y`, `enter` or `esc`.
+
+### Command line
+
+`:` opens the command line in the hint bar. `enter` runs the command and
+`esc` cancels.
+
+| Command              | What it does |
+| -------------------- | ------------ |
+| `:q`, `:quit`        | Quit |
+| `:set <key> <value>` | Change a [setting](#settings) and save it to the config file |
+
+### Mouse
+
+The mouse works in `NORMAL` and `VISUAL` mode. Every mouse action also has
+a key.
+
+| Mouse             | Action |
+| ----------------- | ------ |
+| Click a pane      | Focus it |
+| Click a row       | Move the cursor to it |
+| Scroll the wheel  | Scroll the list or Messages under the pointer, three rows at a time |
+
+To select text while Cronos has the mouse, hold `shift` (or `option` in some
+macOS terminals).
+
 ## Configuration
+
+Cronos creates its config file and database the first time you use it, in
+the place each platform expects. `--help`, `--version` and shell completion
+create neither.
 
 | What     | Linux and macOS                                                  | Windows                           |
 | -------- | ---------------------------------------------------------------- | --------------------------------- |
@@ -118,15 +314,28 @@ config file or database from an earlier version, in `.config\cronos\` or
 `.local\share\cronos\` under your profile, keeps being used until one
 exists at the new location.
 
-Edit the config by hand or with `cronos config set <key> <value>`:
+To back up your data, copy the database file.
+
+### Settings
+
+Change a setting by editing the config file, with `cronos config set`, or
+with `:set` in the TUI:
 
 ```sh
 cronos config set default_currency EUR
 cronos config get default_currency
 ```
 
-Settings only provide defaults for new items. Changing a setting never
-changes data you already have. To back up your data, copy the database file.
+| Key                | What it does | Values | Default |
+| ------------------ | ------------ | ------ | ------- |
+| `default_currency` | Currency for new Clients and Personal Projects | Any ISO 4217 code, e.g. `EUR` | `USD` |
+| `date_format`      | How dates are shown: `2026-10-24`, `24/10/2026` or `10/24/2026` | `iso`, `dmy`, `mdy` | `iso` |
+| `time_format`      | How times are shown: `14:05` or `2:05 PM` | `24h`, `12h` | `24h` |
+| `week_start`       | First day of the week, for the week `cronos entry list` shows | `monday` … `sunday` | `monday` |
+
+Settings only fill in defaults for new items and choose how things look.
+Changing a setting never changes data you already have. If a setting in the
+file is invalid, `cronos` stops with an error naming it until you fix it.
 
 ## Roadmap
 
@@ -175,6 +384,17 @@ docs/adr/          architecture decision records
 
 `CLAUDE.md` and `docs/agents/` are instructions for AI coding agents that
 work on this repo. You don't need them to use or contribute to Cronos.
+
+## Inspiration
+
+Cronos borrows ideas from a few tools that do their jobs well:
+
+- [Timewarrior](https://timewarrior.net/): fast time tracking from the
+  command line.
+- [lazygit](https://github.com/jesseduffield/lazygit): a keyboard-driven
+  terminal UI built from panes.
+- [Clockify](https://clockify.me/): organising time by Client and Project,
+  with rates that turn hours into money.
 
 ## Contributing
 
