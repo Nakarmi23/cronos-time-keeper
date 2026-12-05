@@ -69,9 +69,9 @@ type clientsPane struct {
 	// Project, for All.
 	activeClients, activeProjects int
 	search                        textinput.Model
-	scroll                        scroller  // the cursor, an index into rows(), and the rows in view
-	selection                     selection // the rows picked while selecting
-	form                          clientForm
+	scroll                        scroller    // the cursor, an index into rows(), and the rows in view
+	selection                     selection   // the rows picked while selecting
+	form                          *clientForm // the add or edit form, set when it opens: held by pointer, as Bubble Tea copies the model on every update
 }
 
 // deleteClientMsg answers the question whether to delete client.
@@ -296,10 +296,10 @@ func (t clientsPane) updateBrowse(msg tea.Msg) (clientsPane, tea.Cmd, effects) {
 		e.noteErr(t.reload(c.ID))
 	case key.Matches(press, keys.add):
 		t.mode = editing
-		t.form = newClientForm(nil, t.defaultCurrency)
+		t.form = new(newClientForm(nil, t.defaultCurrency))
 	case key.Matches(press, keys.edit) && hasSelection:
 		t.mode = editing
-		t.form = newClientForm(&c, t.defaultCurrency)
+		t.form = new(newClientForm(&c, t.defaultCurrency))
 	case key.Matches(press, keys.narrowProjects):
 		e.narrow = t.narrowIntent()
 	case key.Matches(press, keys.clearNarrowing) && t.narrowed:
@@ -391,7 +391,9 @@ func (t clientsPane) updateForm(msg tea.Msg) (clientsPane, tea.Cmd, effects) {
 		}
 	}
 	var cmd tea.Cmd
-	t.form, cmd = t.form.Update(msg)
+	var updated clientForm
+	updated, cmd = t.form.Update(msg)
+	t.form = &updated
 	return t, cmd, effects{}
 }
 
@@ -408,7 +410,9 @@ func (t clientsPane) save() (clientsPane, tea.Cmd, effects) {
 		warnings, err := t.svc.CheckUpdateClient(context.Background(), t.form.editing.ID, ch)
 		if err != nil {
 			var cmd tea.Cmd
-			t.form, cmd = t.form.showError(err)
+			var updated clientForm
+			updated, cmd = t.form.showError(err)
+			t.form = &updated
 			return t, cmd, effects{}
 		}
 		if len(warnings) > 0 {
@@ -437,7 +441,9 @@ func (t clientsPane) commit() (clientsPane, tea.Cmd, effects) {
 	}
 	if err != nil {
 		var cmd tea.Cmd
-		t.form, cmd = t.form.showError(err)
+		var updated clientForm
+		updated, cmd = t.form.showError(err)
+		t.form = &updated
 		return t, cmd, effects{}
 	}
 

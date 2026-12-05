@@ -40,9 +40,9 @@ type projectsPane struct {
 	archivedForNarrowing bool
 	hasArchived          bool // whether any Project is archived, when none are shown
 	search               textinput.Model
-	scroll               scroller  // the cursor, an index into the rows, and the rows in view
-	selection            selection // the rows picked while selecting
-	form                 projectForm
+	scroll               scroller     // the cursor, an index into the rows, and the rows in view
+	selection            selection    // the rows picked while selecting
+	form                 *projectForm // the add or edit form, set when it opens: held by pointer, as Bubble Tea copies the model on every update
 }
 
 // deleteProjectMsg answers the question whether to delete project.
@@ -381,9 +381,9 @@ func (t *projectsPane) openForm(p *service.Project) effects {
 		return messageEffects(err.Error(), messageError)
 	}
 	t.mode = editing
-	t.form = newProjectForm(p, clients, t.defaultCurrency)
+	t.form = new(newProjectForm(p, clients, t.defaultCurrency))
 	if n := t.narrowing; p == nil && n.to == narrowClient {
-		t.form = t.form.chooseClient(t.form.indexOf(&n.client))
+		t.form = new(t.form.chooseClient(t.form.indexOf(&n.client)))
 	}
 	return effects{}
 }
@@ -399,7 +399,9 @@ func (t projectsPane) updateForm(msg tea.Msg) (projectsPane, tea.Cmd, effects) {
 		}
 	}
 	var cmd tea.Cmd
-	t.form, cmd = t.form.Update(msg)
+	var updated projectForm
+	updated, cmd = t.form.Update(msg)
+	t.form = &updated
 	return t, cmd, effects{}
 }
 
@@ -414,7 +416,9 @@ func (t projectsPane) save() (projectsPane, tea.Cmd, effects) {
 		warnings, err := t.svc.CheckUpdateProject(context.Background(), t.form.editing.ID, ch)
 		if err != nil {
 			var cmd tea.Cmd
-			t.form, cmd = t.form.showError(err)
+			var updated projectForm
+			updated, cmd = t.form.showError(err)
+			t.form = &updated
 			return t, cmd, effects{}
 		}
 		if len(warnings) > 0 {
@@ -442,7 +446,9 @@ func (t projectsPane) commit() (projectsPane, tea.Cmd, effects) {
 	}
 	if err != nil {
 		var cmd tea.Cmd
-		t.form, cmd = t.form.showError(err)
+		var updated projectForm
+		updated, cmd = t.form.showError(err)
+		t.form = &updated
 		return t, cmd, effects{}
 	}
 
