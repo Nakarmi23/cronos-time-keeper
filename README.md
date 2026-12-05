@@ -146,17 +146,10 @@ docs/adr/          architecture decision records
 
 ## Contributing
 
-Issues and pull requests are welcome. Before you start on anything big, please
-[open an issue](https://github.com/Nakarmi23/cronos-time-keeper/issues) so we
-can agree on the approach.
-
-- Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org/)
-  style, e.g. `feat(ui): add timer view`.
-- Keep each commit to one logical change that builds and passes tests on its
-  own.
-- Run `make fmt`, `make vet` and `make test` before opening a PR.
-- If your change adds or alters a feature, command or keybinding, update
-  `PRODUCT.md` in the same PR.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for how to set up, the commit style, and what a pull request needs. Please
+follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report security
+problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
