@@ -74,6 +74,7 @@ type Model struct {
 	messages     []message        // gathered from the panes and the root model, until delivered
 	history      messageHistory   // every Message delivered this session
 	messagesPane messagesPane     // the Messages pane, showing history
+	historyCache *historyCache    // history as last rendered, shared by copies of the model
 	now          func() time.Time // the time, which tests set
 	highlighted  int              // the batch drawn highlighted, by its id, or 0 for none
 	highlight    int              // how many highlights have started, numbering their timers
@@ -99,12 +100,13 @@ type Model struct {
 // at configPath, fills in defaults for new items.
 func New(svc *service.Service, cfg config.Config, configPath string) Model {
 	m := Model{
-		cfg:         cfg,
-		configPath:  configPath,
-		svc:         svc,
-		now:         time.Now,
-		dataChanged: svc.DataChanged,
-		lastRight:   entriesPaneID,
+		cfg:          cfg,
+		configPath:   configPath,
+		svc:          svc,
+		now:          time.Now,
+		dataChanged:  svc.DataChanged,
+		lastRight:    entriesPaneID,
+		historyCache: &historyCache{},
 	}
 	m.track, m.messages = newTrackData(svc)
 	m.track.entries.now = m.now

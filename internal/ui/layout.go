@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 )
 
 // tier is how much of the Track view fits in the terminal, picked from its
@@ -177,7 +179,42 @@ func (m *Model) fitLists() {
 // historyLines is the history rendered width columns wide, with dates as
 // date_format says.
 func (m Model) historyLines(width int) []messageLine {
-	return renderHistory(m.history, width, m.dateLayout, m.timeLayout, m.highlighted)
+	if m.historyCache == nil {
+		return renderHistory(m.history, width, m.dateLayout, m.timeLayout, m.highlighted)
+	}
+	return m.historyCache.lines(m, width)
+}
+
+// historyCache is the history as last rendered, at each width asked for,
+// so it is drawn again only when it or how it is drawn changes, not on
+// every update: a full history is up to a thousand styled lines. The
+// lines it returns are shared, and must not be changed.
+type historyCache struct {
+	key     historyKey
+	byWidth map[int][]messageLine
+}
+
+// historyKey is everything the history's rendering depends on but width.
+type historyKey struct {
+	rev         int64
+	dateLayout  string
+	timeLayout  config.TimeLayout
+	highlighted int
+}
+
+// lines is m's history rendered width columns wide, as renderHistory
+// draws it.
+func (c *historyCache) lines(m Model, width int) []messageLine {
+	key := historyKey{m.history.rev, m.dateLayout, m.timeLayout, m.highlighted}
+	if key != c.key || c.byWidth == nil {
+		c.key, c.byWidth = key, map[int][]messageLine{}
+	}
+	lines, ok := c.byWidth[width]
+	if !ok {
+		lines = renderHistory(m.history, width, m.dateLayout, m.timeLayout, m.highlighted)
+		c.byWidth[width] = lines
+	}
+	return lines
 }
 
 // fitMessages fits the Messages pane to the history, in the pane it has, or
