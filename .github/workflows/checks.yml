@@ -32,6 +32,18 @@ jobs:
           go mod tidy
           git diff --exit-code go.mod go.sum
 
+  golangci-lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+
   test:
     name: Test (${{ matrix.os }})
     strategy:

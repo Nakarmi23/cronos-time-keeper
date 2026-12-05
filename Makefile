@@ -1,4 +1,4 @@
-.PHONY: run build test fmt vet demo
+.PHONY: run build test fmt vet lint demo
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
 LDFLAGS := -X main.version=$(VERSION)
@@ -17,6 +17,10 @@ fmt:
 
 vet:
 	go vet ./...
+
+# lint needs golangci-lint: https://golangci-lint.run/welcome/install/
+lint:
+	golangci-lint run ./...
 
 # demo records the README's TUI and CLI demos in docs/demo/. Needs vhs:
 # https://github.com/charmbracelet/vhs
