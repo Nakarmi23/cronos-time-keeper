@@ -147,3 +147,20 @@ func TestUnopenableDatabaseFailsWithoutLaunchingTUI(t *testing.T) {
 		t.Errorf("TUI launched %d times despite database failure, want 0", r.tuiRuns)
 	}
 }
+
+func TestVersionPrintsVersionWithoutOpeningDatabase(t *testing.T) {
+	r := runCLI(t, "--version")
+
+	if r.code != 0 {
+		t.Errorf("exit code = %d, want 0; stderr: %s", r.code, r.stderr)
+	}
+	if r.stdout != "cronos version dev\n" {
+		t.Errorf("stdout = %q, want %q", r.stdout, "cronos version dev\n")
+	}
+	if r.tuiRuns != 0 {
+		t.Errorf("--version launched the TUI %d times, want 0", r.tuiRuns)
+	}
+	if _, err := os.Stat(r.dbPath); !os.IsNotExist(err) {
+		t.Errorf("--version created the database (stat err: %v)", err)
+	}
+}
