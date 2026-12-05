@@ -2,11 +2,11 @@ package ui
 
 import (
 	"context"
-	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/testdb"
 )
 
 // countingLookups counts the Clients and Projects resolved through it.
@@ -43,7 +43,7 @@ type trackFixture struct {
 // newTrackFixture is the fixture, counting its lookups from the start.
 func newTrackFixture(t *testing.T) *trackFixture {
 	t.Helper()
-	svc, err := service.Open(filepath.Join(t.TempDir(), "cronos.db"))
+	svc, err := service.Open(testdb.Path(t))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

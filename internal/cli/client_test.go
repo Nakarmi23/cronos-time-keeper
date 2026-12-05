@@ -2,17 +2,18 @@ package cli_test
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/testdb"
 )
 
-// tempDB returns a database path for tests that run several commands
-// against the same data.
+// tempDB returns the path of a migrated database for tests that run
+// several commands against the same data.
 func tempDB(t *testing.T) string {
 	t.Helper()
-	return filepath.Join(t.TempDir(), "cronos.db")
+	return testdb.Path(t)
 }
 
 func mustRun(t *testing.T, db string, args ...string) result {
