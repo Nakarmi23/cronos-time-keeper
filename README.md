@@ -381,6 +381,7 @@ make build    # build to bin/cronos
 make test     # run the tests
 make fmt      # gofmt
 make vet      # go vet
+make vulncheck  # govulncheck: known vulnerabilities in code Cronos calls
 ```
 
 Project layout:

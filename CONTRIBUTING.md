@@ -29,6 +29,7 @@ make test     # run the tests
 make fmt      # gofmt
 make vet      # go vet
 make lint     # golangci-lint (install it first: https://golangci-lint.run/welcome/install/)
+make vulncheck  # govulncheck: known vulnerabilities in code Cronos calls
 make demo     # record the demo GIFs in docs/demo/ again (needs vhs)
 ```
 
@@ -106,6 +107,10 @@ key.
   works.
 - The **Checks** workflow must pass: gofmt, `go vet`, golangci-lint, a tidy
   `go.mod`, and the tests on Linux, macOS and Windows.
+- The **Vulncheck** workflow runs
+  [govulncheck](https://go.dev/doc/security/vuln/) on every pull request,
+  and weekly on `main`. If it flags a dependency, update it; if it flags
+  the standard library, bump the Go version in `go.mod`.
 - Pull requests are merged with **rebase**, so each of your commits lands
   on `main` as you wrote it.
 
