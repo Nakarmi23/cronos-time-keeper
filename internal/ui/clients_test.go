@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -208,12 +209,23 @@ func (u *tui) client(ref string) service.Client {
 	return c
 }
 
+// quit reports whether the last update asked the TUI to quit. tea.Quit
+// answers at once, so a command still running after a moment, such as a
+// Message's highlight timer, is not one, and is left to finish on its own
+// rather than waited for.
 func (u *tui) quit() bool {
 	if u.cmd == nil {
 		return false
 	}
-	_, ok := u.cmd().(tea.QuitMsg)
-	return ok
+	msg := make(chan tea.Msg, 1)
+	go func() { msg <- u.cmd() }()
+	select {
+	case m := <-msg:
+		_, ok := m.(tea.QuitMsg)
+		return ok
+	case <-time.After(100 * time.Millisecond):
+		return false
+	}
 }
 
 func TestListShowsActiveClients(t *testing.T) {
