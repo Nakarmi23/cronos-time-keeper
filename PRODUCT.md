@@ -13,7 +13,9 @@ It runs entirely in the terminal, with two equivalent ways to use it:
 - **CLI** — `cronos <command> …` does the same things non-interactively, so
   every capability can be scripted.
 
-All data lives in one local SQLite file. No account, server, or setup is needed.
+It is a local application: all data stays on the user's machine and it works
+offline. There is no account, server, subscription or sync, so no one else
+holds the user's data.
 
 ## Direction
 
@@ -360,7 +362,7 @@ binaries for macOS, Linux and Windows, and installing no longer needs Go.
 | ---------------------------------------------- | ------- |
 | CLI alongside the TUI (`cronos --help`)        | Done    |
 | `--version` flag                               | Done    |
-| Local SQLite storage, no setup needed          | Done    |
+| Fully local and offline, no account or setup   | Done    |
 | Config file for defaults (e.g. currency)       | Done    |
 | Platform file locations (XDG, AppData)         | Done    |
 | Add, list, show and edit Clients               | Done    |

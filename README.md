@@ -10,8 +10,9 @@ A local-first time tracker for freelancers, built for the terminal.
 
 Cronos keeps track of who you work for, what you work on, and what that work
 is worth. Use it as an interactive full-screen terminal UI, or script
-every feature from the command line. Your data lives in one SQLite file on your
-machine, so there's no account, server, or sync to set up.
+every feature from the command line. It runs entirely on your machine: your
+data never leaves it, it works offline, and there's no account, server or
+subscription.
 
 > **Status:** early development. Clients, Projects, rates, currencies and
 > time tracking work in both the TUI and the CLI. Reports are next. See the
@@ -19,6 +20,9 @@ machine, so there's no account, server, or sync to set up.
 
 ## Features
 
+- **Local and private.** Your Clients, rates and hours stay on your computer.
+  Nothing is uploaded, nothing needs a network, and no service can shut down
+  or lock you out of your own data.
 - **Two ways to use it.** Run `cronos` for the TUI, or `cronos <command>` for
   the same features from scripts.
 - **Clients and Projects.** Organise work by Client, or keep side work in
