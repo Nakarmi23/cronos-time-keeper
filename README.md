@@ -43,6 +43,37 @@ machine, so there's no account, server, or sync to set up.
 
 ## Installation
 
+### Install script
+
+On macOS or Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Nakarmi23/cronos-time-keeper/main/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Nakarmi23/cronos-time-keeper/main/install.ps1 | iex
+```
+
+The script downloads the latest release for your OS and CPU, checks it
+against the release's `checksums.txt`, and installs `cronos`:
+
+| OS            | Installs to                         | PATH                                   |
+| ------------- | ----------------------------------- | -------------------------------------- |
+| macOS, Linux  | `~/.local/bin/cronos`               | Tells you if the folder isn't on it    |
+| Windows       | `%LOCALAPPDATA%\Programs\cronos`    | Adds the folder to your user `PATH`    |
+
+To pick a release or a folder, set `CRONOS_VERSION` (e.g. `v0.1.0`) or
+`CRONOS_INSTALL_DIR`. With `install.sh` you can also pass flags:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Nakarmi23/cronos-time-keeper/main/install.sh | sh -s -- --version v0.1.0 --dir /usr/local/bin
+```
+
+Run the script again to upgrade.
+
 ### Prebuilt binary
 
 Download the archive for your platform from the

@@ -42,7 +42,8 @@ mode, and can narrow to the Entries with no Project yet. Detail shows
 the Entry under the cursor with what it is worth.
 
 Cronos is released as v0.x: each release has a changelog and prebuilt
-binaries for macOS, Linux and Windows, and installing no longer needs Go.
+binaries for macOS, Linux and Windows, and installing no longer needs Go:
+a one-line install script fetches and verifies the right binary.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -396,6 +397,8 @@ binaries for macOS, Linux and Windows, and installing no longer needs Go.
 | TUI add, edit and delete Entries               | Done    |
 | TUI visual mode on Entries                     | Done    |
 | Versioned releases with prebuilt binaries      | Done    |
+| Install script for macOS, Linux and Windows    | Done    |
+| Package managers (Homebrew, Scoop, Winget, …)  | Later   |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
 | Invoicing                                      | Later   |
