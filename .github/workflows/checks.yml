@@ -1,10 +1,23 @@
 name: Checks
 
+# Runs only when a change touches code or the files that build, lint or
+# install it, so docs-only changes skip it.
+
 on:
   push:
     branches: [main]
+    paths: &code-paths
+      - "**.go"
+      - go.mod
+      - go.sum
+      - .golangci.yml
+      - .goreleaser.yaml
+      - install.sh
+      - install.ps1
+      - .github/workflows/checks.yml
   pull_request:
     branches: [main]
+    paths: *code-paths
 
 permissions:
   contents: read

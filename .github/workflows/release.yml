@@ -6,10 +6,24 @@ name: Release
 #
 # Both jobs run in this one workflow because a tag pushed with the default
 # GITHUB_TOKEN doesn't trigger other workflows.
+#
+# It runs only for pushes that change code, so docs-only merges don't touch
+# the Release PR.
 
 on:
   push:
     branches: [main]
+    paths:
+      - "**.go"
+      - go.mod
+      - go.sum
+      - .goreleaser.yaml
+      - install.sh
+      - install.ps1
+      # Merging the Release PR only changes these, and must still tag it.
+      - .release-please-manifest.json
+      - release-please-config.json
+      - .github/workflows/release.yml
 
 permissions:
   contents: read
