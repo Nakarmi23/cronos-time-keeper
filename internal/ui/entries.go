@@ -864,7 +864,8 @@ func (t entriesPane) shortHelp() []key.Binding {
 		return entriesSelectingHelp()
 	}
 	// Starting a Timer is what the pane is for, so it comes first.
-	bindings := []key.Binding{t.startHelp(), keys.add}
+	bindings := append([]key.Binding{keys.startTimer}, t.continueHelp()...)
+	bindings = append(bindings, keys.add)
 	if _, ok := t.selected(); ok {
 		bindings = append(bindings, keys.edit)
 	}
@@ -884,7 +885,9 @@ func (t entriesPane) fullHelp() []key.Binding {
 	case selecting:
 		return append(motionHelp(), entriesSelectingHelp()...)
 	}
-	bindings := append(motionHelp(), t.startHelp(), keys.add)
+	bindings := append(motionHelp(), keys.startTimer)
+	bindings = append(bindings, t.continueHelp()...)
+	bindings = append(bindings, keys.add)
 	if _, ok := t.selected(); ok {
 		bindings = append(bindings, keys.edit, keys.del, keys.selectRange, keys.toggleSelected)
 	}
@@ -903,20 +906,20 @@ func entriesSelectingHelp() []key.Binding {
 	return []key.Binding{keys.del, keys.flipBillable, keys.move, keys.selectRange, keys.toggleSelected, keys.clearSelection}
 }
 
-// continuable is the Entry under the cursor, if it has ended, so s
+// continuable is the Entry under the cursor, if it has ended, so c
 // continues it.
 func (t entriesPane) continuable() (service.Entry, bool) {
 	e, ok := t.selected()
 	return e, ok && !e.Running()
 }
 
-// startHelp is what s does: continue the Entry under the cursor, or start
-// a Timer from the Start popup.
-func (t entriesPane) startHelp() key.Binding {
+// continueHelp is c, continue, while the cursor is on an Entry that has
+// ended, and nothing otherwise.
+func (t entriesPane) continueHelp() []key.Binding {
 	if _, ok := t.continuable(); ok {
-		return keys.continueEntry
+		return []key.Binding{keys.continueEntry}
 	}
-	return keys.startTimer
+	return nil
 }
 
 // narrowingHelp is what x does, if anything: widen a Project's narrowing
