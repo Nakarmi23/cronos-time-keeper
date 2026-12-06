@@ -106,10 +106,12 @@ key.
 - Fill in the pull request template: what changed, and how you know it
   works.
 - The **Checks** workflow must pass: gofmt, `go vet`, golangci-lint, a tidy
-  `go.mod`, and the tests on Linux, macOS and Windows.
+  `go.mod`, and the tests on Linux, macOS and Windows. It runs only when
+  a pull request changes code (Go files, modules, lint, release or install
+  config); docs-only pull requests skip it.
 - The **Vulncheck** workflow runs
-  [govulncheck](https://go.dev/doc/security/vuln/) on every pull request,
-  and weekly on `main`. If it flags a dependency, update it; if it flags
+  [govulncheck](https://go.dev/doc/security/vuln/) on pull requests that
+  change Go code or modules, and weekly on `main`. If it flags a dependency, update it; if it flags
   the standard library, bump the Go version in `go.mod`.
 - Pull requests are merged with **rebase**, so each of your commits lands
   on `main` as you wrote it.
@@ -126,11 +128,11 @@ goes out:
   `ci` and `chore` commits don't.
 - Cronos is pre-1.0: a `fix` bumps the patch version, and a `feat` or a
   breaking change bumps the minor version.
-- After each push to `main`, release-please updates an open **Release PR**
+- After each push to `main` that changes code, release-please updates an open **Release PR**
   with the next version and changelog. Merging it tags the release, and
   GoReleaser attaches binaries for macOS, Linux and Windows.
 - The **Release build** check runs a GoReleaser snapshot build on every pull
-  request, so a broken release config is caught before it ships.
+  request that changes code, so a broken release config is caught before it ships.
 
 ## License
 

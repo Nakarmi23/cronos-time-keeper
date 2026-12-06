@@ -2,13 +2,20 @@ name: Vulncheck
 
 # govulncheck reports known vulnerabilities in the Go standard library and
 # modules that Cronos's code actually calls. New advisories appear without
-# any change here, so it also runs weekly on main.
+# any change here, so it also runs weekly on main. Pushes and pull requests
+# run it only when they touch Go code or modules.
 
 on:
   push:
     branches: [main]
+    paths: &code-paths
+      - "**.go"
+      - go.mod
+      - go.sum
+      - .github/workflows/vulncheck.yml
   pull_request:
     branches: [main]
+    paths: *code-paths
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
