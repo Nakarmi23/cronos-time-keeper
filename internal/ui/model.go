@@ -97,7 +97,9 @@ type Model struct {
 }
 
 // New returns the root model over svc. cfg, loaded from the config file
-// at configPath, fills in defaults for new items.
+// at configPath, fills in defaults for new items. It opens on Entries,
+// where most of the work happens, with the left column remembering
+// Clients, for h.
 func New(svc *service.Service, cfg config.Config, configPath string) Model {
 	m := Model{
 		cfg:          cfg,
@@ -105,6 +107,8 @@ func New(svc *service.Service, cfg config.Config, configPath string) Model {
 		svc:          svc,
 		now:          time.Now,
 		dataChanged:  svc.DataChanged,
+		focus:        entriesPaneID,
+		lastLeft:     clientsPaneID,
 		lastRight:    entriesPaneID,
 		historyCache: &historyCache{},
 	}
