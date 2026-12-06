@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/Nakarmi23/cronos-time-keeper/compare/v0.2.0...v0.2.1) (2026-12-06)
+
+
+### Build and Dependencies
+
+* **deps:** bump charm.land/bubbletea/v2 ([9bbfa5e](https://github.com/Nakarmi23/cronos-time-keeper/commit/9bbfa5e3afb349ffaa2ff67d435a735b516c8b62))
+
 ## [0.2.0](https://github.com/Nakarmi23/cronos-time-keeper/compare/v0.1.0...v0.2.0) (2026-12-05)
 
 
