@@ -36,8 +36,8 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 Clients, Projects and time tracking are complete, in both the TUI and
 the CLI. The CLI runs the **Timer** and manages Entries by hand. In the
-TUI, `s` starts a Timer, or continues the Entry under the cursor in
-Entries, the status bar shows it, and `S` stops it. The Entries pane
+TUI, `s` starts a Timer from any pane, `c` continues the Entry under the
+cursor in Entries, the status bar shows it, and `S` stops it. The Entries pane
 lists tracked time by day with day and week totals. It adds, edits and
 deletes Entries by hand, one at a time or several at once in visual
 mode, and can narrow to the Entries with no Project yet. Detail shows
@@ -189,8 +189,8 @@ a one-line install script fetches and verifies the right binary.
   day's total counts what the search lists, while the week's counts the
   whole narrowing. The cursor moves over Entries
   only, skipping headers, and `/` searches by Description, Project or
-  Client name. `s` on an Entry **continues** it, after asking first in
-  a dialog naming the Entry and any running Timer it stops: a new Timer
+  Client name. `c` on an Entry that has ended **continues** it, after
+  asking first in a dialog naming the Entry and any running Timer it stops: a new Timer
   starts with that Entry's Description, Project and Billable and a Rate
   Snapshot from the Project as it is now,
   switching from any running Timer and logging news of both, as the
@@ -198,7 +198,9 @@ a one-line install script fetches and verifies the right binary.
   on an archived Project can't be continued, which an error popup says.
   When the running Timer it would switch from has no Description, the
   Start popup opens filled in from the Entry, on its Ended Timer field.
-  On the pinned Timer, `s` opens the Start popup as in other panes.
+  `c` does nothing on the pinned Timer or in visual mode. `s` opens the
+  Start popup here as in every pane, whatever the cursor is on, starting
+  from the narrowing rather than the Entry under the cursor.
   `n` adds an Entry in a form with a Description, a Project (the Start
   popup's picker, starting on the Project, Client or Personal Entries is
   narrowed to), a Date (today to start with), a Start, an End (which also
@@ -395,7 +397,7 @@ a one-line install script fetches and verifies the right binary.
 | TUI Entries list by day, with totals           | Done    |
 | TUI Clients and Projects cards, Week times     | Done    |
 | TUI Start popup on `s`, with a Project picker  | Done    |
-| TUI Continue an Entry with `s`                 | Done    |
+| TUI Continue an Entry with `c`                 | Done    |
 | TUI add, edit and delete Entries               | Done    |
 | TUI visual mode on Entries                     | Done    |
 | Versioned releases with prebuilt binaries      | Done    |
@@ -508,7 +510,7 @@ warning before saving), an error popup, or the help popup shows its own keys ins
 | -------------- | ------ |
 | `?`            | Show every key for the focused pane in a popup (`?` or `esc` closes it) |
 | `:`            | Open the command line, in `NORMAL` mode only (see below) |
-| `s`            | Start a Timer in the Start popup, from any pane in `NORMAL` mode (in Entries, on an Entry that has ended, continue it instead) |
+| `s`            | Start a Timer in the Start popup, from any pane in `NORMAL` mode, Entries included, whatever the cursor is on |
 | `S`            | Stop the running Timer, from any pane in `NORMAL` mode, asking for a Description when it has none |
 | `X`            | Clear every narrowing, in Projects and Entries, from any pane in `NORMAL` mode, keeping each pane's search (listed in the help popup while anything is narrowed) |
 | `esc`          | Close the innermost layer: the popup, form or dialog, then the selection, then the search. It never quits |
@@ -619,7 +621,7 @@ rest are changed. A cancelled delete keeps the selection.
 
 | Key             | Action                                        |
 | --------------- | --------------------------------------------- |
-| `s`             | Continue the Entry under the cursor, after asking: start a new Timer with its Description, Project and Billable (on the running Timer, open the Start popup) |
+| `c`             | Continue the Entry under the cursor, after asking: start a new Timer with its Description, Project and Billable (only on an Entry that has ended, not on the running Timer) |
 | `n`             | Add an Entry                                  |
 | `e`             | Edit the Entry under the cursor, or move it to another Project or No Project (on the running Timer, with no End) |
 | `d`             | Delete the Entry under the cursor, after confirming in a dialog |

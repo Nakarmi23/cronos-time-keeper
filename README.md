@@ -134,9 +134,9 @@ cronos --help
 ```
 
 In the TUI, `tab` moves between the Clients, Projects and Entries panes, `n`
-adds an item, `e` edits it, `/` searches, and `q` quits. `s` starts a Timer
-(or continues the Entry under the cursor), and `S` stops it. `enter` on a
-Client or Project narrows the panes to its work, and `enter` on **No Project**
+adds an item, `e` edits it, `/` searches, and `q` quits. `s` starts a Timer,
+`c` in Entries continues the Entry under the cursor, and `S` stops it.
+`enter` on a Client or Project narrows the panes to its work, and `enter` on **No Project**
 shows the time you haven't sorted yet. The hint bar at the
 bottom shows the mode and the most useful keys, and `?` lists every key for
 the focused pane.
@@ -225,7 +225,7 @@ The hint bar at the bottom shows the current mode, a few useful keys, and
 | `1` / `2` / `3` / `4` | Focus Clients, Projects, Entries or Messages |
 | `tab` / `shift+tab`   | Focus the next or previous pane |
 | `h` / `l`             | Focus the left or right column |
-| `s`                   | Start a Timer (in Entries, on a finished Entry, continue it instead) |
+| `s`                   | Start a Timer in the Start popup |
 | `S`                   | Stop the running Timer, asking for a Description if it has none |
 | `X`                   | Clear all narrowing in Projects and Entries, keeping searches |
 | `:`                   | Open the [command line](#command-line) |
@@ -279,7 +279,7 @@ are in the bottom border, such as `12 of 240`.
 
 | Key           | Action |
 | ------------- | ------ |
-| `s`           | Continue the Entry under the cursor: start a new Timer with its Description, Project and Billable |
+| `c`           | Continue the finished Entry under the cursor, after confirming: start a new Timer with its Description, Project and Billable |
 | `n`           | Add an Entry |
 | `e`           | Edit the Entry, or move it to another Project |
 | `d`           | Delete the Entry, after confirming |

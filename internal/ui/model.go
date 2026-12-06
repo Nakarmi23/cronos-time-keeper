@@ -238,10 +238,12 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 				}
 				return m, nil
 			case key.Matches(msg, keys.startTimer):
-				if e, ok := m.track.entries.continuable(); m.focus == entriesPaneID && ok {
+				return m.openStart()
+			case key.Matches(msg, keys.continueEntry) && m.focus == entriesPaneID:
+				if e, ok := m.track.entries.continuable(); ok {
 					return m.askContinue(e), nil
 				}
-				return m.openStart()
+				return m, nil
 			case key.Matches(msg, keys.openCommand):
 				c, cmd := newCommandLine()
 				m.command = &c
@@ -541,9 +543,8 @@ func (m Model) buttonStyle() lipgloss.Style {
 	return buttonStyle.Background(m.stripColor)
 }
 
-// isStartTimer is whether b is s, keys.startTimer or what a pane has it
-// do instead, which the hint bar and help popup show in every pane that
-// doesn't show it already.
+// isStartTimer is whether b is s, keys.startTimer, which the hint bar and
+// help popup show in every pane that doesn't show it already.
 func isStartTimer(b key.Binding) bool {
 	return b.Help().Key == keys.startTimer.Help().Key
 }
