@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/Nakarmi23/cronos-time-keeper/compare/v0.2.1...v0.3.0) (2026-12-06)
+
+
+### Features
+
+* **ui:** separate the start and continue keys in Entries ([60b2216](https://github.com/Nakarmi23/cronos-time-keeper/commit/60b2216753f5d079645efa24e5338b7853385762))
+* **ui:** start the TUI on the Entries pane ([ff6be74](https://github.com/Nakarmi23/cronos-time-keeper/commit/ff6be74d4e4153f2cb78c23c3a01067e50426452))
+
 ## [0.2.1](https://github.com/Nakarmi23/cronos-time-keeper/compare/v0.2.0...v0.2.1) (2026-12-06)
 
 
