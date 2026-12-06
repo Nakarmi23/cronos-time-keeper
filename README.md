@@ -133,9 +133,10 @@ cronos entry list
 cronos --help
 ```
 
-In the TUI, `tab` moves between the Clients, Projects and Entries panes, `n`
-adds an item, `e` edits it, `/` searches, and `q` quits. `s` starts a Timer,
-`c` in Entries continues the Entry under the cursor, and `S` stops it.
+The TUI opens on the Entries pane, with the cursor on the running Timer or
+your newest Entry. `tab` moves between the Clients, Projects and Entries
+panes, `n` adds an item, `e` edits it, `/` searches, and `q` quits. `s` starts
+a Timer, `c` in Entries continues the Entry under the cursor, and `S` stops it.
 `enter` on a Client or Project narrows the panes to its work, and `enter` on **No Project**
 shows the time you haven't sorted yet. The hint bar at the
 bottom shows the mode and the most useful keys, and `?` lists every key for
@@ -205,6 +206,9 @@ cronos completion fish > ~/.config/fish/completions/cronos.fish
 included.
 
 ## TUI controls
+
+The TUI opens with focus on the Entries pane, its cursor on the running
+Timer or else the newest Entry; `h` or `1` goes to Clients.
 
 The hint bar at the bottom shows the current mode, a few useful keys, and
 `? help`. The modes are:

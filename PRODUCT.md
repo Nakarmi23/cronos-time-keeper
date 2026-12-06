@@ -113,7 +113,9 @@ a one-line install script fetches and verifies the right binary.
   confirmation (or `--yes` in scripts).
 - **The TUI** opens on the **Track** view: a status bar at the top
   (`Cronos · Track · No Timer`), two columns of boxed panes, and a one-line
-  hint bar at the bottom. While a Timer runs, the status bar shows it in
+  hint bar at the bottom. It always opens with focus on **Entries**, where
+  most of the work happens, its cursor on the pinned running Timer or else
+  the newest Entry; `h` or `1` goes to Clients. While a Timer runs, the status bar shows it in
   place of `No Timer`, as `● 1:23:45 Fix login bug · Acme › Site $`: its
   elapsed time, ticking every second, its Description (or
   `(no description)`), its Client and Project (`Personal › Blog`, or
@@ -400,6 +402,7 @@ a one-line install script fetches and verifies the right binary.
 | TUI Continue an Entry with `c`                 | Done    |
 | TUI add, edit and delete Entries               | Done    |
 | TUI visual mode on Entries                     | Done    |
+| TUI opens on the Entries pane                  | Done    |
 | Versioned releases with prebuilt binaries      | Done    |
 | Install script for macOS, Linux and Windows    | Done    |
 | Package managers (Homebrew, Scoop, Winget, …)  | Later   |

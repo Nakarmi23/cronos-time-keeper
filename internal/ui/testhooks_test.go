@@ -40,3 +40,9 @@ func TimerTicking(m tea.Model) bool {
 func TimerTick() tea.Msg {
 	return timerTickMsg{}
 }
+
+// PreviewedClient is the ID of the Client whose Projects Detail's preview
+// was last loaded for, or 0 when none was.
+func PreviewedClient(m tea.Model) int64 {
+	return m.(Model).track.previewOf
+}

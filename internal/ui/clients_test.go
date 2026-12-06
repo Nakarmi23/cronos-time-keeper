@@ -53,8 +53,23 @@ func start(t *testing.T, svc *service.Service) *tui {
 }
 
 // startWith opens the TUI over svc with cfg, as start does with its own,
-// saving settings to a config file of its own.
+// saving settings to a config file of its own, and focuses Clients, where
+// most tests begin. launchWith leaves focus where the TUI opens it.
 func startWith(t *testing.T, svc *service.Service, cfg config.Config) *tui {
+	t.Helper()
+	return launchWith(t, svc, cfg).press("1")
+}
+
+// launch opens the TUI over svc as a person would, with focus where the
+// TUI puts it at launch, configured as start does.
+func launch(t *testing.T, svc *service.Service) *tui {
+	t.Helper()
+	return launchWith(t, svc, config.Config{DefaultCurrency: "EUR"})
+}
+
+// launchWith opens the TUI over svc with cfg, saving settings to a config
+// file of its own, with focus where the TUI puts it at launch.
+func launchWith(t *testing.T, svc *service.Service, cfg config.Config) *tui {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.toml")
 	m, _ := ui.New(svc, cfg, path).Update(tea.WindowSizeMsg{Width: 120, Height: 40})
