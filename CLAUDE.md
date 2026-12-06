@@ -85,3 +85,10 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Ralph loop
+
+The external `ralph` tool works `ready-for-agent` issues unattended in Docker
+sandboxes, one PR per Ticket, stacking PRs on their blockers. This repo's
+settings are in `.ralph/` (`config.sh` holds the checks a Ticket must pass);
+see `docs/agents/ralph.md`.

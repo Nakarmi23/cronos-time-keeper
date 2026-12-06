@@ -15,3 +15,6 @@
 
 # /brag launch-video output
 brag-output*/
+
+# Ralph loop state: logs, plans, pid files (config in .ralph/ is committed)
+/.ralph/state/
