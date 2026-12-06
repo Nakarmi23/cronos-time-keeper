@@ -36,8 +36,8 @@ See `CONTEXT.md` for the exact meaning of these terms.
 
 Clients, Projects and time tracking are complete, in both the TUI and
 the CLI. The CLI runs the **Timer** and manages Entries by hand. In the
-TUI, `s` starts a Timer from any pane, `c` continues the Entry under the
-cursor in Entries, the status bar shows it, and `S` stops it. The Entries pane
+TUI, `s` starts a Timer from any pane and `c` continues the Entry under
+the cursor in Entries; the status bar shows the Timer, and `S` stops it. The Entries pane
 lists tracked time by day with day and week totals. It adds, edits and
 deletes Entries by hand, one at a time or several at once in visual
 mode, and can narrow to the Entries with no Project yet. Detail shows
