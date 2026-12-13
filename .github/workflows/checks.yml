@@ -131,6 +131,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'new cronos.exe not in place after install over running copy' }
           if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { throw 'running copy died' }
 
+          # Install a third time while the copy is still locked: it must
+          # succeed and leave cronos.exe usable (a leftover .old stays).
+          ./install.ps1
+          & "$env:RUNNER_TEMP\bin7\cronos.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'new cronos.exe not in place after third install over running copy' }
+
           # Stop it, then install again: the surviving .old must be removed.
           Stop-Process -Id $p.Id -Force; Start-Sleep -Seconds 1
           ./install.ps1
@@ -152,6 +158,12 @@ jobs:
           & "$env:RUNNER_TEMP\bin5\cronos.exe" --version
           if ($LASTEXITCODE -ne 0) { throw 'new cronos.exe not in place after install over running copy' }
           if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { throw 'running copy died' }
+
+          # Install a third time while the copy is still locked: it must
+          # succeed and leave cronos.exe usable (a leftover .old stays).
+          Get-Content -Raw ./install.ps1 | Invoke-Expression
+          & "$env:RUNNER_TEMP\bin5\cronos.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'new cronos.exe not in place after third install over running copy' }
 
           # Stop it, then install again: the surviving .old must be removed.
           Stop-Process -Id $p.Id -Force; Start-Sleep -Seconds 1
