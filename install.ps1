@@ -9,7 +9,9 @@
 #
 # The archive is checked against the release's checksums.txt before
 # anything is installed, and the install directory is added to the user
-# PATH if it isn't there yet.
+# PATH if it isn't there yet. A cronos.exe that is running is renamed
+# aside rather than overwritten, so nothing needs closing first; the
+# renamed copy is removed on the next run.
 
 # Everything runs from Install-Cronos, so a download cut off halfway
 # through `irm | iex` runs nothing.
@@ -71,7 +73,32 @@ function Install-Cronos {
 
         Expand-Archive -Path (Join-Path $tmp $archive) -DestinationPath (Join-Path $tmp 'x')
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        Copy-Item -Force (Join-Path $tmp 'x\cronos.exe') (Join-Path $dir 'cronos.exe')
+
+        # Remove copies renamed aside by an earlier run. One that is still
+        # running stays locked, so it's left alone without failing.
+        Get-ChildItem -Path $dir -Filter 'cronos.exe.*.old' -ErrorAction SilentlyContinue |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+
+        # Windows won't overwrite a running cronos.exe but lets it be
+        # renamed, so move any existing copy aside before the new one goes in.
+        $exe = Join-Path $dir 'cronos.exe'
+        $aside = $null
+        if (Test-Path -LiteralPath $exe) {
+            $aside = "$exe.$([Guid]::NewGuid().ToString('N')).old"
+            Move-Item -LiteralPath $exe -Destination $aside
+        }
+        try {
+            Copy-Item -Force (Join-Path $tmp 'x\cronos.exe') $exe
+        }
+        catch {
+            # Put the original back if the new one couldn't be placed.
+            if ($aside) {
+                Remove-Item -LiteralPath $exe -Force -ErrorAction SilentlyContinue
+                Move-Item -LiteralPath $aside -Destination $exe -Force
+            }
+            throw
+        }
+        if ($aside) { Remove-Item -LiteralPath $aside -Force -ErrorAction SilentlyContinue }
     }
     finally {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

@@ -120,6 +120,22 @@ jobs:
           $env:CRONOS_INSTALL_DIR = "$env:RUNNER_TEMP\bin7"
           ./install.ps1
           & "$env:RUNNER_TEMP\bin7\cronos.exe" --version
+      - name: install.ps1 over a running copy (PowerShell 7)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\run7"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item "$env:SystemRoot\System32\ping.exe" "$dir\cronos.exe"
+          $p = Start-Process "$dir\cronos.exe" -ArgumentList '-t', '127.0.0.1' -PassThru -WindowStyle Hidden
+          try {
+            $env:CRONOS_INSTALL_DIR = $dir
+            ./install.ps1
+            & "$dir\cronos.exe" --version
+            if ($LASTEXITCODE -ne 0) { throw "new cronos.exe didn't run" }
+            if ($p.HasExited) { throw "the running copy was stopped" }
+          }
+          finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
       - name: install.ps1 (Windows PowerShell 5.1)
         if: runner.os == 'Windows'
         shell: powershell
@@ -127,3 +143,19 @@ jobs:
           $env:CRONOS_INSTALL_DIR = "$env:RUNNER_TEMP\bin5"
           Get-Content -Raw ./install.ps1 | Invoke-Expression
           & "$env:RUNNER_TEMP\bin5\cronos.exe" --version
+      - name: install.ps1 over a running copy (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $dir = "$env:RUNNER_TEMP\run5"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item "$env:SystemRoot\System32\ping.exe" "$dir\cronos.exe"
+          $p = Start-Process "$dir\cronos.exe" -ArgumentList '-t', '127.0.0.1' -PassThru -WindowStyle Hidden
+          try {
+            $env:CRONOS_INSTALL_DIR = $dir
+            Get-Content -Raw ./install.ps1 | Invoke-Expression
+            & "$dir\cronos.exe" --version
+            if ($LASTEXITCODE -ne 0) { throw "new cronos.exe didn't run" }
+            if ($p.HasExited) { throw "the running copy was stopped" }
+          }
+          finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }

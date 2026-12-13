@@ -76,7 +76,8 @@ To pick a release or a folder, set `CRONOS_VERSION` (e.g. `v0.1.0`) or
 curl -fsSL https://raw.githubusercontent.com/Nakarmi23/cronos-time-keeper/main/install.sh | sh -s -- --version v0.1.0 --dir /usr/local/bin
 ```
 
-Run the script again to upgrade.
+Run the script again to upgrade. Nothing needs closing first: on Windows it
+replaces a `cronos.exe` that is still running in another terminal.
 
 ### Prebuilt binary
 
