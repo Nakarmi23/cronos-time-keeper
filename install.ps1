@@ -91,8 +91,13 @@ function Install-Cronos {
         catch {
             # Restore the original if the new copy didn't take, then rethrow.
             if ($aside) {
-                Remove-Item -Force $dest -ErrorAction SilentlyContinue
-                Move-Item -Force $aside $dest
+                try {
+                    Remove-Item -Force $dest -ErrorAction SilentlyContinue
+                    Move-Item -Force $aside $dest
+                }
+                catch {
+                    throw "cronos install: couldn't restore the original copy from $aside ($_.Exception.Message)"
+                }
             }
             throw
         }
