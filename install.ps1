@@ -9,7 +9,8 @@
 #
 # The archive is checked against the release's checksums.txt before
 # anything is installed, and the install directory is added to the user
-# PATH if it isn't there yet.
+# PATH if it isn't there yet. Re-running over a running cronos.exe renames
+# the existing copy aside and removes it on a later run.
 
 # Everything runs from Install-Cronos, so a download cut off halfway
 # through `irm | iex` runs nothing.
@@ -71,7 +72,31 @@ function Install-Cronos {
 
         Expand-Archive -Path (Join-Path $tmp $archive) -DestinationPath (Join-Path $tmp 'x')
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        Copy-Item -Force (Join-Path $tmp 'x\cronos.exe') (Join-Path $dir 'cronos.exe')
+
+        # Overwrite cronos.exe, replacing a running copy. Windows won't
+        # overwrite or delete an exe still in use, so the existing one is
+        # renamed aside first and a leftover from an earlier run is swept up.
+        Get-ChildItem -Path $dir -Filter 'cronos.exe.*.old' -ErrorAction SilentlyContinue |
+            ForEach-Object { Remove-Item -Force $_.FullName -ErrorAction SilentlyContinue }
+        $dest = Join-Path $dir 'cronos.exe'
+        $aside = $null
+        if (Test-Path $dest) {
+            # A running exe can be renamed, just not overwritten.
+            $aside = "$dest.$([Guid]::NewGuid().ToString('N')).old"
+            Move-Item -Force $dest $aside
+        }
+        try {
+            Copy-Item -Force (Join-Path $tmp 'x\cronos.exe') $dest
+        }
+        catch {
+            # Restore the original if the new copy didn't take, then rethrow.
+            if ($aside) {
+                Remove-Item -Force $dest -ErrorAction SilentlyContinue
+                Move-Item -Force $aside $dest
+            }
+            throw
+        }
+        if ($aside) { Remove-Item -Force $aside -ErrorAction SilentlyContinue }
     }
     finally {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

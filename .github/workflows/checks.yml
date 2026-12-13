@@ -120,6 +120,21 @@ jobs:
           $env:CRONOS_INSTALL_DIR = "$env:RUNNER_TEMP\bin7"
           ./install.ps1
           & "$env:RUNNER_TEMP\bin7\cronos.exe" --version
+
+          # Install over a running copy: replace cronos.exe with the
+          # long-running PING.EXE, then install again while it runs.
+          Copy-Item "$env:SystemRoot\System32\PING.EXE" "$env:RUNNER_TEMP\bin7\cronos.exe" -Force
+          $p = Start-Process "$env:RUNNER_TEMP\bin7\cronos.exe" -ArgumentList '-t','127.0.0.1' -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          ./install.ps1
+          & "$env:RUNNER_TEMP\bin7\cronos.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'new cronos.exe not in place after install over running copy' }
+          if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { throw 'running copy died' }
+
+          # Stop it, then install again: the surviving .old must be removed.
+          Stop-Process -Id $p.Id -Force; Start-Sleep -Seconds 1
+          ./install.ps1
+          if (Get-ChildItem "$env:RUNNER_TEMP\bin7" -Filter 'cronos.exe.*.old') { throw 'leftover .old not removed' }
       - name: install.ps1 (Windows PowerShell 5.1)
         if: runner.os == 'Windows'
         shell: powershell
@@ -127,3 +142,18 @@ jobs:
           $env:CRONOS_INSTALL_DIR = "$env:RUNNER_TEMP\bin5"
           Get-Content -Raw ./install.ps1 | Invoke-Expression
           & "$env:RUNNER_TEMP\bin5\cronos.exe" --version
+
+          # Install over a running copy: replace cronos.exe with the
+          # long-running PING.EXE, then install again while it runs.
+          Copy-Item "$env:SystemRoot\System32\PING.EXE" "$env:RUNNER_TEMP\bin5\cronos.exe" -Force
+          $p = Start-Process "$env:RUNNER_TEMP\bin5\cronos.exe" -ArgumentList '-t','127.0.0.1' -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          Get-Content -Raw ./install.ps1 | Invoke-Expression
+          & "$env:RUNNER_TEMP\bin5\cronos.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'new cronos.exe not in place after install over running copy' }
+          if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { throw 'running copy died' }
+
+          # Stop it, then install again: the surviving .old must be removed.
+          Stop-Process -Id $p.Id -Force; Start-Sleep -Seconds 1
+          Get-Content -Raw ./install.ps1 | Invoke-Expression
+          if (Get-ChildItem "$env:RUNNER_TEMP\bin5" -Filter 'cronos.exe.*.old') { throw 'leftover .old not removed' }
