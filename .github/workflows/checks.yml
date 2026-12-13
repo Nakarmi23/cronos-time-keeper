@@ -134,6 +134,13 @@ jobs:
             & "$dir\cronos.exe" --version
             if ($LASTEXITCODE -ne 0) { throw "new cronos.exe didn't run" }
             if ($p.HasExited) { throw "the running copy was stopped" }
+            if (-not (Get-ChildItem $dir -Filter 'cronos.exe.*.old')) { throw "expected the locked copy to be left behind" }
+            ./install.ps1
+            if ($p.HasExited) { throw "the running copy was stopped" }
+            Stop-Process -Id $p.Id -Force
+            $p.WaitForExit()
+            ./install.ps1
+            if (Get-ChildItem $dir -Filter 'cronos.exe.*.old') { throw "leftover cronos.exe.*.old not cleaned up" }
           }
           finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
       - name: install.ps1 (Windows PowerShell 5.1)
@@ -157,5 +164,12 @@ jobs:
             & "$dir\cronos.exe" --version
             if ($LASTEXITCODE -ne 0) { throw "new cronos.exe didn't run" }
             if ($p.HasExited) { throw "the running copy was stopped" }
+            if (-not (Get-ChildItem $dir -Filter 'cronos.exe.*.old')) { throw "expected the locked copy to be left behind" }
+            Get-Content -Raw ./install.ps1 | Invoke-Expression
+            if ($p.HasExited) { throw "the running copy was stopped" }
+            Stop-Process -Id $p.Id -Force
+            $p.WaitForExit()
+            Get-Content -Raw ./install.ps1 | Invoke-Expression
+            if (Get-ChildItem $dir -Filter 'cronos.exe.*.old') { throw "leftover cronos.exe.*.old not cleaned up" }
           }
           finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
