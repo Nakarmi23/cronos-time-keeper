@@ -119,3 +119,17 @@ _Avoid_: Delete, deactivate, close
 Permanently removing a Client or Project. Only allowed when no tracked time
 refers to it.
 _Avoid_: Remove, purge
+
+### Updates
+
+**Update**:
+Replacing the running copy of Cronos with the newest stable release, then
+starting it again. Offered when the terminal UI opens, or done on demand.
+Tracked time is never touched by an Update.
+_Avoid_: Upgrade, self-update, patch
+
+**Release Notes**:
+What changed in one release of Cronos. Shown once, the first time a newer
+version is opened on a machine, covering every release since the version
+last opened there.
+_Avoid_: Changelog, what's new, patch notes
