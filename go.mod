@@ -1,6 +1,6 @@
 module github.com/Nakarmi23/cronos-time-keeper
 
-go 1.26.0
+go 1.26.12
 
 require (
 	charm.land/bubbles/v2 v2.2.2
