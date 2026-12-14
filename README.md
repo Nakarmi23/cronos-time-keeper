@@ -77,6 +77,7 @@ curl -fsSL https://raw.githubusercontent.com/Nakarmi23/cronos-time-keeper/main/i
 ```
 
 Run the script again to upgrade. You don't need to close Cronos first: on Windows the running copy is moved aside and removed on a later run.
+`cronos update --check` tells you whether there is a newer release.
 
 ### Prebuilt binary
 
@@ -175,6 +176,7 @@ The full lists are below: [Commands](#commands),
 | `cronos project delete <project>`  | Permanently delete a Project with no tracked time |
 | `cronos config get <key>`          | Print a setting |
 | `cronos config set <key> <value>`  | Change a setting, creating the config file if needed |
+| `cronos update --check`            | Show whether a newer stable release exists, with its link, without changing anything. Builds with no version (built from source) don't Update |
 
 Some things that apply to every command:
 

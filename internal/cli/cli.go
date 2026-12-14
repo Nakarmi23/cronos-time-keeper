@@ -37,6 +37,12 @@ type Env struct {
 	// Version is what --version prints. Empty means "dev", an untagged
 	// build.
 	Version string
+	// GitHubAPI is the base URL of GitHub's REST API, where `cronos update`
+	// looks for releases. main passes update.DefaultAPI.
+	GitHubAPI string
+	// Executable is the path of the running cronos binary, the one an
+	// Update replaces.
+	Executable string
 }
 
 // Run executes the command tree with args (without the program name) and
@@ -151,7 +157,7 @@ func (a *app) newRootCmd() *cobra.Command {
 		},
 	}
 	root.AddCommand(a.newStartCmd(), a.newStopCmd(), a.newStatusCmd(), a.newEntryCmd(),
-		a.newClientCmd(), a.newProjectCmd(), a.newConfigCmd())
+		a.newClientCmd(), a.newProjectCmd(), a.newConfigCmd(), a.newUpdateCmd())
 	return root
 }
 
