@@ -46,6 +46,8 @@ the Entry under the cursor with what it is worth.
 Cronos is released as v0.x: each release has a changelog and prebuilt
 binaries for macOS, Linux and Windows, and installing no longer needs Go:
 a one-line install script fetches and verifies the right binary.
+`cronos update --check` tells the user whether a newer release is out;
+installing it from Cronos itself comes next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -405,6 +407,8 @@ a one-line install script fetches and verifies the right binary.
 | TUI opens on the Entries pane                  | Done    |
 | Versioned releases with prebuilt binaries      | Done    |
 | Install script for macOS, Linux and Windows    | Done    |
+| Check for a newer release (`update --check`)   | Done    |
+| Update from GitHub releases, Release Notes     | Later   |
 | Package managers (Homebrew, Scoop, Winget, …)  | Later   |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
@@ -444,6 +448,7 @@ a one-line install script fetches and verifies the right binary.
 | `cronos project delete <project>` | Permanently delete a Project with no tracked time |
 | `cronos config get <key>`     | Print a setting from the config file           |
 | `cronos config set <key> <v>` | Change a setting, creating the file if needed  |
+| `cronos update --check`       | Show whether a newer stable release exists, with its link |
 
 Commands print a table by default; add `--json` for JSON. A Client's JSON
 includes when it was created (`created_at`). An Entry's JSON gives its

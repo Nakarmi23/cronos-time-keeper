@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 
 	tea "charm.land/bubbletea/v2"
@@ -12,6 +13,7 @@ import (
 	"github.com/Nakarmi23/cronos-time-keeper/internal/paths"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 )
 
 // version is set at build time with -ldflags "-X main.version=...". When it
@@ -35,6 +37,8 @@ func main() {
 		ConfigPath:      locs.Config,
 		RunTUI:          runTUI,
 		Version:         buildVersion(),
+		GitHubAPI:       update.DefaultAPI,
+		Executable:      executable(),
 	}))
 }
 
@@ -48,6 +52,19 @@ func buildVersion() string {
 		return info.Main.Version
 	}
 	return ""
+}
+
+// executable is the path of this binary with symlinks resolved, or "" if
+// it can't be found.
+func executable() string {
+	path, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved
+	}
+	return path
 }
 
 // isTerminal reports whether f is a terminal rather than a pipe or file.
