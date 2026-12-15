@@ -129,33 +129,38 @@ on a later run. Your tracked time, Clients and Projects are never touched.
   is replaced by the release binary. A build from source has no version and
   doesn't Update.
 - Cronos v0.3.0 or earlier has no `cronos update`. There, or wherever
-  `cronos update` isn't available, use the [update script](#update-script)
-  on Windows. On macOS or Linux, run the [install script](#install-script)
-  again.
+  `cronos update` isn't available, use the [update script](#update-script).
 
 #### Update script
 
-On Windows, in PowerShell, this updates the Cronos you already have,
-whatever version it is and however you installed it:
+This updates the Cronos you already have, whatever version it is and
+however you installed it. On macOS or Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Nakarmi23/cronos-time-keeper/main/update.sh | sh
+```
+
+On Windows, in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/Nakarmi23/cronos-time-keeper/main/update.ps1 | iex
 ```
 
-It finds the `cronos.exe` that runs (the one `Get-Command cronos` finds)
-and, if a newer stable release is out, runs the
-[install script](#install-script) to put that release in its place, in the
-same folder. A `go install` copy is replaced in place too, and no second
-copy is installed elsewhere. It works while Cronos is open in another
-terminal. It prints `Updated Cronos vOLD → vNEW` and the release's link, or
+It finds the `cronos` that runs (the first on your `PATH`; on Windows, the
+`cronos.exe` that `Get-Command cronos` finds) and, if a newer stable
+release is out, runs the [install script](#install-script) to put that
+release in its place, in the same folder. A `go install` copy is replaced
+in place too, and no second copy is installed elsewhere. On Windows it
+works while Cronos is open in another terminal. It prints
+`Updated Cronos vOLD → vNEW` and the release's link, or
 `Already up to date (vX.Y.Z)` when there's nothing newer.
 
 - It takes no options: it only ever moves to the newest stable release.
 - If Cronos isn't installed, it stops and points you to the install script.
 - A build from source (version `dev`) isn't updated.
-- If you can't write to the folder `cronos.exe` is in, it stops before
-  downloading anything and prints the install command to run from
-  PowerShell opened as Administrator.
+- If you can't write to the folder `cronos` is in, it stops before
+  downloading anything and prints the command to run instead: with `sudo`
+  on macOS and Linux, or from PowerShell opened as Administrator on Windows.
 
 ## Quick start
 

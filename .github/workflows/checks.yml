@@ -19,6 +19,7 @@ on:
       - install.sh
       - install.ps1
       - update.ps1
+      - update.sh
       - .github/workflows/checks.yml
   pull_request:
     branches: [main]
@@ -68,6 +69,7 @@ jobs:
               - install.sh
               - install.ps1
               - update.ps1
+              - update.sh
 
   lint:
     name: Lint
@@ -168,12 +170,36 @@ jobs:
       - uses: actions/checkout@v7
       - name: shellcheck
         if: runner.os == 'Linux'
-        run: shellcheck install.sh
+        run: shellcheck install.sh update.sh
       - name: install.sh
         if: runner.os != 'Windows'
         run: |
           sh install.sh -d "$RUNNER_TEMP/bin"
           "$RUNNER_TEMP/bin/cronos" --version
+      # Update an older release on PATH in its own folder, with this
+      # branch's install.sh, then run it again once it's current.
+      - name: update.sh
+        if: runner.os != 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CRONOS_INSTALL_SCRIPT: install.sh
+        run: |
+          old="$RUNNER_TEMP/old-bin"
+          sh install.sh --version v0.1.0 --dir "$old"
+          export PATH="$old:$PATH"
+          [ "$(command -v cronos)" = "$old/cronos" ]
+
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          sh update.sh | tee "$RUNNER_TEMP/update.out"
+          grep -F "Updated Cronos v0.1.0 → $latest" "$RUNNER_TEMP/update.out"
+          [ "$("$old/cronos" --version)" = "cronos version ${latest#v}" ]
+          if [ -e "$HOME/.local/bin/cronos" ]; then
+            echo "update.sh put a second copy in ~/.local/bin"
+            exit 1
+          fi
+
+          sh update.sh | tee "$RUNNER_TEMP/update.out"
+          grep -Fx "Already up to date ($latest)" "$RUNNER_TEMP/update.out"
       - name: install.ps1 (PowerShell 7)
         if: runner.os == 'Windows'
         shell: pwsh
