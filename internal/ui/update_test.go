@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,7 +48,12 @@ func (in installed) content() string {
 func launchAs(t *testing.T, svc *service.Service, version, api, exe string, cfg config.Config) *tui {
 	t.Helper()
 	u := launchWith(t, svc, cfg)
-	u.m = u.m.(ui.Model).WithUpdates(ui.Updates{Version: version, GitHubAPI: api, Executable: exe})
+	u.m = u.m.(ui.Model).WithUpdates(ui.Updates{
+		Version:    version,
+		GitHubAPI:  api,
+		Executable: exe,
+		Relaunch:   func(tag string) { u.relaunched = append(u.relaunched, tag) },
+	})
 	return u
 }
 
@@ -66,16 +73,41 @@ func (u *tui) checkForUpdate() *tui {
 	return u
 }
 
-// finishDownload runs the Update's download to its end, and delivers its
-// result.
-func (u *tui) finishDownload() *tui {
+// downloadStep waits for the Update's download to move on, by some
+// progress or by ending, and delivers what it reports. It reports false
+// once the download has nothing more to report.
+func (u *tui) downloadStep() bool {
 	u.t.Helper()
-	msg := ui.UpdateDownload(u.m)
+	msg := ui.UpdateDownloadEvent(u.m)
 	if msg == nil {
-		u.t.Fatal("no Update is downloading")
+		return false
 	}
 	u.m, u.cmd = u.m.Update(msg)
-	return u
+	return true
+}
+
+// finishDownload runs the Update's download to its end, delivering what it
+// reports on the way, and returns each screen it showed meanwhile.
+func (u *tui) finishDownload() []string {
+	u.t.Helper()
+	var screens []string
+	for u.downloadStep() {
+		screens = append(screens, u.screen())
+	}
+	if len(screens) == 0 {
+		u.t.Fatal("no Update is downloading")
+	}
+	return screens
+}
+
+// anyShows reports whether any of screens contains want.
+func anyShows(screens []string, want string) bool {
+	for _, s := range screens {
+		if strings.Contains(s, want) {
+			return true
+		}
+	}
+	return false
 }
 
 func v040(t *testing.T) *updatetest.GitHub {
@@ -164,26 +196,107 @@ func TestSkipThisVersionIsNeverOfferedAgainButANewerOneIs(t *testing.T) {
 	launchV030(t, svc, newer, in).checkForUpdate().assertShows("v0.3.0 → v0.5.0")
 }
 
-func TestUpdateInstallsTheReleaseAndQuits(t *testing.T) {
+func TestUpdateShowsProgressInstallsTheReleaseAndRelaunches(t *testing.T) {
 	in := install(t)
 	u := launchV030(t, newService(t), v040(t), in).checkForUpdate()
 
 	u.press("y")
 	u.assertShows("Downloading v0.4.0…")
-	u.press("n", "esc", "q")
-	u.assertShows("Downloading v0.4.0…")
+	if !u.downloadStep() {
+		t.Fatal("the download reported nothing")
+	}
+	u.assertShows("Downloading v0.4.0… 0%")
+	u.press("n", "y", "q", ":", "s")
+	u.assertShows("Downloading v0.4.0… 0%")
+	u.assertHides("Cancel the Update?", "COMMAND", "Start a Timer")
+	if u.quit() {
+		t.Fatal("q quit the TUI during the download")
+	}
 
-	u.finishDownload()
+	screens := u.finishDownload()
 
+	if !anyShows(screens, "Downloading v0.4.0… 100%") {
+		t.Error("the download never showed 100%")
+	}
 	if !u.quit() {
 		t.Error("the TUI kept running after the Update was installed")
 	}
 	if got := in.content(); got != "v0.4.0 binary" {
 		t.Errorf("binary = %q, want the v0.4.0 one", got)
 	}
-	if got, want := ui.Farewell(u.m), "Updated to v0.4.0, reopen Cronos"; got != want {
-		t.Errorf("Farewell = %q, want %q", got, want)
+	if want := []string{"v0.4.0"}; !slices.Equal(u.relaunched, want) {
+		t.Errorf("relaunched %q, want %q", u.relaunched, want)
 	}
+}
+
+func TestEscDuringTheDownloadAsksBeforeCancelling(t *testing.T) {
+	for _, back := range []string{"n", "esc"} {
+		t.Run(back, func(t *testing.T) {
+			in := install(t)
+			u := launchV030(t, newService(t), v040(t), in).checkForUpdate()
+			u.press("y")
+			u.downloadStep()
+
+			u.press("esc")
+			u.assertShows("Downloading v0.4.0… 0%", "Cancel the Update? (y/n)")
+			u.press("s", "q")
+			u.assertShows("Cancel the Update? (y/n)")
+
+			u.press(back)
+			u.assertShows("Downloading v0.4.0…")
+			u.assertHides("Cancel the Update?")
+
+			u.finishDownload()
+			if !u.quit() {
+				t.Error("the TUI kept running after the Update was installed")
+			}
+			if got := in.content(); got != "v0.4.0 binary" {
+				t.Errorf("binary = %q, want the download to have carried on to v0.4.0", got)
+			}
+			if want := []string{"v0.4.0"}; !slices.Equal(u.relaunched, want) {
+				t.Errorf("relaunched %q, want %q", u.relaunched, want)
+			}
+		})
+	}
+}
+
+func TestYesCancelsTheDownloadAndKeepsTheBinary(t *testing.T) {
+	svc, in := newService(t), install(t)
+	u := launchV030(t, svc, v040(t), in).checkForUpdate()
+	u.press("y")
+	u.downloadStep()
+
+	u.press("esc", "y")
+	u.assertShows("Cancelling…")
+	u.assertHides("Cancel the Update?")
+
+	u.finishDownload()
+
+	u.assertHides("Downloading", "Cancelling…", "Update available")
+	u.assertShows("Update to v0.4.0 cancelled")
+	if got := in.content(); got != "v0.3.0 binary" {
+		t.Errorf("binary = %q after cancelling, want it untouched", got)
+	}
+	if len(u.relaunched) != 0 {
+		t.Errorf("relaunched %q after cancelling, want nothing", u.relaunched)
+	}
+	if u.quit() {
+		t.Error("the TUI quit after the Update was cancelled")
+	}
+	if st := mustUpdateStateOf(t, svc); st.SkippedVersion != "" {
+		t.Errorf("cancelling skipped %s, want nothing skipped", st.SkippedVersion)
+	}
+	u.press("n")
+	u.assertShows("Add Entry")
+}
+
+func TestTheRelaunchedTUIPostsUpdatedTo(t *testing.T) {
+	u := launchWith(t, newService(t), config.Config{DefaultCurrency: "EUR"})
+	u.m = u.m.(ui.Model).WithUpdates(ui.Updates{Version: "0.4.0", UpdatedTo: "v0.4.0"})
+	u.press("j")
+
+	u.assertMessages("✓ Updated to v0.4.0")
+	u.assertFocus("Entries")
 }
 
 func TestAFailedUpdatePostsAnErrorAndKeepsTheBinary(t *testing.T) {
@@ -193,7 +306,7 @@ func TestAFailedUpdatePostsAnErrorAndKeepsTheBinary(t *testing.T) {
 
 	u.press("y").finishDownload()
 
-	if u.quit() {
+	if u.quit() || len(u.relaunched) != 0 {
 		t.Error("the TUI quit after a failed Update")
 	}
 	u.assertShows("Couldn't Update to v0.4.0", "checksum")

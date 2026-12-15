@@ -57,12 +57,13 @@ func UpdateCheck(m tea.Model) tea.Msg {
 	return cmd()
 }
 
-// UpdateDownload runs the download of the Update m is downloading, and
-// returns its result, or nil when none is downloading.
-func UpdateDownload(m tea.Model) tea.Msg {
+// UpdateDownloadEvent waits for the Update m is downloading to move on,
+// and returns what it reports, or nil once it has nothing more to report
+// or none is downloading.
+func UpdateDownloadEvent(m tea.Model) tea.Msg {
 	model := m.(Model)
-	if model.offer == nil || !model.offer.downloading {
+	if model.offer == nil || model.offer.download == nil {
 		return nil
 	}
-	return model.downloadUpdate()()
+	return model.offer.download.next()()
 }

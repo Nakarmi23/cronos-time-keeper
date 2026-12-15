@@ -28,7 +28,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	os.Exit(cli.Run(os.Args[1:], cli.Env{
+	code := cli.Run(os.Args[1:], cli.Env{
 		Stdin:           os.Stdin,
 		StdinIsTerminal: isTerminal(os.Stdin),
 		Stdout:          os.Stdout,
@@ -39,8 +39,24 @@ func main() {
 		Version:         buildVersion(),
 		GitHubAPI:       update.DefaultAPI,
 		Executable:      executable(),
-	}))
+	})
+	// Only now that the TUI has restored the terminal and the database is
+	// closed does an Update's new version take this one's place.
+	if relaunchAs != "" && code == 0 {
+		if err := relaunch(executable(), relaunchAs); err != nil {
+			fmt.Fprintf(os.Stderr, "cronos: updated to %s, but couldn't start it: %v; reopen Cronos\n", relaunchAs, err)
+			code = 1
+		}
+	}
+	os.Exit(code)
 }
+
+// updatedToEnv tells a relaunched Cronos the release it was updated to.
+const updatedToEnv = "CRONOS_UPDATED_TO"
+
+// relaunchAs is the tag of the release an Update in the TUI installed,
+// which starts in this one's place once it quits, or "" for none.
+var relaunchAs string
 
 // buildVersion is the version this binary was built as, or "" for a local
 // build with no version set.
@@ -73,21 +89,20 @@ func isTerminal(f *os.File) bool {
 	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
-// runTUI runs the TUI, which checks for an Update as this build, then
-// prints what it has to say once it has quit, such as that an Update was
-// installed.
+// runTUI runs the TUI, which checks for an Update as this build, and says
+// so when this launch is the relaunch after one. An Update it installs
+// is relaunched once it has quit.
 func runTUI(svc *service.Service, cfg config.Config, configPath string) error {
+	updatedTo := os.Getenv(updatedToEnv)
+	// Whatever this process starts, such as an editor, isn't the relaunch.
+	_ = os.Unsetenv(updatedToEnv)
 	m := ui.New(svc, cfg, configPath).WithUpdates(ui.Updates{
 		Version:    buildVersion(),
 		GitHubAPI:  update.DefaultAPI,
 		Executable: executable(),
+		Relaunch:   func(tag string) { relaunchAs = tag },
+		UpdatedTo:  updatedTo,
 	})
-	final, err := tea.NewProgram(m).Run()
-	if err != nil {
-		return err
-	}
-	if farewell := ui.Farewell(final); farewell != "" {
-		fmt.Println(farewell)
-	}
-	return nil
+	_, err := tea.NewProgram(m).Run()
+	return err
 }

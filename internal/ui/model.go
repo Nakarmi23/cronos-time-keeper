@@ -99,8 +99,6 @@ type Model struct {
 	// offer is an Update found, waiting to be offered, offered, or
 	// downloading, or nil for none.
 	offer *updateOffer
-	// farewell is what to tell the user once the TUI has quit.
-	farewell string
 }
 
 // New returns the root model over svc. cfg, loaded from the config file
@@ -187,6 +185,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m, nil
 	case updateFoundMsg:
 		return m.updateFound(msg), nil
+	case updateProgressMsg:
+		return m.downloadMoved(msg)
 	case updateAppliedMsg:
 		return m.updateApplied(msg)
 	case tea.MouseClickMsg:
@@ -195,6 +195,7 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.wheel(msg.Mouse()), nil
 	case tea.KeyPressMsg:
 		if key.Matches(msg, keys.forceQuit) {
+			m.stopDownload()
 			return m, tea.Quit
 		}
 		if m.tier() == tooSmall {

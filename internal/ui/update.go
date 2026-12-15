@@ -2,7 +2,9 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"charm.land/bubbles/v2/key"
@@ -22,22 +24,23 @@ type Updates struct {
 	// Executable is the path of the running cronos binary, the one an
 	// Update replaces.
 	Executable string
+	// Relaunch is called with the release's tag once an Update is
+	// installed, as the TUI quits. It starts the new version, with the
+	// same arguments in the same terminal, once the terminal is restored.
+	Relaunch func(tag string)
+	// UpdatedTo is the release's tag when this launch is the relaunch
+	// after an Update, which the TUI says it updated to.
+	UpdatedTo string
 }
 
 // WithUpdates makes m check for an Update when it opens, as described by
-// u. Without it, m never checks.
+// u, and say so when it was just updated. Without it, m never checks.
 func (m Model) WithUpdates(u Updates) Model {
 	m.updates = u
-	return m
-}
-
-// Farewell is what to tell the user once the TUI m has quit, such as that
-// an Update was installed, or "" for nothing.
-func Farewell(m tea.Model) string {
-	if model, ok := m.(Model); ok {
-		return model.farewell
+	if u.UpdatedTo != "" {
+		m.messages = append(m.messages, message{"Updated to " + u.UpdatedTo, messageInfo})
 	}
-	return ""
+	return m
 }
 
 // updateCheckInterval is how often the TUI checks for an Update at most.
@@ -54,11 +57,19 @@ type updateFoundMsg struct {
 	canReplace bool
 }
 
-// updateAppliedMsg says the download and install of the release tagged
-// tag ended, with err if it failed.
+// updateAppliedMsg says the download and install d ended, with err if it
+// failed.
 type updateAppliedMsg struct {
-	tag string
+	d   *download
 	err error
+}
+
+// updateProgressMsg says how far the download d has got: percent of it,
+// or bytes when the size isn't known (percent is -1).
+type updateProgressMsg struct {
+	d       *download
+	percent int
+	bytes   int64
 }
 
 // checkForUpdate is the command that checks for an Update in the
@@ -132,8 +143,94 @@ type updateOffer struct {
 	open    bool
 	// focus is the button with focus, from offerNotNow on the left.
 	focus offerButton
-	// downloading is whether the Update was accepted and is downloading.
-	downloading bool
+	// download is the Update accepted and downloading, or nil while it is
+	// only offered.
+	download *download
+	// progress is how far the download has got, or nil before it has
+	// said.
+	progress *updateProgressMsg
+	// cancelling is whether the download asks "Cancel the Update?".
+	cancelling bool
+	// cancelled is whether the download was told to stop, and waits to
+	// say whether it did before the binary was replaced.
+	cancelled bool
+}
+
+// download is an Update downloading and installing in the background. Its
+// progress and its end come as messages, one at a time, from next.
+type download struct {
+	// tag is the release's version.
+	tag string
+	// apply downloads, verifies and installs the release, telling progress
+	// how far it has got.
+	apply func(ctx context.Context, progress update.Progress) error
+	// ctx is cancelled to stop the download, with cancel.
+	ctx    context.Context
+	cancel context.CancelFunc
+	// events carries its progress and its end to next, and is closed once
+	// it has nothing more to say.
+	events chan tea.Msg
+	// started makes the first next start it.
+	started sync.Once
+}
+
+// newDownload is the download that installs rel over the binary at exe,
+// not yet started.
+func newDownload(rel update.Release, exe string) *download {
+	ctx, cancel := context.WithCancel(context.Background())
+	installer := update.Installer{Client: update.DownloadClient(), Executable: exe}
+	return &download{
+		tag:    rel.Tag,
+		apply:  func(ctx context.Context, p update.Progress) error { return installer.Apply(ctx, rel, p) },
+		ctx:    ctx,
+		cancel: cancel,
+		events: make(chan tea.Msg),
+	}
+}
+
+// next is the command that starts d, the first time, and waits for it to
+// move on. Its message is nil once d has nothing more to report.
+func (d *download) next() tea.Cmd {
+	return func() tea.Msg {
+		d.started.Do(func() { go d.run() })
+		return <-d.events
+	}
+}
+
+// run downloads and installs, sending each change in progress, unless
+// cancelled meanwhile, then the end.
+func (d *download) run() {
+	defer close(d.events)
+	send := func(msg tea.Msg) {
+		select {
+		case d.events <- msg:
+		case <-d.ctx.Done():
+		}
+	}
+	var last string
+	err := d.apply(d.ctx, func(done, total int64) {
+		p := updateProgressMsg{d: d, percent: -1, bytes: done}
+		if total > 0 {
+			p.percent = int(done * 100 / total)
+		}
+		// Only a change that shows is sent.
+		if p.amount() == last {
+			return
+		}
+		last = p.amount()
+		send(p)
+	})
+	// Sent even when cancelled, since the binary may have been replaced
+	// before the cancel arrived.
+	d.events <- updateAppliedMsg{d: d, err: err}
+}
+
+// amount is how far the download has got, such as "45%" or "1.2 MB".
+func (p updateProgressMsg) amount() string {
+	if p.percent >= 0 {
+		return fmt.Sprintf("%d%%", p.percent)
+	}
+	return fmt.Sprintf("%.1f MB", float64(p.bytes)/1e6)
 }
 
 // offerButton is one of the Update dialog's buttons, left to right.
@@ -151,8 +248,8 @@ const (
 // this version never offers that version again. Other keys do nothing.
 func (m Model) updateOffered(press tea.KeyPressMsg) (Model, tea.Cmd) {
 	o := *m.offer
-	if o.downloading {
-		return m, nil
+	if o.download != nil {
+		return m.updateDownloading(press)
 	}
 	pressed := offerButton(-1)
 	switch {
@@ -184,41 +281,101 @@ func (m Model) updateOffered(press tea.KeyPressMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	case offerUpdate:
-		o.downloading = true
+		o.download = newDownload(o.release, m.updates.Executable)
 		m.offer = &o
-		return m, m.downloadUpdate()
+		return m, o.download.next()
 	}
 	m.offer = &o
 	return m, nil
 }
 
-// downloadUpdate is the command that downloads and installs the Update
-// offered.
-func (m Model) downloadUpdate() tea.Cmd {
-	rel, exe := m.offer.release, m.updates.Executable
-	return func() tea.Msg {
-		installer := update.Installer{Client: update.DownloadClient(), Executable: exe}
-		return updateAppliedMsg{tag: rel.Tag, err: installer.Apply(context.Background(), rel, nil)}
+// updateDownloading handles a key during the download: esc asks whether to
+// cancel it, where y cancels it and n or esc goes back to its progress.
+// Other keys do nothing, so nothing is started that the relaunch would
+// throw away.
+func (m Model) updateDownloading(press tea.KeyPressMsg) (Model, tea.Cmd) {
+	o := *m.offer
+	switch {
+	case o.cancelled:
+	case !o.cancelling:
+		o.cancelling = key.Matches(press, keys.cancelDownload)
+	case key.Matches(press, keys.confirm):
+		o.download.cancel()
+		o.cancelling, o.cancelled = false, true
+	case key.Matches(press, keys.cancelConfirm):
+		o.cancelling = false
+	}
+	m.offer = &o
+	return m, nil
+}
+
+// downloadMoved shows how far the download has got, and waits for it to
+// move on again. A download no longer shown, as one cancelled, is ignored.
+func (m Model) downloadMoved(msg updateProgressMsg) (Model, tea.Cmd) {
+	if !m.downloading(msg.d) {
+		return m, nil
+	}
+	o := *m.offer
+	o.progress = &msg
+	m.offer = &o
+	return m, o.download.next()
+}
+
+// updateApplied quits once the Update is installed, asking for the new
+// version to be started in its place, even if cancelled too late to stop
+// it. Otherwise it says it was cancelled, or posts why it failed, and
+// keeps running, with the version still on offer at the next check.
+func (m Model) updateApplied(msg updateAppliedMsg) (Model, tea.Cmd) {
+	if !m.downloading(msg.d) {
+		return m, nil
+	}
+	cancelled := m.offer.cancelled
+	m.offer = nil
+	tag := msg.d.tag
+	if msg.err != nil && cancelled {
+		m.messages = append(m.messages, message{"Update to " + tag + " cancelled", messageInfo})
+		return m, nil
+	}
+	if msg.err != nil {
+		m.messages = append(m.messages, message{"Couldn't Update to " + tag + ": " + msg.err.Error(), messageError})
+		return m, nil
+	}
+	relaunch := m.updates.Relaunch
+	return m, func() tea.Msg {
+		if relaunch != nil {
+			relaunch(tag)
+		}
+		return tea.QuitMsg{}
 	}
 }
 
-// updateApplied quits once the Update is installed, telling the user to
-// reopen Cronos, or posts why it failed and keeps running, with the
-// version still on offer at the next check.
-func (m Model) updateApplied(msg updateAppliedMsg) (Model, tea.Cmd) {
-	m.offer = nil
-	if msg.err != nil {
-		m.messages = append(m.messages, message{"Couldn't Update to " + msg.tag + ": " + msg.err.Error(), messageError})
-		return m, nil
+// downloading reports whether d is the download shown, rather than none
+// or an older one.
+func (m Model) downloading(d *download) bool {
+	return m.offer != nil && m.offer.download == d
+}
+
+// stopDownload cancels the download, if one is running, as the TUI quits.
+func (m Model) stopDownload() {
+	if m.offer != nil && m.offer.download != nil {
+		m.offer.download.cancel()
 	}
-	m.farewell = "Updated to " + msg.tag + ", reopen Cronos"
-	return m, tea.Quit
 }
 
 // help is the keys that work in the Update dialog.
 func (o updateOffer) help() []key.Binding {
-	if o.downloading {
-		return []key.Binding{keys.forceQuit}
+	if o.download != nil {
+		if o.cancelled {
+			return []key.Binding{keys.forceQuit}
+		}
+		if o.cancelling {
+			yes := keys.confirm
+			yes.SetHelp("y", "cancel the Update")
+			no := keys.cancelConfirm
+			no.SetHelp("n/esc", "keep downloading")
+			return []key.Binding{yes, no, keys.forceQuit}
+		}
+		return []key.Binding{keys.cancelDownload, keys.forceQuit}
 	}
 	yes := keys.confirm
 	yes.SetHelp("y", "update")
@@ -230,8 +387,18 @@ func (o updateOffer) help() []key.Binding {
 // View is the Update dialog's box, with buttons without focus drawn in
 // button. The release's link is never wrapped, so it stays a link.
 func (o updateOffer) View(button lipgloss.Style) string {
-	if o.downloading {
-		return dialogStyle.Render("Downloading " + o.release.Tag + "…")
+	if d := o.download; d != nil {
+		progress := "Downloading " + d.tag + "…"
+		if o.progress != nil {
+			progress += " " + o.progress.amount()
+		}
+		switch {
+		case o.cancelled:
+			progress += "\n\nCancelling…"
+		case o.cancelling:
+			progress += "\n\n" + warningStyle.Render("Cancel the Update? (y/n)")
+		}
+		return dialogStyle.Render(progress)
 	}
 	labels := [offerButtons]string{
 		buttonLabel("Not now", keys.cancelConfirm),

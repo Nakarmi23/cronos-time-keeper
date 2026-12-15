@@ -104,6 +104,10 @@ func (in Installer) Apply(ctx context.Context, rel Release, progress Progress) e
 	if err != nil {
 		return err
 	}
+	// The last chance to cancel: from here the binary is replaced.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return replace(in.Executable, binary)
 }
 

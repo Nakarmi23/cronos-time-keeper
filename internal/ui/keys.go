@@ -53,6 +53,7 @@ type keyMap struct {
 	leftButton, rightButton   key.Binding
 	switchButton, pressButton key.Binding
 	confirm, cancelConfirm    key.Binding
+	cancelDownload            key.Binding
 
 	acknowledge key.Binding
 }
@@ -132,6 +133,8 @@ var keys = keyMap{
 	pressButton:   key.NewBinding(key.WithKeys("enter", "space"), key.WithHelp("enter", "press")),
 	confirm:       key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "yes")),
 	cancelConfirm: key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", "cancel")),
+	// cancelDownload asks whether to cancel an Update's download.
+	cancelDownload: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel the Update")),
 
 	acknowledge: key.NewBinding(key.WithKeys("y", "enter", "esc"), key.WithHelp("y/enter", "continue")),
 }
