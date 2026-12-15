@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 // Asset is a file attached to a release, such as an archive or
@@ -42,6 +43,15 @@ func CanReplace(exe string) error {
 	f.Close()
 	os.Remove(f.Name())
 	return nil
+}
+
+// DownloadClient fetches release files. A download may take a while on a
+// slow connection, so only GitHub's answer, not the whole transfer, has a
+// time limit.
+func DownloadClient() *http.Client {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.ResponseHeaderTimeout = 30 * time.Second
+	return &http.Client{Transport: t}
 }
 
 // Progress is told how much of a download has arrived: done bytes of total,

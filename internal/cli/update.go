@@ -53,7 +53,7 @@ func (a *app) newUpdateCmd() *cobra.Command {
 				fmt.Fprintf(out, "Update available: %s → %s\n%s\n", current, rel.Tag, rel.URL)
 				return nil
 			}
-			installer := update.Installer{Client: downloadClient(), Executable: a.env.Executable}
+			installer := update.Installer{Client: update.DownloadClient(), Executable: a.env.Executable}
 			progress := newProgressLine(cmd.ErrOrStderr(), rel.Tag)
 			err = installer.Apply(cmd.Context(), *rel, progress.show)
 			progress.end()
@@ -66,15 +66,6 @@ func (a *app) newUpdateCmd() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&check, "check", false, "only report whether a newer release exists")
 	return cmd
-}
-
-// downloadClient fetches release files. A download may take a while on a
-// slow connection, so only GitHub's answer, not the whole transfer, has a
-// time limit.
-func downloadClient() *http.Client {
-	t := http.DefaultTransport.(*http.Transport).Clone()
-	t.ResponseHeaderTimeout = 30 * time.Second
-	return &http.Client{Transport: t}
 }
 
 // progressLine shows how far a download of a release has got on one line
