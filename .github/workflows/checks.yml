@@ -1,7 +1,11 @@
 name: Checks
 
 # Runs only when a change touches code or the files that build, lint or
-# install it, so docs-only changes skip it.
+# install it, so docs-only changes skip it. Within a run, the changes job
+# picks which jobs the change needs: Go changes run lint and tests, a
+# GoReleaser or module change runs the release build, and an install script
+# change runs the install scripts (they install the latest release, so Go
+# changes don't affect them). A change to this file runs everything.
 
 on:
   push:
@@ -22,9 +26,51 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its run still in progress. Runs on
+# main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.filter.outputs.go }}
+      release: ${{ steps.filter.outputs.release }}
+      install: ${{ steps.filter.outputs.install }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            workflow: &workflow
+              - .github/workflows/checks.yml
+            go:
+              - *workflow
+              - "**.go"
+              - go.mod
+              - go.sum
+              - .golangci.yml
+            release:
+              - *workflow
+              - .goreleaser.yaml
+              - go.mod
+              - go.sum
+            install:
+              - *workflow
+              - install.sh
+              - install.ps1
+
   lint:
-    name: Format and vet
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -45,27 +91,26 @@ jobs:
         run: |
           go mod tidy
           git diff --exit-code go.mod go.sum
-
-  golangci-lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
 
   test:
     name: Test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
+      # Real-time scanning of every file the Go toolchain writes makes
+      # builds and tests several times slower on Windows runners.
+      - name: Turn off Defender real-time scanning
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
@@ -77,6 +122,8 @@ jobs:
 
   release-build:
     name: Release build
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -98,6 +145,8 @@ jobs:
 
   install-scripts:
     name: Install script (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.install == 'true'
     strategy:
       fail-fast: false
       matrix:
