@@ -109,9 +109,13 @@ function Install-Cronos {
 
     Write-Host "Installed Cronos $version to $(Join-Path $dir 'cronos.exe')"
 
+    # A folder already on the system PATH, such as one Cronos was updated
+    # in, stays off the user PATH.
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
     $entries = @($userPath -split ';' | Where-Object { $_ })
-    if ($entries -notcontains $dir) {
+    $machineEntries = @($machinePath -split ';' | Where-Object { $_ })
+    if ($entries -notcontains $dir -and $machineEntries -notcontains $dir) {
         [Environment]::SetEnvironmentVariable('Path', (($entries + $dir) -join ';'), 'User')
         $env:Path = "$env:Path;$dir"
         Write-Host "Added $dir to your user PATH. Open a new terminal to use cronos there."
