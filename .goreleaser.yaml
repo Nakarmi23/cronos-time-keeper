@@ -22,6 +22,11 @@ builds:
     ldflags:
       - -s -w -X main.version={{ .Version }}
 
+# The archive names, the binary inside each archive and checksums.txt are a
+# contract with every installed copy: `cronos update` looks for
+# cronos_<version>_<os>_<arch> (.tar.gz, or .zip on Windows) holding
+# cronos or cronos.exe, and verifies it against checksums.txt. Changing
+# them breaks Updates for versions already installed (ADR 0003).
 archives:
   - id: cronos
     formats: [tar.gz]
@@ -34,6 +39,7 @@ archives:
       - LICENSE
       - README.md
 
+# See the contract note above archives.
 checksum:
   name_template: checksums.txt
 
