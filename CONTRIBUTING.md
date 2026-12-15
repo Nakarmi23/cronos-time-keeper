@@ -106,7 +106,7 @@ key.
 - Fill in the pull request template: what changed, and how you know it
   works.
 - The **Checks** workflow must pass: gofmt, `go vet`, golangci-lint, a tidy
-  `go.mod`, and the tests on Linux, macOS and Windows. It runs only when
+  `go.mod`, a macOS compile check, and the tests on Linux and Windows. It runs only when
   a pull request changes code (Go files, modules, lint, release or install
   config); docs-only pull requests skip it. Within it, each job runs only
   when the change needs it: Go and module changes run lint and tests,

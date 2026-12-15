@@ -87,6 +87,14 @@ jobs:
           fi
       - name: go vet
         run: go vet ./...
+      # Cronos is pure Go and macOS takes the same Unix code paths as
+      # Linux, so the Linux tests cover it; this checks it still compiles,
+      # tests included, for Apple silicon.
+      - name: go vet (macOS)
+        run: go vet ./...
+        env:
+          GOOS: darwin
+          GOARCH: arm64
       - name: go mod tidy
         run: |
           go mod tidy
@@ -102,7 +110,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # No macOS: the Lint job compiles for it, and Linux tests its
+        # Unix code paths.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       # Real-time scanning of every file the Go toolchain writes makes
