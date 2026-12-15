@@ -39,15 +39,17 @@ func releaseURL(tag string) string {
 type fakeGitHub struct {
 	*httptest.Server
 	hits atomic.Int32
+	// handler answers each request. Tests may swap it before the run.
+	handler http.HandlerFunc
 }
 
 // serveGitHub starts a fakeGitHub that answers every request with handler.
 func serveGitHub(t *testing.T, handler http.HandlerFunc) *fakeGitHub {
 	t.Helper()
-	gh := &fakeGitHub{}
+	gh := &fakeGitHub{handler: handler}
 	gh.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gh.hits.Add(1)
-		handler(w, r)
+		gh.handler(w, r)
 	}))
 	t.Cleanup(gh.Close)
 	return gh
@@ -90,6 +92,12 @@ func runAsVersion(t *testing.T, version, api string, args ...string) updateRun {
 	if err := os.WriteFile(exe, []byte("current binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	return runAsVersionAt(t, version, api, exe, args...)
+}
+
+// runAsVersionAt is runAsVersion with its executable at exe.
+func runAsVersionAt(t *testing.T, version, api, exe string, args ...string) updateRun {
+	t.Helper()
 	dbPath := filepath.Join(t.TempDir(), "data", "cronos.db")
 	var stdout, stderr bytes.Buffer
 	r := updateRun{executable: exe}

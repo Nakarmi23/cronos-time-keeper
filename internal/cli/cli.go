@@ -14,6 +14,7 @@ import (
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 )
 
 // Env is everything a run of the command tree talks to, so tests can run it
@@ -41,13 +42,17 @@ type Env struct {
 	// looks for releases. main passes update.DefaultAPI.
 	GitHubAPI string
 	// Executable is the path of the running cronos binary, the one an
-	// Update replaces.
+	// Update replaces. Copies of it an earlier Update left aside are
+	// removed when a run starts.
 	Executable string
 }
 
 // Run executes the command tree with args (without the program name) and
 // returns the process exit code.
 func Run(args []string, env Env) int {
+	// A copy an Update on Windows moved aside has stopped running by now.
+	update.RemoveLeftovers(env.Executable)
+
 	a := &app{env: env}
 	defer a.close()
 
