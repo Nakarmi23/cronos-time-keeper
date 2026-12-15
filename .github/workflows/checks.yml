@@ -3,8 +3,8 @@ name: Checks
 # Runs only when a change touches code or the files that build, lint or
 # install it, so docs-only changes skip it. Within a run, the changes job
 # picks which jobs the change needs: Go changes run lint and tests, a
-# GoReleaser or module change runs the release build, and an install script
-# change runs the install scripts (they install the latest release, so Go
+# GoReleaser or module change runs the release build, and an install or
+# update script change runs those scripts (they install releases, so Go
 # changes don't affect them). A change to this file runs everything.
 
 on:
@@ -18,6 +18,7 @@ on:
       - .goreleaser.yaml
       - install.sh
       - install.ps1
+      - update.ps1
       - .github/workflows/checks.yml
   pull_request:
     branches: [main]
@@ -66,6 +67,7 @@ jobs:
               - *workflow
               - install.sh
               - install.ps1
+              - update.ps1
 
   lint:
     name: Lint
@@ -228,3 +230,51 @@ jobs:
           Stop-Process -Id $p.Id -Force; Start-Sleep -Seconds 1
           Get-Content -Raw ./install.ps1 | Invoke-Expression
           if (Get-ChildItem "$env:RUNNER_TEMP\bin5" -Filter 'cronos.exe.*.old') { throw 'leftover .old not removed' }
+      # Update an older release on PATH in its own folder, while it runs,
+      # with this branch's install.ps1, then run it again once it's current.
+      # The same steps run on PowerShell 7 and Windows PowerShell 5.1.
+      - name: update.ps1 (PowerShell 7)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env: &update-ps1-env
+          GH_TOKEN: ${{ github.token }}
+          CRONOS_INSTALL_SCRIPT: install.ps1
+        run: &update-ps1-run |
+          # Windows PowerShell 5.1 runs the scripts the way users do, with
+          # `irm | iex`; Invoke-Expression reads them the same way.
+          function Invoke-Script($name) {
+              if ($PSVersionTable.PSEdition -eq 'Core') { & "./$name" }
+              else { Get-Content -Raw "./$name" | Invoke-Expression }
+          }
+
+          $old = Join-Path $env:RUNNER_TEMP "old-$($PSVersionTable.PSEdition)"
+          $env:CRONOS_VERSION = 'v0.1.0'
+          $env:CRONOS_INSTALL_DIR = $old
+          Invoke-Script install.ps1
+          Remove-Item Env:CRONOS_VERSION, Env:CRONOS_INSTALL_DIR
+          $env:Path = "$old;$env:Path"
+          if ((Get-Command cronos | Select-Object -First 1).Source -ne "$old\cronos.exe") { throw "cronos on PATH isn't $old\cronos.exe" }
+
+          # Keep the old copy running in its own console during the Update.
+          $p = Start-Process "$old\cronos.exe" -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 3
+          if ($p.HasExited) { throw 'the old cronos.exe exited before the Update' }
+
+          $latest = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
+          $out = Invoke-Script update.ps1 6>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch [regex]::Escape("Updated Cronos v0.1.0 $([char]0x2192) $latest")) { throw 'no "Updated Cronos" line' }
+          $version = & "$old\cronos.exe" --version
+          if ($version -ne "cronos version $($latest.TrimStart('v'))") { throw "got '$version' after the Update, want $latest" }
+          if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { throw 'the running copy died' }
+          if (Test-Path "$env:LOCALAPPDATA\Programs\cronos\cronos.exe") { throw 'update.ps1 put a second copy in the default folder' }
+
+          $out = Invoke-Script update.ps1 6>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch [regex]::Escape("Already up to date ($latest)")) { throw 'no "Already up to date" line' }
+          Stop-Process -Id $p.Id -Force
+      - name: update.ps1 (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env: *update-ps1-env
+        run: *update-ps1-run
