@@ -233,8 +233,8 @@ func (u *tui) quit() bool {
 	if u.cmd == nil {
 		return false
 	}
-	msg := make(chan tea.Msg, 1)
-	go func() { msg <- u.cmd() }()
+	cmd, msg := u.cmd, make(chan tea.Msg, 1)
+	go func() { msg <- cmd() }()
 	select {
 	case m := <-msg:
 		_, ok := m.(tea.QuitMsg)
