@@ -138,3 +138,29 @@ func TestMigrateUpgradesAVersion3DatabaseWithProjects(t *testing.T) {
 		t.Errorf("projects named website = %d, want 2", n)
 	}
 }
+
+func TestMigrateAddsUpdateStateToAVersion5DatabaseKeepingItsEntries(t *testing.T) {
+	db := openTestDB(t)
+	if err := migrate(db, schemaMigrations[:5]); err != nil {
+		t.Fatalf("migrate to version 5: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO entries (description, started_at, ended_at, billable, created_at, updated_at)
+		VALUES ('Old', '2026-01-01T09:00:00Z', '2026-01-01T10:00:00Z', 0, '2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z')`); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	if err := migrate(db, schemaMigrations); err != nil {
+		t.Fatalf("migrate to latest: %v", err)
+	}
+
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM entries`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("entries after migrating = %d, %v; want 1", n, err)
+	}
+	if _, err := db.Exec(`INSERT INTO update_state (id, skipped_version) VALUES (1, 'v0.4.0')`); err != nil {
+		t.Errorf("update_state missing after migrate: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO update_state (id) VALUES (2)`); err == nil {
+		t.Error("update_state took a second row, want only one")
+	}
+}

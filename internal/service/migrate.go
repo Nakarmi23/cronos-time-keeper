@@ -72,6 +72,14 @@ var schemaMigrations = []string{
 	CREATE UNIQUE INDEX entries_timer ON entries ((ended_at IS NULL)) WHERE ended_at IS NULL;
 	CREATE INDEX entries_project ON entries (project_id);
 	CREATE INDEX entries_started_at ON entries (started_at)`,
+	// 6: update_state, the Update flow's single row: when the TUI last
+	// checked for an Update (RFC 3339 UTC) and the version the user chose
+	// to skip. It holds no domain data.
+	`CREATE TABLE update_state (
+		id              INTEGER PRIMARY KEY CHECK (id = 1),
+		last_checked_at TEXT,
+		skipped_version TEXT
+	)`,
 }
 
 // migrate applies every migration newer than the database's schema version,
