@@ -122,6 +122,11 @@ progress, then prints `Updated to vX.Y.Z`. You don't need to close the
 terminal UI first: on Windows the running copy is moved aside and removed
 on a later run. Your tracked time, Clients and Projects are never touched.
 
+- The terminal UI checks for a newer release when it opens, at most once a
+  day, and offers it in a dialog: `y` updates, then Cronos quits so you can
+  reopen it; `n` or `esc` is Not now, asking again at the next daily check;
+  Skip this version never offers that version again. Turn the check off
+  with [`check_for_updates`](#settings).
 - `cronos update --check` only tells you whether a newer release exists.
 - Cronos needs write access to the folder its binary is in. If it's in a
   folder such as `/usr/local/bin`, run `sudo cronos update`.
@@ -385,6 +390,12 @@ In a confirmation dialog, Cancel is focused first. `y` confirms, `n` or
 `esc` cancels, and `←`/`→`, `tab`, `enter` and `space` work the buttons. An
 error popup closes with `y`, `enter` or `esc`.
 
+The Update dialog shows `vCurrent → vNew` and a link to the release. Not
+now is focused first. `y` updates, `n` or `esc` is Not now, and `←`/`→`,
+`tab`, `enter` and `space` work the buttons, including Skip this version.
+Other keys do nothing while it's open. It waits until no form or dialog is
+open, and while the Update downloads only `ctrl+c` works.
+
 ### Command line
 
 `:` opens the command line in the hint bar. `enter` runs the command and
@@ -443,9 +454,11 @@ cronos config get default_currency
 | `date_format`      | How dates are shown: `2026-10-24`, `24/10/2026` or `10/24/2026` | `iso`, `dmy`, `mdy` | `iso` |
 | `time_format`      | How times are shown: `14:05` or `2:05 PM` | `24h`, `12h` | `24h` |
 | `week_start`       | First day of the week, for the week `cronos entry list` shows | `monday` … `sunday` | `monday` |
+| `check_for_updates` | Whether the TUI checks for a newer release when it opens, at most once a day. `cronos update` works either way | `true`, `false` | `true` |
 
-Settings only fill in defaults for new items and choose how things look.
-Changing a setting never changes data you already have. If a setting in the
+Settings only fill in defaults for new items, choose how things look, and
+turn the TUI's check for an Update on or off. Changing a setting never
+changes data you already have. If a setting in the
 file is invalid, `cronos` stops with an error naming it until you fix it.
 
 ## Roadmap

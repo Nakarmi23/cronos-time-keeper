@@ -73,7 +73,21 @@ func isTerminal(f *os.File) bool {
 	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
+// runTUI runs the TUI, which checks for an Update as this build, then
+// prints what it has to say once it has quit, such as that an Update was
+// installed.
 func runTUI(svc *service.Service, cfg config.Config, configPath string) error {
-	_, err := tea.NewProgram(ui.New(svc, cfg, configPath)).Run()
-	return err
+	m := ui.New(svc, cfg, configPath).WithUpdates(ui.Updates{
+		Version:    buildVersion(),
+		GitHubAPI:  update.DefaultAPI,
+		Executable: executable(),
+	})
+	final, err := tea.NewProgram(m).Run()
+	if err != nil {
+		return err
+	}
+	if farewell := ui.Farewell(final); farewell != "" {
+		fmt.Println(farewell)
+	}
+	return nil
 }

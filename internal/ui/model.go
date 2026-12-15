@@ -94,6 +94,13 @@ type Model struct {
 	// timerTicking is whether a timerTickMsg is on its way, so only one
 	// is at a time.
 	timerTicking bool
+	// updates is what checking for an Update needs; see WithUpdates.
+	updates Updates
+	// offer is an Update found, waiting to be offered, offered, or
+	// downloading, or nil for none.
+	offer *updateOffer
+	// farewell is what to tell the user once the TUI has quit.
+	farewell string
 }
 
 // New returns the root model over svc. cfg, loaded from the config file
@@ -136,11 +143,12 @@ func (m *Model) applyConfig() {
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(tea.RequestBackgroundColor, tick())
+	return tea.Batch(tea.RequestBackgroundColor, tick(), m.checkForUpdate())
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m, cmd := m.update(msg)
+	m = m.showOffer()
 	// What the update changed, from the window size to a search, can
 	// change how many rows each list has room for.
 	m.fitLists()
@@ -177,6 +185,10 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	case timerTickMsg:
 		m.timerTicking = false
 		return m, nil
+	case updateFoundMsg:
+		return m.updateFound(msg), nil
+	case updateAppliedMsg:
+		return m.updateApplied(msg)
 	case tea.MouseClickMsg:
 		return m.click(msg.Mouse()), nil
 	case tea.MouseWheelMsg:
@@ -197,6 +209,9 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 				m.alert = nil
 			}
 			return m, nil
+		}
+		if m.offer != nil && m.offer.open {
+			return m.updateOffered(msg)
 		}
 		if m.helpOpen {
 			m.helpOpen = !key.Matches(msg, keys.closeHelp)
@@ -400,6 +415,8 @@ func (m Model) View() tea.View {
 		content = m.tooSmallView()
 	case m.alert != nil:
 		content = overlay(content, m.alert.View(m.popupTextWidth()), m.width, m.height)
+	case m.offer != nil && m.offer.open:
+		content = overlay(content, m.offer.View(m.buttonStyle()), m.width, m.height)
 	case m.dialog != nil:
 		content = overlay(content, m.dialog.View(m.popupTextWidth(), m.buttonStyle()), m.width, m.height)
 	case m.helpOpen:
@@ -492,6 +509,8 @@ func (m Model) hintBar() string {
 		return bar
 	case m.alert != nil:
 		bindings = m.alert.help()
+	case m.offer != nil && m.offer.open:
+		bindings = m.offer.help()
 	case m.helpOpen:
 		bindings = []key.Binding{keys.closeHelp}
 	case m.dialog != nil:

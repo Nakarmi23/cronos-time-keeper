@@ -46,3 +46,23 @@ func TimerTick() tea.Msg {
 func PreviewedClient(m tea.Model) int64 {
 	return m.(Model).track.previewOf
 }
+
+// UpdateCheck runs the check for an Update m starts when it opens, and
+// returns its result, or nil when m doesn't check or finds nothing.
+func UpdateCheck(m tea.Model) tea.Msg {
+	cmd := m.(Model).checkForUpdate()
+	if cmd == nil {
+		return nil
+	}
+	return cmd()
+}
+
+// UpdateDownload runs the download of the Update m is downloading, and
+// returns its result, or nil when none is downloading.
+func UpdateDownload(m tea.Model) tea.Msg {
+	model := m.(Model)
+	if model.offer == nil || !model.offer.downloading {
+		return nil
+	}
+	return model.downloadUpdate()()
+}
