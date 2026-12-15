@@ -46,8 +46,11 @@ the Entry under the cursor with what it is worth.
 Cronos is released as v0.x: each release has a changelog and prebuilt
 binaries for macOS, Linux and Windows, and installing no longer needs Go:
 a one-line install script fetches and verifies the right binary.
-`cronos update --check` tells the user whether a newer release is out;
-installing it from Cronos itself comes next.
+`cronos update` installs the newest release in place, verified against
+its checksums, and is the main way to Update; `cronos update --check` only
+says whether one is out. Copies at v0.3.0 or earlier, which lack the
+command, get a newer release by re-running the install script. Offering the Update
+from the terminal UI, with Release Notes, comes next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -408,7 +411,8 @@ installing it from Cronos itself comes next.
 | Versioned releases with prebuilt binaries      | Done    |
 | Install script for macOS, Linux and Windows    | Done    |
 | Check for a newer release (`update --check`)   | Done    |
-| Update from GitHub releases, Release Notes     | Later   |
+| Install the newest release (`cronos update`)   | Done    |
+| TUI Update prompt, Release Notes               | Later   |
 | Package managers (Homebrew, Scoop, Winget, …)  | Later   |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
@@ -448,6 +452,7 @@ installing it from Cronos itself comes next.
 | `cronos project delete <project>` | Permanently delete a Project with no tracked time |
 | `cronos config get <key>`     | Print a setting from the config file           |
 | `cronos config set <key> <v>` | Change a setting, creating the file if needed  |
+| `cronos update`               | Install the newest stable release in place of this binary |
 | `cronos update --check`       | Show whether a newer stable release exists, with its link |
 
 Commands print a table by default; add `--json` for JSON. A Client's JSON

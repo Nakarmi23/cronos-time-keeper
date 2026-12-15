@@ -25,6 +25,8 @@ type Release struct {
 	Tag string
 	// URL is the release's page on GitHub.
 	URL string
+	// Assets are the files attached to the release.
+	Assets []Asset
 }
 
 // ReleaseVersion is version, as a build reports it, in the form release
@@ -60,7 +62,7 @@ func (c Checker) Check(ctx context.Context, current string) (*Release, error) {
 			continue
 		}
 		if newest == nil || semver.Compare(r.TagName, newest.Tag) > 0 {
-			newest = &Release{Tag: r.TagName, URL: r.HTMLURL}
+			newest = r.release()
 		}
 	}
 	return newest, nil
@@ -72,6 +74,18 @@ type apiRelease struct {
 	HTMLURL    string `json:"html_url"`
 	Draft      bool   `json:"draft"`
 	Prerelease bool   `json:"prerelease"`
+	Assets     []struct {
+		Name               string `json:"name"`
+		BrowserDownloadURL string `json:"browser_download_url"`
+	} `json:"assets"`
+}
+
+func (r apiRelease) release() *Release {
+	rel := &Release{Tag: r.TagName, URL: r.HTMLURL}
+	for _, a := range r.Assets {
+		rel.Assets = append(rel.Assets, Asset{Name: a.Name, URL: a.BrowserDownloadURL})
+	}
+	return rel
 }
 
 // stable reports whether r is published, not marked a pre-release, and

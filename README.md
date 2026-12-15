@@ -76,8 +76,7 @@ To pick a release or a folder, set `CRONOS_VERSION` (e.g. `v0.1.0`) or
 curl -fsSL https://raw.githubusercontent.com/Nakarmi23/cronos-time-keeper/main/install.sh | sh -s -- --version v0.1.0 --dir /usr/local/bin
 ```
 
-Run the script again to upgrade. You don't need to close Cronos first: on Windows the running copy is moved aside and removed on a later run.
-`cronos update --check` tells you whether there is a newer release.
+To get a newer release later, see [Updating](#updating).
 
 ### Prebuilt binary
 
@@ -108,6 +107,30 @@ git clone https://github.com/Nakarmi23/cronos-time-keeper.git
 cd cronos-time-keeper
 make build        # binary at bin/cronos
 ```
+
+### Updating
+
+```sh
+cronos update
+```
+
+`cronos update` installs the newest stable release straight away. It
+downloads the archive for your OS and CPU, checks it against the release's
+`checksums.txt`, and only then replaces the `cronos` binary you ran, so a
+failed download leaves your copy as it was. It shows the download's
+progress, then prints `Updated to vX.Y.Z`. You don't need to close the
+terminal UI first: on Windows the running copy is moved aside and removed
+on a later run. Your tracked time, Clients and Projects are never touched.
+
+- `cronos update --check` only tells you whether a newer release exists.
+- Cronos needs write access to the folder its binary is in. If it's in a
+  folder such as `/usr/local/bin`, run `sudo cronos update`.
+- It works however you installed Cronos, including `go install`: that copy
+  is replaced by the release binary. A build from source has no version and
+  doesn't Update.
+- Cronos v0.3.0 or earlier has no `cronos update`. To get a newer release
+  there, or wherever `cronos update` isn't available, run the
+  [install script](#install-script) again.
 
 ## Quick start
 
@@ -176,7 +199,8 @@ The full lists are below: [Commands](#commands),
 | `cronos project delete <project>`  | Permanently delete a Project with no tracked time |
 | `cronos config get <key>`          | Print a setting |
 | `cronos config set <key> <value>`  | Change a setting, creating the config file if needed |
-| `cronos update --check`            | Show whether a newer stable release exists, with its link, without changing anything. Builds with no version (built from source) don't Update |
+| `cronos update`                    | Install the newest stable release in place of this binary, after checking it against the release's `checksums.txt`. Needs write access to the binary's folder. Builds with no version (built from source) don't Update |
+| `cronos update --check`            | Show whether a newer stable release exists, with its link, without changing anything |
 
 Some things that apply to every command:
 
