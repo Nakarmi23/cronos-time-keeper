@@ -49,8 +49,9 @@ a one-line install script fetches and verifies the right binary.
 `cronos update` installs the newest release in place, verified against
 its checksums, and is the main way to Update; `cronos update --check` only
 says whether one is out. Copies at v0.3.0 or earlier, which lack the
-command, get a newer release by re-running the install script. Offering the Update
-from the terminal UI, with Release Notes, comes next.
+command, update with a one-line update script on Windows, or by
+re-running the install script on macOS and Linux.
+Offering the Update from the terminal UI, with Release Notes, comes next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -412,6 +413,7 @@ from the terminal UI, with Release Notes, comes next.
 | Install script for macOS, Linux and Windows    | Done    |
 | Check for a newer release (`update --check`)   | Done    |
 | Install the newest release (`cronos update`)   | Done    |
+| Update script for Windows                      | Done    |
 | TUI Update prompt, Release Notes               | Later   |
 | Package managers (Homebrew, Scoop, Winget, …)  | Later   |
 | Time tracking in the TUI                       | Later   |
