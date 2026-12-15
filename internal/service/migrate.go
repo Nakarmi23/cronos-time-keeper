@@ -99,7 +99,7 @@ func migrateNext(db *sql.DB, migrations []string) (done bool, err error) {
 		return false, fmt.Errorf("read schema version: %w", err)
 	}
 	if version > len(migrations) {
-		return false, fmt.Errorf("database schema version %d is newer than this build supports (%d); upgrade cronos", version, len(migrations))
+		return false, fmt.Errorf("database schema version %d is newer than this build supports (%d); Update Cronos with `cronos update`", version, len(migrations))
 	}
 	if version == len(migrations) {
 		return true, nil

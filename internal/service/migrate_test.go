@@ -88,8 +88,12 @@ func TestMigrateRejectsNewerSchema(t *testing.T) {
 		t.Fatalf("migrate: %v", err)
 	}
 
-	if err := migrate(db, []string{`SELECT 1`}); err == nil {
-		t.Error("migrate succeeded against a newer schema, want error")
+	err := migrate(db, []string{`SELECT 1`})
+	if err == nil {
+		t.Fatal("migrate succeeded against a newer schema, want error")
+	}
+	if !strings.Contains(err.Error(), "Update") || !strings.Contains(err.Error(), "cronos update") {
+		t.Errorf("error %q does not suggest an Update with `cronos update`", err)
 	}
 }
 
