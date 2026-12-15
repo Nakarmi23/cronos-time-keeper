@@ -108,7 +108,11 @@ key.
 - The **Checks** workflow must pass: gofmt, `go vet`, golangci-lint, a tidy
   `go.mod`, and the tests on Linux, macOS and Windows. It runs only when
   a pull request changes code (Go files, modules, lint, release or install
-  config); docs-only pull requests skip it.
+  config); docs-only pull requests skip it. Within it, each job runs only
+  when the change needs it: Go and module changes run lint and tests,
+  GoReleaser or module changes run the release build, and install script
+  changes run the install scripts. A new push to a pull request cancels
+  its run still in progress.
 - The **Vulncheck** workflow runs
   [govulncheck](https://go.dev/doc/security/vuln/) on pull requests that
   change Go code or modules, and weekly on `main`. If it flags a dependency, update it; if it flags
