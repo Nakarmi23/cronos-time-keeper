@@ -53,9 +53,9 @@ command, update with a one-line update script (`update.sh` on macOS and
 Linux, `update.ps1` on Windows).
 When the terminal UI opens, it checks for a newer release at most once a
 day and offers the Update in a dialog (Update, Not now, or Skip this
-version); on Update it installs the release and quits, asking you to
-reopen Cronos. Progress, cancelling, relaunching by itself and Release
-Notes come next.
+version); on Update it shows the download's progress, can be cancelled
+with `esc`, installs the release and starts Cronos again by itself in the
+same terminal, which says "Updated to vX.Y.Z". Release Notes come next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -420,7 +420,7 @@ Notes come next.
 | Update script for macOS and Linux              | Done    |
 | Update script for Windows                      | Done    |
 | TUI offers an Update when it opens             | Done    |
-| TUI Update progress, cancel and relaunch       | Later   |
+| TUI Update progress, cancel and relaunch       | Done    |
 | TUI Release Notes after a version change       | Later   |
 | Package managers (Homebrew, Scoop, Winget, …)  | Later   |
 | Time tracking in the TUI                       | Later   |
@@ -673,7 +673,13 @@ updates, `n` or `esc` is Not now, and the button keys work as in a
 confirmation dialog; every other key is ignored. It waits until no form,
 dialog or popup is open. Skip this version never offers that version
 again, but a newer one is. While the Update downloads, a Downloading
-dialog takes every key but `ctrl+c`.
+dialog shows its progress ("Downloading v0.4.0… 45%") and takes every key
+but `ctrl+c`. `esc` asks "Cancel the Update? (y/n)": `y` cancels it,
+keeping the version you have, and `n` or `esc` goes back to the progress,
+the download carrying on meanwhile. Once installed, Cronos starts again by
+itself in the same terminal with the same arguments, on Entries as usual,
+and says "Updated to v0.4.0" in Messages. A running Timer keeps running
+throughout.
 
 An error popup has a Continue button. `y` or `enter` continues
 (`esc` does too), and every other key is ignored until then.

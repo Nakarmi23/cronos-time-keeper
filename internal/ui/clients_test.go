@@ -26,6 +26,9 @@ type tui struct {
 	cmd tea.Cmd // the command returned by the last update
 	// configPath is the config file the TUI saves settings to.
 	configPath string
+	// relaunched is the version of each relaunch the TUI asked for, as an
+	// Update ended.
+	relaunched []string
 }
 
 // dbPaths is the database file of each service newService opened.

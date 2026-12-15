@@ -123,10 +123,12 @@ terminal UI first: on Windows the running copy is moved aside and removed
 on a later run. Your tracked time, Clients and Projects are never touched.
 
 - The terminal UI checks for a newer release when it opens, at most once a
-  day, and offers it in a dialog: `y` updates, then Cronos quits so you can
-  reopen it; `n` or `esc` is Not now, asking again at the next daily check;
-  Skip this version never offers that version again. Turn the check off
-  with [`check_for_updates`](#settings).
+  day, and offers it in a dialog: `y` updates, showing the download's
+  progress, then Cronos starts again by itself in the same terminal, with
+  the same arguments, and says `Updated to vX.Y.Z` in Messages; `n` or
+  `esc` is Not now, asking again at the next daily check; Skip this version
+  never offers that version again. A running Timer keeps running
+  throughout. Turn the check off with [`check_for_updates`](#settings).
 - `cronos update --check` only tells you whether a newer release exists.
 - Cronos needs write access to the folder its binary is in. If it's in a
   folder such as `/usr/local/bin`, run `sudo cronos update`.
@@ -394,7 +396,11 @@ The Update dialog shows `vCurrent → vNew` and a link to the release. Not
 now is focused first. `y` updates, `n` or `esc` is Not now, and `←`/`→`,
 `tab`, `enter` and `space` work the buttons, including Skip this version.
 Other keys do nothing while it's open. It waits until no form or dialog is
-open, and while the Update downloads only `ctrl+c` works.
+open. While the Update downloads, the dialog shows its progress
+(`Downloading vX.Y.Z… 45%`) and other keys do nothing: `esc` asks `Cancel
+the Update? (y/n)`, where `y` cancels it and keeps the version you have,
+and `n` or `esc` goes back to the progress, the download carrying on
+meanwhile. `ctrl+c` still quits.
 
 ### Command line
 
