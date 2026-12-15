@@ -1,6 +1,7 @@
 // Package config is the user's preferences file. It holds defaults for new
-// items and display preferences only: never the database path, and nothing
-// that changes the meaning of stored data.
+// items, display preferences and whether the TUI checks for an Update
+// only: never the database path, and nothing that changes the meaning of
+// stored data.
 package config
 
 import (
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +33,32 @@ type Config struct {
 	WeekStart string `toml:"week_start,omitempty"`
 	// TimeFormat is how times of day are shown: 24h or 12h.
 	TimeFormat string `toml:"time_format,omitempty"`
+	// CheckForUpdates is whether the TUI checks for an Update when it
+	// opens: true or false.
+	CheckForUpdates Switch `toml:"check_for_updates,omitempty"`
+}
+
+// Switch is a setting that is on or off: "true", "false", or "" when
+// unset. The file holds it as a TOML bool.
+type Switch string
+
+// MarshalTOML writes s as a TOML bool.
+func (s Switch) MarshalTOML() ([]byte, error) {
+	return []byte(s), nil
+}
+
+// UnmarshalTOML reads s from a TOML bool, or from a string, which Load
+// then checks as Set does.
+func (s *Switch) UnmarshalTOML(v any) error {
+	switch v := v.(type) {
+	case bool:
+		*s = Switch(strconv.FormatBool(v))
+	case string:
+		*s = Switch(v)
+	default:
+		return fmt.Errorf("%v is not true or false", v)
+	}
+	return nil
 }
 
 // key is one setting: where it lives in Config, how a typed value is checked
@@ -49,6 +77,7 @@ var keys = []key{
 	{"week_start", func(c *Config) *string { return &c.WeekStart },
 		oneOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), "monday"},
 	{"time_format", func(c *Config) *string { return &c.TimeFormat }, oneOf("24h", "12h"), "24h"},
+	{"check_for_updates", func(c *Config) *string { return (*string)(&c.CheckForUpdates) }, oneOf("true", "false"), "true"},
 }
 
 // dateLayouts is the time.Format layout of each date_format.
@@ -96,6 +125,12 @@ func (c Config) FirstWeekday() time.Weekday {
 		}
 	}
 	return time.Monday
+}
+
+// UpdateChecks is whether the TUI checks for an Update when it opens,
+// from the check_for_updates setting, on unless it is false.
+func (c Config) UpdateChecks() bool {
+	return c.CheckForUpdates != "false"
 }
 
 // Keys lists the setting names, in file order.

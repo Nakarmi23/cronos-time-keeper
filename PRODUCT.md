@@ -51,7 +51,11 @@ its checksums, and is the main way to Update; `cronos update --check` only
 says whether one is out. Copies at v0.3.0 or earlier, which lack the
 command, update with a one-line update script (`update.sh` on macOS and
 Linux, `update.ps1` on Windows).
-Offering the Update from the terminal UI, with Release Notes, comes next.
+When the terminal UI opens, it checks for a newer release at most once a
+day and offers the Update in a dialog (Update, Not now, or Skip this
+version); on Update it installs the release and quits, asking you to
+reopen Cronos. Progress, cancelling, relaunching by itself and Release
+Notes come next.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -415,7 +419,9 @@ Offering the Update from the terminal UI, with Release Notes, comes next.
 | Install the newest release (`cronos update`)   | Done    |
 | Update script for macOS and Linux              | Done    |
 | Update script for Windows                      | Done    |
-| TUI Update prompt, Release Notes               | Later   |
+| TUI offers an Update when it opens             | Done    |
+| TUI Update progress, cancel and relaunch       | Later   |
+| TUI Release Notes after a version change       | Later   |
 | Package managers (Homebrew, Scoop, Winget, …)  | Later   |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
@@ -484,8 +490,9 @@ one, which stops working.
 Preferences live in a config file, edited by hand, with
 `cronos config set`, or with `:set` in the TUI. Values written by hand are checked the same way, and
 `cronos` stops with an error naming the bad setting until it is fixed. Settings
-only fill in defaults for new items and choose how things look; changing a
-setting never changes existing data.
+only fill in defaults for new items, choose how things look, and turn the
+TUI's check for an Update on or off; changing a setting never changes
+existing data.
 
 The config file and database sit where each platform expects them, and their
 location is not a setting:
@@ -512,6 +519,7 @@ run only.
 | `date_format`      | How dates are shown: `2026-10-24`, `24/10/2026` or `10/24/2026`, followed by the time in `time_format` | `iso`, `dmy`, `mdy`         | `iso`    |
 | `week_start`       | First day of the week, for the week `cronos entry list` shows by default | `monday` … `sunday`         | `monday` |
 | `time_format`      | How times of day are shown, in the TUI and the CLI's output: `14:05` or `2:05 PM` (`2:05:30 PM` where seconds are shown), and how the Entry form fills them in; durations and `--json` output are the same either way | `24h`, `12h`                | `24h`    |
+| `check_for_updates` | Whether the TUI checks for a newer release when it opens, at most once a day; `cronos update` works either way | `true`, `false`             | `true`   |
 
 ## Keybindings
 
@@ -658,6 +666,14 @@ brings, has a Cancel button, focused when it opens, and a button for the
 action, such as Delete or Continue. Each button shows its shortcut. `←`/`h` and `→`/`l` move
 between them, `tab` toggles, and `enter` or space presses the focused one. `y` presses the
 action button and `n` or `esc` cancels.
+
+The Update dialog shows `vCurrent → vNew` and a link to the release, with
+Not now (focused when it opens), Skip this version and Update buttons. `y`
+updates, `n` or `esc` is Not now, and the button keys work as in a
+confirmation dialog; every other key is ignored. It waits until no form,
+dialog or popup is open. Skip this version never offers that version
+again, but a newer one is. While the Update downloads, a Downloading
+dialog takes every key but `ctrl+c`.
 
 An error popup has a Continue button. `y` or `enter` continues
 (`esc` does too), and every other key is ignored until then.

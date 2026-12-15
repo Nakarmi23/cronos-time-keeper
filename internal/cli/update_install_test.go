@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,11 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/cli"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 )
 
 // releaseAsset is a file attached to a release in GitHub's REST API.
@@ -340,4 +346,43 @@ func TestUpdateRemovesACopyLeftAsideByAnEarlierUpdate(t *testing.T) {
 		t.Fatalf("exit code = %d, want 0; stderr: %s", r.code, r.stderr)
 	}
 	assertOnlyExecutable(t, r)
+}
+
+func TestUpdateIgnoresTheTUIsCheckSettingWindowAndSkippedVersion(t *testing.T) {
+	gh := newReleasesGitHub(t, publishedRelease{tag: "v0.4.0", binary: "cronos v0.4.0"})
+	dir := t.TempDir()
+	dbPath, configPath := filepath.Join(dir, "cronos.db"), filepath.Join(dir, "config.toml")
+	if err := config.Save(configPath, config.Config{CheckForUpdates: "false"}); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := service.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := svc.RecordUpdateCheck(ctx, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.SkipUpdate(ctx, "v0.4.0"); err != nil {
+		t.Fatal(err)
+	}
+	svc.Close()
+	exe := filepath.Join(t.TempDir(), "cronos")
+	if err := os.WriteFile(exe, []byte("current binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+
+	code := cli.Run([]string{"update"}, cli.Env{
+		Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr,
+		DBPath: dbPath, ConfigPath: configPath,
+		Version: "v0.3.0", GitHubAPI: gh.URL, Executable: exe,
+	})
+
+	if code != 0 || stdout.String() != "Updated to v0.4.0\n" {
+		t.Errorf("cronos update = %d, %q (stderr %q), want it to install v0.4.0", code, stdout.String(), stderr.String())
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "cronos v0.4.0" {
+		t.Errorf("executable holds %q, want the v0.4.0 binary", got)
+	}
 }
