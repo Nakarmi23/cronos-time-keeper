@@ -86,12 +86,10 @@ type releaseNotes struct {
 	// markdown is the Release Notes in Markdown.
 	markdown string
 	open     bool
-	// lines is markdown rendered for width and light, a light terminal
-	// background or a dark one, as of the last fit: rendering takes too
-	// long to do for every message.
+	// lines is markdown rendered for width, as of the last fit: rendering
+	// takes too long to do for every message.
 	lines []string
 	width int
-	light bool
 	// offset is the first line in view, and height how many fit, as of
 	// the last fit.
 	offset, height int
@@ -168,17 +166,17 @@ func (m Model) notesHeight() int {
 	return max(m.height-12, 3)
 }
 
-// fitNotes renders the Release Notes for the screen's width and
-// background, when either changed, and keeps their window inside them, at
+// fitNotes renders the Release Notes for the screen's width, when it
+// changed, and keeps their window inside them, at
 // the height the screen has room for.
 func (m Model) fitNotes() Model {
 	if m.notes == nil {
 		return m
 	}
 	n := *m.notes
-	if n.lines == nil || n.width != m.notesWidth() || n.light != m.lightBackground {
-		n.width, n.light = m.notesWidth(), m.lightBackground
-		n.lines = markdownLines(n.markdown, n.width, n.light)
+	if n.lines == nil || n.width != m.notesWidth() {
+		n.width = m.notesWidth()
+		n.lines = markdownLines(n.markdown, n.width)
 	}
 	n.height = m.notesHeight()
 	n.offset = min(max(n.offset, 0), max(len(n.lines)-n.height, 0))
