@@ -128,6 +128,19 @@ starting it again. Offered when the terminal UI opens, or done on demand.
 Tracked time is never touched by an Update.
 _Avoid_: Upgrade, self-update, patch
 
+**Release build**:
+A copy of Cronos meant for use: one published as a GitHub release, or
+installed with `go install`. Every Release build on a machine shares the
+same data and settings.
+_Avoid_: Production build, stable build
+
+**Development build**:
+A copy of Cronos built while working on Cronos itself. It keeps its own
+data and settings, apart from any Release build's, never opens a Release
+build's data, and never offers an Update or Release Notes. It says it is
+one wherever it shows its version.
+_Avoid_: Debug build, local build, dev mode
+
 **Release Notes**:
 What changed in one release of Cronos. Shown once, the first time a newer
 version is opened on a machine, covering every release since the version
