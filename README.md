@@ -413,7 +413,8 @@ The Release Notes dialog opens the first time a newer version of Cronos
 is opened on a machine, with the Release Notes of every release since the
 version last opened there, newest first. It waits until no form or dialog
 is open, and comes before an Update dialog. `↑`/`k` and `↓`/`j` scroll,
-as do `ctrl+d`/`ctrl+u`, `ctrl+f`/`ctrl+b`, `gg` and `G`; `esc` or
+as do `ctrl+d`/`ctrl+u`, `ctrl+f`/`ctrl+b`, `gg`, `G` and the mouse wheel,
+wherever the pointer is; `esc` or
 `enter` closes it, and other keys do nothing. After an Update, in the
 terminal UI or with `cronos update`, the Release Notes are saved, so they
 show even offline. Otherwise they're fetched from GitHub when the terminal
@@ -439,6 +440,9 @@ a key.
 | Click a pane      | Focus it |
 | Click a row       | Move the cursor to it |
 | Scroll the wheel  | Scroll the list or Messages under the pointer, three rows at a time |
+
+While the [Release Notes](#release-notes) are open, the wheel scrolls them
+instead, three lines a notch wherever the pointer is, and clicks do nothing.
 
 To select text while Cronos has the mouse, hold `shift` (or `option` in some
 macOS terminals).

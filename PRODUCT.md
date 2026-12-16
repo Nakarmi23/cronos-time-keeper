@@ -362,7 +362,8 @@ Release Notes of every release since the version last opened there.
   **The mouse** works too, though the keyboard stays primary and every
   mouse action has a key: clicking a pane focuses it, clicking a row moves
   the cursor to it, and the wheel scrolls the list or Messages under the
-  pointer, even when it isn't focused.
+  pointer, even when it isn't focused, or the Release Notes while they
+  are open.
   **Changes made elsewhere**, with the CLI or in another TUI, show up
   within a second, without restarting: each pane reloads, keeping its
   cursor on the same item where it is still listed, and the narrowing
@@ -549,8 +550,9 @@ warning before saving), an error popup, or the help popup shows its own keys ins
 ### Mouse
 
 The mouse works where keys are commands, in `NORMAL` and `VISUAL` mode,
-and does nothing while a popup, form, search or the command line is open.
-Each action has a key that does the same.
+and does nothing while a popup, form, search or the command line is open,
+except that the wheel scrolls the Release Notes. Each action has a key
+that does the same.
 
 | Mouse                  | Action | Key |
 | ---------------------- | ------ | --- |
@@ -558,6 +560,7 @@ Each action has a key that does the same.
 | Click a row            | Move the cursor to it, focusing its pane in `NORMAL` mode | `↑`/`k`, `↓`/`j` |
 | Wheel over a list      | Scroll it three rows a notch, focused or not; its cursor moves only to stay in view | `↑`/`k`, `↓`/`j` |
 | Wheel over Messages    | Scroll it three lines a notch, focused or not | `↑`/`k`, `↓`/`j` |
+| Wheel, Release Notes open | Scroll them three lines a notch, wherever the pointer is | `↑`/`k`, `↓`/`j` |
 
 While Cronos has the mouse, most terminals still select text with `shift`
 (or `option` in some macOS terminals) held.
@@ -689,7 +692,8 @@ a machine, after any "Updated to …" Message, showing the Release Notes of
 every release since the version last opened there, newest first, rendered
 from Markdown. A fresh install shows none. It waits until no form, dialog
 or popup is open, and comes before an Update dialog. The list keys scroll
-it (`j`/`k`, `ctrl+d`/`ctrl+u`, `ctrl+f`/`ctrl+b`, `gg`/`G`), `esc` or
+it (`j`/`k`, `ctrl+d`/`ctrl+u`, `ctrl+f`/`ctrl+b`, `gg`/`G`), as does
+the mouse wheel wherever the pointer is, `esc` or
 `enter` closes it, and every other key is ignored. Release Notes are shown
 once per version; if they can't be fetched, they're tried again next
 launch.

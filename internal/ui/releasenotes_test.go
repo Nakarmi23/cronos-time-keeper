@@ -204,12 +204,7 @@ func TestReleaseNotesWaitWhileAFormIsOpenAndComeBeforeAnUpdateOffer(t *testing.T
 }
 
 func TestLongReleaseNotesScroll(t *testing.T) {
-	var notes strings.Builder
-	for i := 1; i <= 60; i++ {
-		fmt.Fprintf(&notes, "* change number %d\n", i)
-	}
-	gh := updatetest.Serve(t, updatetest.Release{Tag: "v0.4.0", Binary: "v0.4.0 binary", Notes: notes.String()})
-	u := launchVersion(t, inUse(t, newService(t), "v0.3.0"), "0.4.0", gh.URL).checkReleaseNotes()
+	u := longReleaseNotes(t, inUse(t, newService(t), ""))
 
 	u.assertShows("change number 1 ", "lines 1–")
 	u.assertHides("change number 60")
@@ -220,6 +215,64 @@ func TestLongReleaseNotesScroll(t *testing.T) {
 
 	u.press("g", "g")
 	u.assertShows("change number 1 ")
+}
+
+// longReleaseNotes opens the TUI over svc as v0.4.0, last opened as
+// v0.3.0, showing Release Notes of 60 changes.
+func longReleaseNotes(t *testing.T, svc *service.Service) *tui {
+	t.Helper()
+	var notes strings.Builder
+	for i := 1; i <= 60; i++ {
+		fmt.Fprintf(&notes, "* change number %d\n", i)
+	}
+	gh := updatetest.Serve(t, updatetest.Release{Tag: "v0.4.0", Binary: "v0.4.0 binary", Notes: notes.String()})
+	if err := svc.RecordVersionOpened(context.Background(), "v0.3.0"); err != nil {
+		t.Fatal(err)
+	}
+	return launchVersion(t, svc, "0.4.0", gh.URL).checkReleaseNotes()
+}
+
+func TestTheWheelScrollsTheReleaseNotes(t *testing.T) {
+	u := longReleaseNotes(t, inUse(t, newService(t), ""))
+	u.assertShows("change number 1 ", "lines 1–")
+
+	u.wheel("change number 5 ", 1)
+	u.assertShows("lines 4–")
+	u.wheel("change number 5 ", 2)
+	u.assertShows("lines 10–")
+	u.assertHides("change number 5 ")
+
+	u.wheel("change number 12 ", -1)
+	u.assertShows("lines 7–")
+}
+
+func TestTheWheelStopsAtTheEndsOfTheReleaseNotes(t *testing.T) {
+	u := longReleaseNotes(t, inUse(t, newService(t), ""))
+
+	u.wheel("change number 5 ", -2)
+	u.assertShows("change number 1 ", "lines 1–")
+
+	u.wheel("change number 5 ", 30)
+	u.assertShows("change number 60", "lines 35–62 of 62")
+	u.wheel("change number 60", 1)
+	u.assertShows("lines 35–62 of 62")
+
+	u.wheel("change number 50", -1)
+	u.assertShows("lines 32–59 of 62")
+}
+
+func TestTheWheelScrollsTheReleaseNotesNotTheListsBehindThem(t *testing.T) {
+	u := longReleaseNotes(t, thirtyClients(t))
+
+	// The pointer over Clients, beside the dialog.
+	u.wheel("Client 03", 2)
+	u.assertShows("lines 7–")
+	u.click("Client 02")
+
+	u.press("esc")
+	u.assertShows("Client 01", "1 of 32")
+	u.assertFocus("Entries")
+	u.assertRow("▌▸All")
 }
 
 func TestTheTUIShowsReleaseNotesOfflineAfterCronosUpdate(t *testing.T) {
