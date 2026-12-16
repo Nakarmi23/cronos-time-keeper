@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
@@ -63,12 +65,43 @@ func launchV030(t *testing.T, svc *service.Service, gh *updatetest.GitHub, in in
 	return launchAs(t, svc, "0.3.0", gh.URL, in.path, config.Config{DefaultCurrency: "EUR"})
 }
 
-// checkForUpdate runs the check for an Update the TUI starts when it
-// opens, and delivers its result.
-func (u *tui) checkForUpdate() *tui {
+// open runs the commands the TUI starts as it opens, as Bubble Tea
+// would, and delivers what they report, among them the checks for an
+// Update and for Release Notes. The tick, which reports only after a
+// second, is left out: open waits for every command but one, and fails
+// if the tick answered first, as when a check took longer.
+func (u *tui) open() *tui {
 	u.t.Helper()
-	if msg := ui.UpdateCheck(u.m); msg != nil {
-		u.m, u.cmd = u.m.Update(msg)
+	batch, ok := u.m.Init()().(tea.BatchMsg)
+	if !ok {
+		u.t.Fatal("the TUI starts no batch of commands as it opens")
+	}
+	type answer struct {
+		i   int
+		msg tea.Msg
+	}
+	answers := make(chan answer, len(batch))
+	for i, cmd := range batch {
+		go func() { answers <- answer{i, cmd()} }()
+	}
+	msgs := make([]tea.Msg, len(batch))
+	for range len(batch) - 1 {
+		select {
+		case a := <-answers:
+			if _, tick := a.msg.(ui.TickMsg); tick {
+				u.t.Fatal("the tick answered before a command the TUI starts as it opens")
+			}
+			msgs[a.i] = a.msg
+		case <-time.After(15 * time.Second):
+			u.t.Fatal("the commands the TUI starts as it opens never answered")
+		}
+	}
+	// In the order the TUI starts them, so tests don't depend on which
+	// answers first.
+	for _, msg := range msgs {
+		if msg != nil {
+			u.m, u.cmd = u.m.Update(msg)
+		}
 	}
 	return u
 }
@@ -122,7 +155,7 @@ func v040(t *testing.T) *updatetest.GitHub {
 func TestTheTUIOffersANewerRelease(t *testing.T) {
 	u := launchV030(t, newService(t), v040(t), install(t))
 
-	u.checkForUpdate()
+	u.open()
 
 	u.assertShows("Update available", "v0.3.0 → v0.4.0", updatetest.ReleaseURL("v0.4.0"),
 		"Not now (n)", "Skip this version", "Update (y)")
@@ -133,7 +166,7 @@ func TestTheUpdateOfferWaitsWhileAFormIsOpen(t *testing.T) {
 	u.press("n")
 	u.assertShows("Add Entry")
 
-	u.checkForUpdate()
+	u.open()
 	u.assertHides("Update available")
 
 	u.press("esc")
@@ -141,7 +174,7 @@ func TestTheUpdateOfferWaitsWhileAFormIsOpen(t *testing.T) {
 }
 
 func TestTheUpdateOfferSwallowsOtherKeys(t *testing.T) {
-	u := launchV030(t, newService(t), v040(t), install(t)).checkForUpdate()
+	u := launchV030(t, newService(t), v040(t), install(t)).open()
 
 	u.press("s", "q", ":", "1")
 
@@ -158,7 +191,7 @@ func TestNotNowDismissesTheOfferUntilTheNextDailyCheck(t *testing.T) {
 	for _, keys := range [][]string{{"n"}, {"esc"}, {"enter"}, {"l", "h", "enter"}} {
 		t.Run(keys[len(keys)-1], func(t *testing.T) {
 			svc, gh, in := newService(t), v040(t), install(t)
-			u := launchV030(t, svc, gh, in).checkForUpdate()
+			u := launchV030(t, svc, gh, in).open()
 
 			u.press(keys...)
 
@@ -171,7 +204,7 @@ func TestNotNowDismissesTheOfferUntilTheNextDailyCheck(t *testing.T) {
 				t.Errorf("Update state = %+v, want the check recorded and nothing skipped", st)
 			}
 			hits := gh.Hits()
-			launchV030(t, svc, gh, in).checkForUpdate().assertHides("Update available")
+			launchV030(t, svc, gh, in).open().assertHides("Update available")
 			if gh.Hits() != hits {
 				t.Error("a launch within a day of the last check asked GitHub again")
 			}
@@ -181,24 +214,24 @@ func TestNotNowDismissesTheOfferUntilTheNextDailyCheck(t *testing.T) {
 
 func TestSkipThisVersionIsNeverOfferedAgainButANewerOneIs(t *testing.T) {
 	svc, in := newService(t), install(t)
-	u := launchV030(t, svc, v040(t), in).checkForUpdate()
+	u := launchV030(t, svc, v040(t), in).open()
 
 	u.press("tab", "enter")
 	u.assertHides("Update available")
 
 	aDayLater(t, svc)
-	launchV030(t, svc, v040(t), in).checkForUpdate().assertHides("Update available")
+	launchV030(t, svc, v040(t), in).open().assertHides("Update available")
 
 	aDayLater(t, svc)
 	newer := updatetest.Serve(t,
 		updatetest.Release{Tag: "v0.4.0", Binary: "v0.4.0 binary"},
 		updatetest.Release{Tag: "v0.5.0", Binary: "v0.5.0 binary"})
-	launchV030(t, svc, newer, in).checkForUpdate().assertShows("v0.3.0 → v0.5.0")
+	launchV030(t, svc, newer, in).open().assertShows("v0.3.0 → v0.5.0")
 }
 
 func TestUpdateShowsProgressInstallsTheReleaseAndRelaunches(t *testing.T) {
 	in := install(t)
-	u := launchV030(t, newService(t), v040(t), in).checkForUpdate()
+	u := launchV030(t, newService(t), v040(t), in).open()
 
 	u.press("y")
 	u.assertShows("Downloading v0.4.0…")
@@ -233,7 +266,7 @@ func TestEscDuringTheDownloadAsksBeforeCancelling(t *testing.T) {
 	for _, back := range []string{"n", "esc"} {
 		t.Run(back, func(t *testing.T) {
 			in := install(t)
-			u := launchV030(t, newService(t), v040(t), in).checkForUpdate()
+			u := launchV030(t, newService(t), v040(t), in).open()
 			u.press("y")
 			u.downloadStep()
 
@@ -262,7 +295,7 @@ func TestEscDuringTheDownloadAsksBeforeCancelling(t *testing.T) {
 
 func TestYesCancelsTheDownloadAndKeepsTheBinary(t *testing.T) {
 	svc, in := newService(t), install(t)
-	u := launchV030(t, svc, v040(t), in).checkForUpdate()
+	u := launchV030(t, svc, v040(t), in).open()
 	u.press("y")
 	u.downloadStep()
 
@@ -302,7 +335,7 @@ func TestTheRelaunchedTUIPostsUpdatedTo(t *testing.T) {
 func TestAFailedUpdatePostsAnErrorAndKeepsTheBinary(t *testing.T) {
 	svc, in := newService(t), install(t)
 	gh := updatetest.Serve(t, updatetest.Release{Tag: "v0.4.0", Binary: "tampered", BadChecksum: true})
-	u := launchV030(t, svc, gh, in).checkForUpdate()
+	u := launchV030(t, svc, gh, in).open()
 
 	u.press("y").finishDownload()
 
@@ -332,7 +365,7 @@ func TestAnUnwritableFolderGetsAMessageInsteadOfAnOffer(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 	u := launchV030(t, newService(t), v040(t), in)
 
-	u.checkForUpdate()
+	u.open()
 
 	u.assertHides("Update available")
 	u.assertShows("v0.4.0 is available. Run `sudo cronos update` to install it.")
@@ -348,7 +381,7 @@ func TestAFailedCheckPostsNothingAndIsTriedAgain(t *testing.T) {
 			u := launchAs(t, svc, "0.3.0", api(t), install(t).path, config.Config{DefaultCurrency: "EUR"})
 			before := len(u.messages())
 
-			u.checkForUpdate()
+			u.open()
 
 			u.assertHides("Update available")
 			if got := u.messages(); len(got) != before {
@@ -381,7 +414,7 @@ func TestSomeLaunchesNeverCheck(t *testing.T) {
 			}
 			u := launchAs(t, svc, tt.version, gh.URL, install(t).path, tt.cfg)
 
-			u.checkForUpdate()
+			u.open()
 
 			u.assertHides("Update available")
 			if gh.Hits() != 0 {
@@ -395,7 +428,7 @@ func TestTheNewestVersionIsOfferedNothing(t *testing.T) {
 	gh := v040(t)
 	u := launchAs(t, newService(t), "v0.4.0", gh.URL, install(t).path, config.Config{})
 
-	u.checkForUpdate()
+	u.open()
 
 	u.assertHides("Update available")
 	if gh.Hits() != 1 {

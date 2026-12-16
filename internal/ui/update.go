@@ -2,8 +2,6 @@ package ui
 
 import (
 	"context"
-	"fmt"
-	"net/http"
 	"sync"
 	"time"
 
@@ -11,7 +9,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 )
 
@@ -34,28 +31,40 @@ type Updates struct {
 	UpdatedTo string
 }
 
-// WithUpdates makes m check for an Update when it opens, as described by
-// u, and say so when it was just updated. Without it, m never checks.
+// WithUpdates makes m check for an Update and Release Notes when it
+// opens, as described by u, and say so when it was just updated. Without
+// it, or for a build with no release version, m never checks.
 func (m Model) WithUpdates(u Updates) Model {
 	m.updates = u
+	m.updater = nil
+	// A nil service in the interface wouldn't read as no Store.
+	var store update.Store
+	if m.svc != nil {
+		store = m.svc
+	}
+	updater, ok := update.New(update.Config{
+		Version:    u.Version,
+		API:        u.GitHubAPI,
+		Executable: u.Executable,
+		Store:      store,
+		Now:        m.now,
+	})
+	if ok {
+		m.updater = &updater
+	}
 	if u.UpdatedTo != "" {
 		m.messages = append(m.messages, message{"Updated to " + u.UpdatedTo, messageInfo})
 	}
 	return m
 }
 
-// updateCheckInterval is how often the TUI checks for an Update at most.
-const updateCheckInterval = 24 * time.Hour
-
 // updateCheckTimeout is how long a check for an Update waits for GitHub.
 const updateCheckTimeout = 3 * time.Second
 
-// updateFoundMsg says a check found release, newer than current and not
-// skipped. canReplace is whether the running binary can be replaced.
+// updateFoundMsg says a check found offer, an Update newer than current.
 type updateFoundMsg struct {
-	current    string
-	release    update.Release
-	canReplace bool
+	current string
+	offer   update.Offer
 }
 
 // updateAppliedMsg says the download and install d ended, with err if it
@@ -71,55 +80,41 @@ type updateSavingMsg struct {
 	d *download
 }
 
-// updateProgressMsg says how far the download d has got: percent of it,
-// or bytes when the size isn't known (percent is -1).
+// updateProgressMsg says how far the download d has got.
 type updateProgressMsg struct {
-	d       *download
-	percent int
-	bytes   int64
+	d        *download
+	progress update.Progress
 }
 
-// checkForUpdate is the command that checks for an Update in the
-// background, or nil when this launch doesn't check: the build has no
-// version, check_for_updates is off, or the last check was less than a
-// day ago. A failed check posts nothing.
+// checkForUpdate is the command that asks the Updater, in the background,
+// for an Update to offer, or nil when this launch doesn't check: the build
+// has no release version, or check_for_updates is off. A failed check
+// posts nothing.
 func (m Model) checkForUpdate() tea.Cmd {
-	current, ok := update.ReleaseVersion(m.updates.Version)
-	if !ok || !m.cfg.UpdateChecks() {
+	if m.updater == nil || !m.cfg.UpdateChecks() {
 		return nil
 	}
-	svc, now, u := m.svc, m.now, m.updates
+	updater := *m.updater
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), updateCheckTimeout)
 		defer cancel()
-		state, err := svc.UpdateState(ctx)
-		if err != nil || now().Sub(state.LastChecked) < updateCheckInterval {
+		offer, err := updater.OfferOnLaunch(ctx)
+		if err != nil || offer == nil {
 			return nil
 		}
-		checker := update.Checker{API: u.GitHubAPI, Client: &http.Client{Timeout: updateCheckTimeout}}
-		rel, err := checker.Check(ctx, current)
-		if err != nil {
-			return nil
-		}
-		// Only a check that worked counts, so a failed one is tried again
-		// next launch.
-		_ = svc.RecordUpdateCheck(ctx, now())
-		if rel == nil || rel.Tag == state.SkippedVersion {
-			return nil
-		}
-		return updateFoundMsg{current: current, release: *rel, canReplace: update.CanReplace(u.Executable) == nil}
+		return updateFoundMsg{current: updater.Current(), offer: *offer}
 	}
 }
 
 // updateFound offers the Update found, once nothing else is open, or
 // tells how to install it when the binary can't be replaced.
 func (m Model) updateFound(msg updateFoundMsg) Model {
-	if !msg.canReplace {
+	if !msg.offer.CanReplace {
 		m.messages = append(m.messages, message{
-			msg.release.Tag + " is available. Run `sudo cronos update` to install it.", messageInfo})
+			msg.offer.Tag + " is available. Run `sudo cronos update` to install it.", messageInfo})
 		return m
 	}
-	m.offer = &updateOffer{current: msg.current, release: msg.release}
+	m.offer = &updateOffer{current: msg.current, release: msg.offer.Release}
 	return m
 }
 
@@ -146,7 +141,7 @@ type updateOffer struct {
 	download *download
 	// progress is how far the download has got, or nil before it has
 	// said.
-	progress *updateProgressMsg
+	progress *update.Progress
 	// cancelling is whether the download asks "Cancel the Update?".
 	cancelling bool
 	// cancelled is whether the download was told to stop, and waits to
@@ -162,12 +157,9 @@ type updateOffer struct {
 type download struct {
 	// tag is the release's version.
 	tag string
-	// install downloads, verifies and installs the release, telling
-	// progress how far it has got.
-	install func(ctx context.Context, progress update.Progress) error
-	// saveNotes saves the release's Release Notes once it is installed,
-	// for the new version to show.
-	saveNotes func(ctx context.Context)
+	// install downloads, verifies and installs the release, then saves
+	// its Release Notes, telling progress how far it has got.
+	install func(ctx context.Context, progress func(update.Progress)) error
 	// ctx is cancelled to stop the download, with cancel.
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -178,21 +170,17 @@ type download struct {
 	started sync.Once
 }
 
-// newDownload is the download that installs rel over current, the binary
-// u describes, not yet started. Once installed, it saves rel's Release
-// Notes in svc for the new version to show.
-func newDownload(rel update.Release, current string, u Updates, svc *service.Service) *download {
+// newDownload is the download that installs rel with updater, not yet
+// started.
+func newDownload(rel update.Release, updater update.Updater) *download {
 	ctx, cancel := context.WithCancel(context.Background())
-	installer := update.Installer{Client: update.DownloadClient(), Executable: u.Executable}
 	return &download{
-		tag:     rel.Tag,
-		install: func(ctx context.Context, p update.Progress) error { return installer.Apply(ctx, rel, p) },
-		// Failing is silent: the new version fetches them itself when none
-		// are saved.
-		saveNotes: func(ctx context.Context) {
-			if state, err := svc.UpdateState(ctx); err == nil {
-				_ = notesChecker(u.GitHubAPI).SaveReleaseNotes(ctx, svc, state.LastOpenedVersion, current, rel.Tag)
-			}
+		tag: rel.Tag,
+		// A failure to save the Release Notes is silent: the new version
+		// fetches them itself when none are saved.
+		install: func(ctx context.Context, progress func(update.Progress)) error {
+			_, err := updater.Install(ctx, rel, progress)
+			return err
 		},
 		ctx:    ctx,
 		cancel: cancel,
@@ -210,7 +198,7 @@ func (d *download) next() tea.Cmd {
 }
 
 // run downloads and installs, sending each change in progress, unless
-// cancelled meanwhile, then saves the Release Notes, saying so first, and
+// cancelled meanwhile, and that the Release Notes are being saved, then
 // sends the end.
 func (d *download) run() {
 	defer close(d.events)
@@ -220,34 +208,16 @@ func (d *download) run() {
 		case <-d.ctx.Done():
 		}
 	}
-	var last string
-	err := d.install(d.ctx, func(done, total int64) {
-		p := updateProgressMsg{d: d, percent: -1, bytes: done}
-		if total > 0 {
-			p.percent = int(done * 100 / total)
-		}
-		// Only a change that shows is sent.
-		if p.amount() == last {
+	err := d.install(d.ctx, func(p update.Progress) {
+		if p.Stage == update.SavingNotes {
+			send(updateSavingMsg{d: d})
 			return
 		}
-		last = p.amount()
-		send(p)
+		send(updateProgressMsg{d: d, progress: p})
 	})
-	if err == nil {
-		send(updateSavingMsg{d: d})
-		d.saveNotes(d.ctx)
-	}
 	// Sent even when cancelled, since the binary may have been replaced
 	// before the cancel arrived.
 	d.events <- updateAppliedMsg{d: d, err: err}
-}
-
-// amount is how far the download has got, such as "45%" or "1.2 MB".
-func (p updateProgressMsg) amount() string {
-	if p.percent >= 0 {
-		return fmt.Sprintf("%d%%", p.percent)
-	}
-	return fmt.Sprintf("%.1f MB", float64(p.bytes)/1e6)
 }
 
 // offerButton is one of the Update dialog's buttons, left to right.
@@ -293,12 +263,12 @@ func (m Model) updateOffered(press tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m, nil
 	case offerSkip:
 		m.offer = nil
-		if err := m.svc.SkipUpdate(context.Background(), o.release.Tag); err != nil {
+		if err := m.updater.Skip(context.Background(), o.release.Tag); err != nil {
 			m.messages = append(m.messages, message{err.Error(), messageError})
 		}
 		return m, nil
 	case offerUpdate:
-		o.download = newDownload(o.release, o.current, m.updates, m.svc)
+		o.download = newDownload(o.release, *m.updater)
 		m.offer = &o
 		return m, o.download.next()
 	}
@@ -333,7 +303,7 @@ func (m Model) downloadMoved(msg updateProgressMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 	o := *m.offer
-	o.progress = &msg
+	o.progress = &msg.progress
 	m.offer = &o
 	return m, o.download.next()
 }
@@ -419,7 +389,7 @@ func (o updateOffer) View(button lipgloss.Style) string {
 	if d := o.download; d != nil {
 		progress := "Downloading " + d.tag + "…"
 		if o.progress != nil {
-			progress += " " + o.progress.amount()
+			progress += " " + o.progress.Amount()
 		}
 		if o.saving {
 			progress = "Installed " + d.tag + ". Getting its Release Notes…"

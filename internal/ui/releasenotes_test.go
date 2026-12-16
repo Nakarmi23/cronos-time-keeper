@@ -17,21 +17,12 @@ import (
 	"github.com/Nakarmi23/cronos-time-keeper/internal/update/updatetest"
 )
 
-// checkReleaseNotes runs the look for Release Notes the TUI starts when
-// it opens, and delivers its result.
-func (u *tui) checkReleaseNotes() *tui {
-	u.t.Helper()
-	if msg := ui.ReleaseNotesCheck(u.m); msg != nil {
-		u.m, u.cmd = u.m.Update(msg)
-	}
-	return u
-}
-
 // launchVersion opens the TUI over svc as the build version, finding
-// releases on the GitHub at api.
+// releases on the GitHub at api, with check_for_updates off, so only its
+// Release Notes are looked for.
 func launchVersion(t *testing.T, svc *service.Service, version, api string) *tui {
 	t.Helper()
-	return launchAs(t, svc, version, api, install(t).path, config.Config{DefaultCurrency: "EUR"})
+	return launchAs(t, svc, version, api, install(t).path, config.Config{DefaultCurrency: "EUR", CheckForUpdates: "false"})
 }
 
 // inUse gives svc a Client, as a database someone has used, last opened
@@ -66,7 +57,7 @@ func TestReleaseNotesShowEveryReleaseSinceTheVersionLastOpened(t *testing.T) {
 	svc := inUse(t, newService(t), "v0.3.0")
 	u := launchVersion(t, svc, "0.6.0", releasesWithNotes(t).URL)
 
-	u.checkReleaseNotes()
+	u.open()
 
 	u.assertShows("Release Notes", "v0.6.0", "• ui: news of v0.6.0 (abc1234)", "news of v0.5.0", "news of v0.4.0")
 	u.assertHides("news of v0.3.0", "news of v0.2.0", "news of the rc", "**", "###", "](")
@@ -82,7 +73,7 @@ func TestReleaseNotesShowEveryReleaseSinceTheVersionLastOpened(t *testing.T) {
 	u.assertHides("Release Notes")
 	u.assertFocus("Entries")
 
-	again := launchVersion(t, svc, "0.6.0", releasesWithNotes(t).URL).checkReleaseNotes()
+	again := launchVersion(t, svc, "0.6.0", releasesWithNotes(t).URL).open()
 	again.assertHides("Release Notes")
 }
 
@@ -90,7 +81,7 @@ func TestAFreshInstallShowsNoReleaseNotes(t *testing.T) {
 	svc, gh := newService(t), releasesWithNotes(t)
 	u := launchVersion(t, svc, "0.6.0", gh.URL)
 
-	u.checkReleaseNotes()
+	u.open()
 
 	u.assertHides("Release Notes")
 	if st := mustUpdateStateOf(t, svc); st.LastOpenedVersion != "v0.6.0" {
@@ -105,7 +96,7 @@ func TestADatabaseFromBeforeReleaseNotesShowsThisVersionsOnly(t *testing.T) {
 	svc := inUse(t, newService(t), "")
 	u := launchVersion(t, svc, "0.4.0", releasesWithNotes(t).URL)
 
-	u.checkReleaseNotes()
+	u.open()
 
 	u.assertShows("Release Notes", "news of v0.4.0")
 	u.assertHides("news of v0.3.0", "news of v0.5.0")
@@ -115,7 +106,7 @@ func TestReleaseNotesThatCantBeFetchedAreTriedAgainNextLaunch(t *testing.T) {
 	svc := inUse(t, newService(t), "v0.3.0")
 	u := launchVersion(t, svc, "0.4.0", updatetest.Failing(t, http.StatusInternalServerError).URL)
 
-	u.checkReleaseNotes()
+	u.open()
 
 	u.assertHides("Release Notes")
 	u.assertMessagesHide("Release Notes", "GitHub")
@@ -123,20 +114,20 @@ func TestReleaseNotesThatCantBeFetchedAreTriedAgainNextLaunch(t *testing.T) {
 		t.Errorf("last version opened = %q after a failed fetch, want v0.3.0 kept", st.LastOpenedVersion)
 	}
 
-	again := launchVersion(t, svc, "0.4.0", releasesWithNotes(t).URL).checkReleaseNotes()
+	again := launchVersion(t, svc, "0.4.0", releasesWithNotes(t).URL).open()
 	again.assertShows("Release Notes", "news of v0.4.0")
 }
 
 func TestReleaseNotesStayAwayFromVersionlessBuildsAndOlderVersions(t *testing.T) {
 	gh := releasesWithNotes(t)
 	dev := inUse(t, newService(t), "v0.3.0")
-	launchVersion(t, dev, "", gh.URL).checkReleaseNotes().assertHides("Release Notes")
+	launchVersion(t, dev, "", gh.URL).open().assertHides("Release Notes")
 	if st := mustUpdateStateOf(t, dev); st.LastOpenedVersion != "v0.3.0" {
 		t.Errorf("a dev build recorded %q as last opened", st.LastOpenedVersion)
 	}
 
 	older := inUse(t, newService(t), "v0.5.0")
-	launchVersion(t, older, "0.4.0", gh.URL).checkReleaseNotes().assertHides("Release Notes")
+	launchVersion(t, older, "0.4.0", gh.URL).open().assertHides("Release Notes")
 	if gh.Hits() != 0 {
 		t.Errorf("GitHub was asked %d times, want never", gh.Hits())
 	}
@@ -148,7 +139,7 @@ func TestAnInAppUpdateSavesTheReleaseNotesForAnOfflineRelaunch(t *testing.T) {
 		updatetest.Release{Tag: "v0.3.0", Binary: "v0.3.0 binary", Notes: "* news of v0.3.0"},
 		updatetest.Release{Tag: "v0.4.0", Binary: "v0.4.0 binary", Notes: "* news of v0.4.0"},
 	)
-	u := launchV030(t, svc, gh, in).checkForUpdate()
+	u := launchV030(t, svc, gh, in).open()
 	u.press("y")
 	for !strings.Contains(u.screen(), "Getting its Release Notes") {
 		if !u.downloadStep() {
@@ -167,7 +158,7 @@ func TestAnInAppUpdateSavesTheReleaseNotesForAnOfflineRelaunch(t *testing.T) {
 	relaunched.m = relaunched.m.(ui.Model).WithUpdates(ui.Updates{
 		Version: "0.4.0", GitHubAPI: updatetest.Offline(t), Executable: in.path, UpdatedTo: "v0.4.0",
 	})
-	relaunched.checkReleaseNotes()
+	relaunched.open()
 
 	relaunched.assertShows("Release Notes", "news of v0.4.0")
 	relaunched.assertHides("news of v0.3.0")
@@ -185,7 +176,7 @@ func TestReleaseNotesWaitWhileAFormIsOpenAndComeBeforeAnUpdateOffer(t *testing.T
 	u := launchAs(t, svc, "0.3.0", gh.URL, in.path, config.Config{DefaultCurrency: "EUR"})
 	u.press("n")
 
-	u.checkReleaseNotes().checkForUpdate()
+	u.open()
 	u.assertShows("Add Entry")
 	u.assertHides("Release Notes", "Update available")
 	if st := mustUpdateStateOf(t, svc); st.LastOpenedVersion != "v0.2.0" {
@@ -229,7 +220,7 @@ func longReleaseNotes(t *testing.T, svc *service.Service) *tui {
 	if err := svc.RecordVersionOpened(context.Background(), "v0.3.0"); err != nil {
 		t.Fatal(err)
 	}
-	return launchVersion(t, svc, "0.4.0", gh.URL).checkReleaseNotes()
+	return launchVersion(t, svc, "0.4.0", gh.URL).open()
 }
 
 func TestTheWheelScrollsTheReleaseNotes(t *testing.T) {
@@ -291,7 +282,7 @@ func TestTheTUIShowsReleaseNotesOfflineAfterCronosUpdate(t *testing.T) {
 		t.Fatalf("cronos update = %d, %q (stderr %q), want it to install v0.4.0", code, stdout.String(), stderr.String())
 	}
 
-	u := launchAs(t, svc, "0.4.0", updatetest.Offline(t), in.path, config.Config{DefaultCurrency: "EUR"}).checkReleaseNotes()
+	u := launchAs(t, svc, "0.4.0", updatetest.Offline(t), in.path, config.Config{DefaultCurrency: "EUR"}).open()
 
 	u.assertShows("Release Notes", "news of v0.4.0")
 	u.assertHides("news of v0.3.0")

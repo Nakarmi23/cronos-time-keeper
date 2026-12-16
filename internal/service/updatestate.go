@@ -6,25 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 )
 
-// UpdateState is what the Update flow remembers on this machine. It holds
-// no domain data: an Update never touches tracked time.
-type UpdateState struct {
-	// LastChecked is when the TUI last checked for an Update, or the zero
-	// time if it never has.
-	LastChecked time.Time
-	// SkippedVersion is the release the user chose never to be offered,
-	// such as "v0.4.0", or "" for none.
-	SkippedVersion string
-	// LastOpenedVersion is the version the TUI was last opened as, whose
-	// Release Notes and earlier ones have been seen, or "" if none is
-	// recorded yet.
-	LastOpenedVersion string
-	// ReleaseNotesVersion is the version an Update installed and saved
-	// ReleaseNotes for, as Markdown, or "" for none saved.
-	ReleaseNotesVersion, ReleaseNotes string
-}
+// UpdateState is what the Update flow remembers on this machine, which
+// the service keeps for the update package as its Store.
+type UpdateState = update.State
+
+// The service keeps the Update state the update package reads and records.
+var _ update.Store = (*Service)(nil)
 
 // UpdateState reads the Update state, empty until something is recorded.
 func (s *Service) UpdateState(ctx context.Context) (UpdateState, error) {

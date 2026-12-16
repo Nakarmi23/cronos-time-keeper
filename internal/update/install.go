@@ -45,34 +45,34 @@ func CanReplace(exe string) error {
 	return nil
 }
 
-// DownloadClient fetches release files. A download may take a while on a
-// slow connection, so only GitHub's answer, not the whole transfer, has a
-// time limit.
-func DownloadClient() *http.Client {
+// downloadClient fetches releases and their files. A download may take a
+// while on a slow connection, so only GitHub's answer, not the whole
+// transfer, has a time limit; callers put deadlines on contexts.
+func downloadClient() *http.Client {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.ResponseHeaderTimeout = 30 * time.Second
 	return &http.Client{Transport: t}
 }
 
-// Progress is told how much of a download has arrived: done bytes of total,
-// where total is -1 when the server doesn't say.
-type Progress func(done, total int64)
+// byteProgress is told how much of a download has arrived: done bytes of
+// total, where total is -1 when the server doesn't say.
+type byteProgress func(done, total int64)
 
-// Installer downloads releases and puts them in place of the binary at
-// Executable.
-type Installer struct {
-	Client     *http.Client
-	Executable string
+// installer downloads releases and puts them in place of the binary at
+// executable.
+type installer struct {
+	client     *http.Client
+	executable string
 }
 
-// Apply downloads rel's archive for this OS and CPU, verifies it against
-// rel's checksums.txt and replaces the binary at Executable with the one
+// apply downloads rel's archive for this OS and CPU, verifies it against
+// rel's checksums.txt and replaces the binary at executable with the one
 // inside. The binary is only touched once the new one is fully downloaded
 // and verified, and any failure leaves the original working.
-func (in Installer) Apply(ctx context.Context, rel Release, progress Progress) error {
+func (in installer) apply(ctx context.Context, rel Release, progress byteProgress) error {
 	// Callers may have checked this already, but the folder can change
 	// before the download starts.
-	if err := CanReplace(in.Executable); err != nil {
+	if err := CanReplace(in.executable); err != nil {
 		return err
 	}
 	name := ArchiveName(rel.Tag, runtime.GOOS, runtime.GOARCH)
@@ -108,7 +108,7 @@ func (in Installer) Apply(ctx context.Context, rel Release, progress Progress) e
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return replace(in.Executable, binary)
+	return replace(in.executable, binary)
 }
 
 // ArchiveName is the name GoReleaser gives the archive of the release
@@ -132,12 +132,12 @@ func (r Release) asset(name string) (string, bool) {
 }
 
 // download fetches url whole, telling progress how much has arrived.
-func (in Installer) download(ctx context.Context, url string, progress Progress) ([]byte, error) {
+func (in installer) download(ctx context.Context, url string, progress byteProgress) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	client := in.Client
+	client := in.client
 	if client == nil {
 		client = http.DefaultClient
 	}
@@ -161,7 +161,7 @@ type progressReader struct {
 	r        io.Reader
 	done     int64
 	total    int64
-	progress Progress
+	progress byteProgress
 }
 
 func (p *progressReader) Read(b []byte) (int, error) {
