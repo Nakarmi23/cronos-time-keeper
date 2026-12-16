@@ -78,7 +78,8 @@ func (m Model) click(mouse tea.Mouse) Model {
 }
 
 // wheel scrolls the list under the pointer, focused or not, as far as
-// wheelRows rows a notch.
+// wheelRows rows a notch. While the Release Notes are open, it scrolls
+// them instead, wherever the pointer is, as they take every key.
 func (m Model) wheel(mouse tea.Mouse) Model {
 	rows := 0
 	switch mouse.Button {
@@ -86,6 +87,9 @@ func (m Model) wheel(mouse tea.Mouse) Model {
 		rows = wheelRows
 	case tea.MouseWheelUp:
 		rows = -wheelRows
+	}
+	if rows != 0 && m.tier() != tooSmall && m.alert == nil && m.notes != nil && m.notes.open {
+		return m.scrollNotesTo(m.notes.offset + rows)
 	}
 	if rows == 0 || !m.takesMouse() {
 		return m
