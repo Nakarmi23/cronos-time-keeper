@@ -1,7 +1,9 @@
 .PHONY: run build test fmt vet lint vulncheck demo
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
-LDFLAGS := -X main.version=$(VERSION)
+# make run and make build mark the binary as a Development build, which
+# keeps its own config file and database. See docs/adr/0004.
+LDFLAGS := -X main.version=$(VERSION) -X main.buildMarker=development
 
 run:
 	go run -ldflags "$(LDFLAGS)" ./cmd/cronos

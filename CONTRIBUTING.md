@@ -33,23 +33,21 @@ make vulncheck  # govulncheck: known vulnerabilities in code Cronos calls
 make demo     # record the demo GIFs in docs/demo/ again (needs vhs)
 ```
 
-`make run` uses your real config file and database:
+`make run` and `make build` make a **Development build**, and so does any
+build with no version (such as `go run ./cmd/cronos`). A Development build
+keeps its own `config-dev.toml` and `cronos-dev.db`, so working on Cronos
+never touches your real data. They sit beside a Release build's files:
 
 - **Linux and macOS:** the config file in `$XDG_CONFIG_HOME/cronos/`, else
   `~/.config/cronos/`; the database in `$XDG_DATA_HOME/cronos/`, else
   `~/.local/share/cronos/`. XDG variables count only when absolute.
 - **Windows:** the config file in `%AppData%\cronos\`, the database in
-  `%LocalAppData%\cronos\`, or either in `.config\cronos\` or
-  `.local\share\cronos\` under your profile if an earlier version left it
-  there.
+  `%LocalAppData%\cronos\`.
 
-The rules live in `internal/paths`. To try things out without touching your
-data, build first, then run the binary with `HOME` pointed somewhere else and
-the XDG variables unset:
-
-```sh
-make build && env -u XDG_CONFIG_HOME -u XDG_DATA_HOME HOME=$(mktemp -d) ./bin/cronos
-```
+Build with `make`, not a plain `go build` or `go install` from the repo:
+those make a Release build, which uses your real `config.toml` and
+`cronos.db`. The rules live in `internal/paths`; see
+[ADR 0004](docs/adr/0004-development-builds-keep-their-own-data.md).
 
 ## Finding your way around
 
