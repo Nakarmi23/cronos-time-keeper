@@ -1,11 +1,11 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"time"
 
@@ -19,6 +19,10 @@ import (
 // from source, refuses to Update.
 var errDevBuild = errors.New("this is a dev build with no release version, and dev builds don't Update; install a release from https://github.com/" + update.Repo + "/releases")
 
+// updateTimeout is how long `cronos update` waits for GitHub to list its
+// releases.
+const updateTimeout = 30 * time.Second
+
 func (a *app) newUpdateCmd() *cobra.Command {
 	var check bool
 	cmd := &cobra.Command{
@@ -29,7 +33,7 @@ func (a *app) newUpdateCmd() *cobra.Command {
 		// neither the config nor the database.
 		PersistentPreRunE: func(*cobra.Command, []string) error { return nil },
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			current, ok := update.ReleaseVersion(a.env.Version)
+			updater, ok := a.updater(nil)
 			if !ok {
 				return errDevBuild
 			}
@@ -39,15 +43,14 @@ func (a *app) newUpdateCmd() *cobra.Command {
 					return err
 				}
 			}
-			checker := update.Checker{
-				API:    a.env.GitHubAPI,
-				Client: &http.Client{Timeout: 30 * time.Second},
-			}
-			rel, err := checker.Check(cmd.Context(), current)
+			ctx, cancel := context.WithTimeout(cmd.Context(), updateTimeout)
+			rel, err := updater.Check(ctx)
+			cancel()
 			if err != nil {
 				return err
 			}
 			out := cmd.OutOrStdout()
+			current := updater.Current()
 			if rel == nil {
 				fmt.Fprintf(out, "Already up to date (%s)\n", current)
 				return nil
@@ -56,14 +59,18 @@ func (a *app) newUpdateCmd() *cobra.Command {
 				fmt.Fprintf(out, "Update available: %s → %s\n%s\n", current, rel.Tag, rel.URL)
 				return nil
 			}
-			installer := update.Installer{Client: update.DownloadClient(), Executable: a.env.Executable}
+			store, closeStore, storeErr := a.notesStore()
+			defer closeStore()
+			updater, _ = a.updater(store)
 			progress := newProgressLine(cmd.ErrOrStderr(), rel.Tag)
-			err = installer.Apply(cmd.Context(), *rel, progress.show)
+			installed, err := updater.Install(cmd.Context(), *rel, progress.show)
 			progress.end()
 			if err != nil {
 				return err
 			}
-			a.saveReleaseNotes(cmd.Context(), checker, current, rel.Tag)
+			if notesErr := cmp.Or(storeErr, installed.NotesErr); notesErr != nil {
+				warn(a.env.Stderr, "couldn't save the Release Notes of %s; Cronos fetches them when it next opens: %v", rel.Tag, notesErr)
+			}
 			fmt.Fprintf(out, "Updated to %s\n", rel.Tag)
 			return nil
 		},
@@ -72,31 +79,32 @@ func (a *app) newUpdateCmd() *cobra.Command {
 	return cmd
 }
 
-// saveReleaseNotes saves the Release Notes of the release tag just
-// installed over current, for the TUI to show when it next opens, even
-// offline. It only writes to a database that exists already, so it
-// never makes one, such as for another user under sudo. Failing only
-// warns: the Update worked, and the TUI fetches the notes itself when
-// none are saved.
-func (a *app) saveReleaseNotes(ctx context.Context, checker update.Checker, current, tag string) {
+// updater is the Updater for this build, keeping its state in store, or
+// false for a dev build.
+func (a *app) updater(store update.Store) (update.Updater, bool) {
+	return update.New(update.Config{
+		Version:    a.env.Version,
+		API:        a.env.GitHubAPI,
+		Executable: a.env.Executable,
+		Store:      store,
+		Now:        a.env.Now,
+	})
+}
+
+// notesStore is where an Update saves the Release Notes of the release
+// it installs, for the TUI to show when it next opens, even offline, and
+// what closes it. It is nil when no database exists, so an Update never
+// makes one, such as for another user under sudo, or when it can't be
+// opened, with why.
+func (a *app) notesStore() (update.Store, func(), error) {
 	if _, err := os.Stat(a.env.DBPath); err != nil {
-		return
+		return nil, func() {}, nil
 	}
-	err := func() error {
-		svc, err := service.Open(a.env.DBPath)
-		if err != nil {
-			return err
-		}
-		defer svc.Close()
-		st, err := svc.UpdateState(ctx)
-		if err != nil {
-			return err
-		}
-		return checker.SaveReleaseNotes(ctx, svc, st.LastOpenedVersion, current, tag)
-	}()
+	svc, err := service.Open(a.env.DBPath)
 	if err != nil {
-		warn(a.env.Stderr, "couldn't save the Release Notes of %s; Cronos fetches them when it next opens: %v", tag, err)
+		return nil, func() {}, err
 	}
+	return svc, func() { svc.Close() }, nil
 }
 
 // progressLine shows how far a download of a release has got on one line
@@ -104,7 +112,6 @@ func (a *app) saveReleaseNotes(ctx context.Context, checker update.Checker, curr
 type progressLine struct {
 	w       io.Writer
 	tag     string
-	last    string
 	written bool
 }
 
@@ -112,22 +119,21 @@ func newProgressLine(w io.Writer, tag string) *progressLine {
 	return &progressLine{w: w, tag: tag}
 }
 
-func (p *progressLine) show(done, total int64) {
-	amount := fmt.Sprintf("%.1f MB", float64(done)/1e6)
-	if total > 0 {
-		amount = fmt.Sprintf("%d%%", done*100/total)
-	}
-	if amount == p.last {
+// show shows progress: the download's amount, rewriting the line, until
+// the release is installed, which ends it.
+func (p *progressLine) show(progress update.Progress) {
+	if progress.Stage != update.Downloading {
+		p.end()
 		return
 	}
-	p.last = amount
 	p.written = true
-	fmt.Fprintf(p.w, "\rDownloading %s… %s", p.tag, amount)
+	fmt.Fprintf(p.w, "\rDownloading %s… %s", p.tag, progress.Amount())
 }
 
-// end finishes the progress line, if one was shown.
+// end finishes the progress line, if one is shown.
 func (p *progressLine) end() {
 	if p.written {
 		fmt.Fprintln(p.w)
+		p.written = false
 	}
 }

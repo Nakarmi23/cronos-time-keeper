@@ -47,16 +47,6 @@ func PreviewedClient(m tea.Model) int64 {
 	return m.(Model).track.previewOf
 }
 
-// UpdateCheck runs the check for an Update m starts when it opens, and
-// returns its result, or nil when m doesn't check or finds nothing.
-func UpdateCheck(m tea.Model) tea.Msg {
-	cmd := m.(Model).checkForUpdate()
-	if cmd == nil {
-		return nil
-	}
-	return cmd()
-}
-
 // UpdateDownloadEvent waits for the Update m is downloading to move on,
 // and returns what it reports, or nil once it has nothing more to report
 // or none is downloading.
@@ -66,15 +56,4 @@ func UpdateDownloadEvent(m tea.Model) tea.Msg {
 		return nil
 	}
 	return model.offer.download.next()()
-}
-
-// ReleaseNotesCheck runs the look for Release Notes m starts when it
-// opens, and returns its result, or nil when m doesn't look or has none
-// to show.
-func ReleaseNotesCheck(m tea.Model) tea.Msg {
-	cmd := m.(Model).checkReleaseNotes()
-	if cmd == nil {
-		return nil
-	}
-	return cmd()
 }

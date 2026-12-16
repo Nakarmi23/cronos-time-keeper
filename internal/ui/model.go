@@ -17,6 +17,7 @@ import (
 
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
+	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 )
 
 // pane is one of the Track view's panes that can take focus. Detail has no
@@ -96,6 +97,9 @@ type Model struct {
 	timerTicking bool
 	// updates is what checking for an Update needs; see WithUpdates.
 	updates Updates
+	// updater decides on Updates and Release Notes, or is nil when this
+	// launch never checks.
+	updater *update.Updater
 	// offer is an Update found, waiting to be offered, offered, or
 	// downloading, or nil for none.
 	offer *updateOffer

@@ -44,15 +44,15 @@ func ReleaseVersion(version string) (string, bool) {
 	return version, semver.IsValid(version)
 }
 
-// Checker looks up releases on the GitHub API at API.
-type Checker struct {
-	API    string
-	Client *http.Client
+// checker looks up releases on the GitHub API at api.
+type checker struct {
+	api    string
+	client *http.Client
 }
 
 // Check returns the newest stable release newer than current, or nil when
 // current is the newest. current is a version from ReleaseVersion.
-func (c Checker) Check(ctx context.Context, current string) (*Release, error) {
+func (c checker) Check(ctx context.Context, current string) (*Release, error) {
 	releases, err := c.releases(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("checking for Updates: %w", err)
@@ -74,7 +74,7 @@ func (c Checker) Check(ctx context.Context, current string) (*Release, error) {
 // each release under a heading naming its version. An after of "" means
 // upTo's alone. It is "" when no such release is published. Both are
 // versions from ReleaseVersion.
-func (c Checker) ReleaseNotes(ctx context.Context, after, upTo string) (string, error) {
+func (c checker) ReleaseNotes(ctx context.Context, after, upTo string) (string, error) {
 	releases, err := c.releases(ctx)
 	if err != nil {
 		return "", fmt.Errorf("getting Release Notes: %w", err)
@@ -95,24 +95,6 @@ func (c Checker) ReleaseNotes(ctx context.Context, after, upTo string) (string, 
 		doc = append(doc, r.notes())
 	}
 	return strings.Join(doc, "\n\n"), nil
-}
-
-// NotesStore keeps the Release Notes an Update saves for the version it
-// installed, so they show when that version is first opened, even offline.
-type NotesStore interface {
-	SaveReleaseNotes(ctx context.Context, version, notes string) error
-}
-
-// SaveReleaseNotes saves in store the Release Notes of the release tag,
-// just installed over current: those since the version the TUI was last
-// opened as, lastOpened, or else since current. It saves nothing when no
-// release in between has any published.
-func (c Checker) SaveReleaseNotes(ctx context.Context, store NotesStore, lastOpened, current, tag string) error {
-	notes, err := c.ReleaseNotes(ctx, notesAfter(lastOpened, current), tag)
-	if err != nil || notes == "" {
-		return err
-	}
-	return store.SaveReleaseNotes(ctx, tag, notes)
 }
 
 // notesAfter is the version the Release Notes of an Update from current
@@ -168,14 +150,14 @@ func (r apiRelease) stable() bool {
 	return !r.Draft && !r.Prerelease && semver.IsValid(r.TagName) && semver.Prerelease(r.TagName) == ""
 }
 
-func (c Checker) releases(ctx context.Context) ([]apiRelease, error) {
-	url := c.API + "/repos/" + Repo + "/releases?per_page=100"
+func (c checker) releases(ctx context.Context) ([]apiRelease, error) {
+	url := c.api + "/repos/" + Repo + "/releases?per_page=100"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	client := c.Client
+	client := c.client
 	if client == nil {
 		client = http.DefaultClient
 	}

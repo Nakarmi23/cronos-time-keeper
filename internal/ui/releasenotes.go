@@ -3,25 +3,16 @@ package ui
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
-	"golang.org/x/mod/semver"
-
-	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 )
 
-// releaseNotesTimeout is how long fetching Release Notes waits for
-// GitHub.
+// releaseNotesTimeout is how long finding the Release Notes to show waits
+// for GitHub.
 const releaseNotesTimeout = 10 * time.Second
-
-// notesChecker looks up Release Notes on the GitHub API at api.
-func notesChecker(api string) update.Checker {
-	return update.Checker{API: api, Client: &http.Client{Timeout: releaseNotesTimeout}}
-}
 
 // releaseNotesMsg carries the Release Notes to show for version, in
 // Markdown.
@@ -29,53 +20,22 @@ type releaseNotesMsg struct {
 	version, notes string
 }
 
-// checkReleaseNotes is the command that finds the Release Notes this
-// launch shows, in the background, or nil when the build has no version.
-// They are shown when this version is newer than the one the TUI was last
-// opened as: those an Update saved, or else fetched from GitHub. A
-// database in use with no version recorded comes from before Release
-// Notes, and is shown this version's. A fresh install records this version
-// and shows none. A failed fetch records nothing, so it is tried again next
-// launch.
+// checkReleaseNotes is the command that asks the Updater, in the
+// background, for the Release Notes this launch shows, or nil when the
+// build has no release version.
 func (m Model) checkReleaseNotes() tea.Cmd {
-	current, ok := update.ReleaseVersion(m.updates.Version)
-	if !ok {
+	if m.updater == nil {
 		return nil
 	}
-	svc, api := m.svc, m.updates.GitHubAPI
+	updater := *m.updater
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), releaseNotesTimeout)
 		defer cancel()
-		state, err := svc.UpdateState(ctx)
-		if err != nil {
+		version, notes, ok := updater.NotesToShow(ctx)
+		if !ok {
 			return nil
 		}
-		after := state.LastOpenedVersion
-		if after == "" {
-			inUse, err := svc.HasData(ctx)
-			if err != nil {
-				return nil
-			}
-			if !inUse {
-				_ = svc.RecordVersionOpened(ctx, current)
-				return nil
-			}
-		} else if semver.Compare(current, after) <= 0 {
-			return nil
-		}
-		if state.ReleaseNotesVersion == current && state.ReleaseNotes != "" {
-			return releaseNotesMsg{current, state.ReleaseNotes}
-		}
-		notes, err := notesChecker(api).ReleaseNotes(ctx, after, current)
-		if err != nil {
-			return nil
-		}
-		if notes == "" {
-			// No release has notes to show, such as a build not published.
-			_ = svc.RecordVersionOpened(ctx, current)
-			return nil
-		}
-		return releaseNotesMsg{current, notes}
+		return releaseNotesMsg{version, notes}
 	}
 }
 
@@ -108,7 +68,7 @@ func (m Model) showPopup() Model {
 		n := *m.notes
 		n.open = true
 		m.notes = &n
-		if err := m.svc.RecordVersionOpened(context.Background(), n.version); err != nil {
+		if err := m.updater.NotesSeen(context.Background(), n.version); err != nil {
 			m.messages = append(m.messages, message{err.Error(), messageError})
 		}
 	case m.offer != nil:
