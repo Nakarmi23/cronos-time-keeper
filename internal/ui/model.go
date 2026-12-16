@@ -99,6 +99,9 @@ type Model struct {
 	// offer is an Update found, waiting to be offered, offered, or
 	// downloading, or nil for none.
 	offer *updateOffer
+	// notes is the Release Notes waiting to be shown, or shown, or nil
+	// for none.
+	notes *releaseNotes
 }
 
 // New returns the root model over svc. cfg, loaded from the config file
@@ -141,15 +144,16 @@ func (m *Model) applyConfig() {
 }
 
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(tea.RequestBackgroundColor, tick(), m.checkForUpdate())
+	return tea.Batch(tea.RequestBackgroundColor, tick(), m.checkForUpdate(), m.checkReleaseNotes())
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m, cmd := m.update(msg)
-	m = m.showOffer()
+	m = m.showPopup()
 	// What the update changed, from the window size to a search, can
 	// change how many rows each list has room for.
 	m.fitLists()
+	m = m.fitNotes()
 	m.messages = append(m.messages, m.track.previewSelectedClient(m.focus)...)
 	m.messages = append(m.messages, m.track.countWeek(m.now(), m.cfg.FirstWeekday())...)
 	deliver := m.deliverMessages()
@@ -185,8 +189,13 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m, nil
 	case updateFoundMsg:
 		return m.updateFound(msg), nil
+	case releaseNotesMsg:
+		m.notes = &releaseNotes{version: msg.version, markdown: msg.notes}
+		return m, nil
 	case updateProgressMsg:
 		return m.downloadMoved(msg)
+	case updateSavingMsg:
+		return m.notesSaving(msg)
 	case updateAppliedMsg:
 		return m.updateApplied(msg)
 	case tea.MouseClickMsg:
@@ -210,6 +219,9 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 				m.alert = nil
 			}
 			return m, nil
+		}
+		if m.notes != nil && m.notes.open {
+			return m.releaseNotesShown(msg), nil
 		}
 		if m.offer != nil && m.offer.open {
 			return m.updateOffered(msg)
@@ -416,6 +428,8 @@ func (m Model) View() tea.View {
 		content = m.tooSmallView()
 	case m.alert != nil:
 		content = overlay(content, m.alert.View(m.popupTextWidth()), m.width, m.height)
+	case m.notes != nil && m.notes.open:
+		content = overlay(content, m.releaseNotesView(), m.width, m.height)
 	case m.offer != nil && m.offer.open:
 		content = overlay(content, m.offer.View(m.buttonStyle()), m.width, m.height)
 	case m.dialog != nil:
@@ -510,6 +524,8 @@ func (m Model) hintBar() string {
 		return bar
 	case m.alert != nil:
 		bindings = m.alert.help()
+	case m.notes != nil && m.notes.open:
+		bindings = m.notes.help()
 	case m.offer != nil && m.offer.open:
 		bindings = m.offer.help()
 	case m.helpOpen:

@@ -129,6 +129,10 @@ on a later run. Your tracked time, Clients and Projects are never touched.
   `esc` is Not now, asking again at the next daily check; Skip this version
   never offers that version again. A running Timer keeps running
   throughout. Turn the check off with [`check_for_updates`](#settings).
+- The first time you open a newer version, however you got it, the
+  terminal UI shows the [Release Notes](#release-notes) of every release
+  since the version you last opened, newest first. A fresh install shows
+  none.
 - `cronos update --check` only tells you whether a newer release exists.
 - Cronos needs write access to the folder its binary is in. If it's in a
   folder such as `/usr/local/bin`, run `sudo cronos update`.
@@ -400,7 +404,20 @@ open. While the Update downloads, the dialog shows its progress
 (`Downloading vX.Y.Z… 45%`) and other keys do nothing: `esc` asks `Cancel
 the Update? (y/n)`, where `y` cancels it and keeps the version you have,
 and `n` or `esc` goes back to the progress, the download carrying on
-meanwhile. `ctrl+c` still quits.
+meanwhile. Once installed, the dialog says it's getting the release's
+Release Notes, which can't be cancelled. `ctrl+c` still quits.
+
+#### Release Notes
+
+The Release Notes dialog opens the first time a newer version of Cronos
+is opened on a machine, with the Release Notes of every release since the
+version last opened there, newest first. It waits until no form or dialog
+is open, and comes before an Update dialog. `↑`/`k` and `↓`/`j` scroll,
+as do `ctrl+d`/`ctrl+u`, `ctrl+f`/`ctrl+b`, `gg` and `G`; `esc` or
+`enter` closes it, and other keys do nothing. After an Update, in the
+terminal UI or with `cronos update`, the Release Notes are saved, so they
+show even offline. Otherwise they're fetched from GitHub when the terminal
+UI opens; if that fails, they're shown at the next launch instead.
 
 ### Command line
 

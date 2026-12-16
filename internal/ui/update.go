@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 )
 
@@ -62,6 +63,12 @@ type updateFoundMsg struct {
 type updateAppliedMsg struct {
 	d   *download
 	err error
+}
+
+// updateSavingMsg says the download d is installed, and its Release Notes
+// are being saved.
+type updateSavingMsg struct {
+	d *download
 }
 
 // updateProgressMsg says how far the download d has got: percent of it,
@@ -116,15 +123,6 @@ func (m Model) updateFound(msg updateFoundMsg) Model {
 	return m
 }
 
-// showOffer opens the Update offered once nothing else is open, so it
-// never interrupts typing or another question.
-func (m Model) showOffer() Model {
-	if m.offer != nil && !m.offer.open && !m.busy() {
-		m.offer.open = true
-	}
-	return m
-}
-
 // busy reports whether a popup, form, dialog or the command line is open,
 // or keys are text.
 func (m Model) busy() bool {
@@ -154,6 +152,9 @@ type updateOffer struct {
 	// cancelled is whether the download was told to stop, and waits to
 	// say whether it did before the binary was replaced.
 	cancelled bool
+	// saving is whether the release is installed, too late to cancel, and
+	// its Release Notes are being saved.
+	saving bool
 }
 
 // download is an Update downloading and installing in the background. Its
@@ -161,9 +162,12 @@ type updateOffer struct {
 type download struct {
 	// tag is the release's version.
 	tag string
-	// apply downloads, verifies and installs the release, telling progress
-	// how far it has got.
-	apply func(ctx context.Context, progress update.Progress) error
+	// install downloads, verifies and installs the release, telling
+	// progress how far it has got.
+	install func(ctx context.Context, progress update.Progress) error
+	// saveNotes saves the release's Release Notes once it is installed,
+	// for the new version to show.
+	saveNotes func(ctx context.Context)
 	// ctx is cancelled to stop the download, with cancel.
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -174,14 +178,22 @@ type download struct {
 	started sync.Once
 }
 
-// newDownload is the download that installs rel over the binary at exe,
-// not yet started.
-func newDownload(rel update.Release, exe string) *download {
+// newDownload is the download that installs rel over current, the binary
+// u describes, not yet started. Once installed, it saves rel's Release
+// Notes in svc for the new version to show.
+func newDownload(rel update.Release, current string, u Updates, svc *service.Service) *download {
 	ctx, cancel := context.WithCancel(context.Background())
-	installer := update.Installer{Client: update.DownloadClient(), Executable: exe}
+	installer := update.Installer{Client: update.DownloadClient(), Executable: u.Executable}
 	return &download{
-		tag:    rel.Tag,
-		apply:  func(ctx context.Context, p update.Progress) error { return installer.Apply(ctx, rel, p) },
+		tag:     rel.Tag,
+		install: func(ctx context.Context, p update.Progress) error { return installer.Apply(ctx, rel, p) },
+		// Failing is silent: the new version fetches them itself when none
+		// are saved.
+		saveNotes: func(ctx context.Context) {
+			if state, err := svc.UpdateState(ctx); err == nil {
+				_ = notesChecker(u.GitHubAPI).SaveReleaseNotes(ctx, svc, state.LastOpenedVersion, current, rel.Tag)
+			}
+		},
 		ctx:    ctx,
 		cancel: cancel,
 		events: make(chan tea.Msg),
@@ -198,7 +210,8 @@ func (d *download) next() tea.Cmd {
 }
 
 // run downloads and installs, sending each change in progress, unless
-// cancelled meanwhile, then the end.
+// cancelled meanwhile, then saves the Release Notes, saying so first, and
+// sends the end.
 func (d *download) run() {
 	defer close(d.events)
 	send := func(msg tea.Msg) {
@@ -208,7 +221,7 @@ func (d *download) run() {
 		}
 	}
 	var last string
-	err := d.apply(d.ctx, func(done, total int64) {
+	err := d.install(d.ctx, func(done, total int64) {
 		p := updateProgressMsg{d: d, percent: -1, bytes: done}
 		if total > 0 {
 			p.percent = int(done * 100 / total)
@@ -220,6 +233,10 @@ func (d *download) run() {
 		last = p.amount()
 		send(p)
 	})
+	if err == nil {
+		send(updateSavingMsg{d: d})
+		d.saveNotes(d.ctx)
+	}
 	// Sent even when cancelled, since the binary may have been replaced
 	// before the cancel arrived.
 	d.events <- updateAppliedMsg{d: d, err: err}
@@ -281,7 +298,7 @@ func (m Model) updateOffered(press tea.KeyPressMsg) (Model, tea.Cmd) {
 		}
 		return m, nil
 	case offerUpdate:
-		o.download = newDownload(o.release, m.updates.Executable)
+		o.download = newDownload(o.release, o.current, m.updates, m.svc)
 		m.offer = &o
 		return m, o.download.next()
 	}
@@ -296,7 +313,7 @@ func (m Model) updateOffered(press tea.KeyPressMsg) (Model, tea.Cmd) {
 func (m Model) updateDownloading(press tea.KeyPressMsg) (Model, tea.Cmd) {
 	o := *m.offer
 	switch {
-	case o.cancelled:
+	case o.cancelled || o.saving:
 	case !o.cancelling:
 		o.cancelling = key.Matches(press, keys.cancelDownload)
 	case key.Matches(press, keys.confirm):
@@ -317,6 +334,18 @@ func (m Model) downloadMoved(msg updateProgressMsg) (Model, tea.Cmd) {
 	}
 	o := *m.offer
 	o.progress = &msg
+	m.offer = &o
+	return m, o.download.next()
+}
+
+// notesSaving shows the release is installed and its Release Notes are
+// being saved, which can't be cancelled, and waits for the end.
+func (m Model) notesSaving(msg updateSavingMsg) (Model, tea.Cmd) {
+	if !m.downloading(msg.d) {
+		return m, nil
+	}
+	o := *m.offer
+	o.saving, o.cancelling = true, false
 	m.offer = &o
 	return m, o.download.next()
 }
@@ -365,7 +394,7 @@ func (m Model) stopDownload() {
 // help is the keys that work in the Update dialog.
 func (o updateOffer) help() []key.Binding {
 	if o.download != nil {
-		if o.cancelled {
+		if o.cancelled || o.saving {
 			return []key.Binding{keys.forceQuit}
 		}
 		if o.cancelling {
@@ -391,6 +420,9 @@ func (o updateOffer) View(button lipgloss.Style) string {
 		progress := "Downloading " + d.tag + "…"
 		if o.progress != nil {
 			progress += " " + o.progress.amount()
+		}
+		if o.saving {
+			progress = "Installed " + d.tag + ". Getting its Release Notes…"
 		}
 		switch {
 		case o.cancelled:

@@ -26,6 +26,8 @@ type Release struct {
 	Tag string
 	// Binary is the content of the cronos binary in its archive.
 	Binary string
+	// Notes is the release's Release Notes, in Markdown.
+	Notes string
 	// Draft and Prerelease mark a release Updates must ignore.
 	Draft, Prerelease bool
 	// BadChecksum publishes a checksums.txt whose sum for the archive is
@@ -87,6 +89,7 @@ func Serve(t testing.TB, releases ...Release) *GitHub {
 		HTMLURL    string  `json:"html_url"`
 		Draft      bool    `json:"draft"`
 		Prerelease bool    `json:"prerelease"`
+		Body       string  `json:"body"`
 		Assets     []asset `json:"assets"`
 	}
 	files := map[string][]byte{}
@@ -99,7 +102,7 @@ func Serve(t testing.TB, releases ...Release) *GitHub {
 				name := update.ArchiveName(rel.Tag, runtime.GOOS, runtime.GOARCH)
 				list = append(list, apiRelease{
 					TagName: rel.Tag, HTMLURL: ReleaseURL(rel.Tag),
-					Draft: rel.Draft, Prerelease: rel.Prerelease,
+					Draft: rel.Draft, Prerelease: rel.Prerelease, Body: rel.Notes,
 					Assets: []asset{
 						{Name: name, BrowserDownloadURL: dl + name},
 						{Name: "checksums.txt", BrowserDownloadURL: dl + "checksums.txt"},

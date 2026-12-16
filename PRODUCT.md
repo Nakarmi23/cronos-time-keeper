@@ -55,7 +55,9 @@ When the terminal UI opens, it checks for a newer release at most once a
 day and offers the Update in a dialog (Update, Not now, or Skip this
 version); on Update it shows the download's progress, can be cancelled
 with `esc`, installs the release and starts Cronos again by itself in the
-same terminal, which says "Updated to vX.Y.Z". Release Notes come next.
+same terminal, which says "Updated to vX.Y.Z". The first time a newer
+version is opened, however it was installed, the terminal UI shows the
+Release Notes of every release since the version last opened there.
 
 - **Clients** have a Currency (starting as `default_currency`), an optional
   Default Rate and notes. Changing a Client's Currency keeps the numbers of
@@ -421,7 +423,7 @@ same terminal, which says "Updated to vX.Y.Z". Release Notes come next.
 | Update script for Windows                      | Done    |
 | TUI offers an Update when it opens             | Done    |
 | TUI Update progress, cancel and relaunch       | Done    |
-| TUI Release Notes after a version change       | Later   |
+| TUI Release Notes after a version change       | Done    |
 | Package managers (Homebrew, Scoop, Winget, …)  | Later   |
 | Time tracking in the TUI                       | Later   |
 | Reports and totals                             | Later   |
@@ -676,10 +678,21 @@ again, but a newer one is. While the Update downloads, a Downloading
 dialog shows its progress ("Downloading v0.4.0… 45%") and takes every key
 but `ctrl+c`. `esc` asks "Cancel the Update? (y/n)": `y` cancels it,
 keeping the version you have, and `n` or `esc` goes back to the progress,
-the download carrying on meanwhile. Once installed, Cronos starts again by
+the download carrying on meanwhile. Once installed, the dialog says it is
+getting the Release Notes, too late to cancel. Then Cronos starts again by
 itself in the same terminal with the same arguments, on Entries as usual,
 and says "Updated to v0.4.0" in Messages. A running Timer keeps running
 throughout.
+
+The Release Notes dialog opens the first time a newer version is opened on
+a machine, after any "Updated to …" Message, showing the Release Notes of
+every release since the version last opened there, newest first, rendered
+from Markdown. A fresh install shows none. It waits until no form, dialog
+or popup is open, and comes before an Update dialog. The list keys scroll
+it (`j`/`k`, `ctrl+d`/`ctrl+u`, `ctrl+f`/`ctrl+b`, `gg`/`G`), `esc` or
+`enter` closes it, and every other key is ignored. Release Notes are shown
+once per version; if they can't be fetched, they're tried again next
+launch.
 
 An error popup has a Continue button. `y` or `enter` continues
 (`esc` does too), and every other key is ignored until then.
