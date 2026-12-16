@@ -128,18 +128,23 @@ func (m Model) releaseNotesShown(press tea.KeyPressMsg) Model {
 	}
 	n := *m.notes
 	mv, ok := readMotion(press, &n.pendingG, n.height)
-	if ok {
-		count := len(n.lines)
-		switch {
-		case mv.top:
-			n.offset = 0
-		case mv.bottom:
-			n.offset = count
-		default:
-			n.offset += mv.rows
-		}
-		n.offset = min(max(n.offset, 0), max(count-n.height, 0))
+	m.notes = &n
+	switch {
+	case !ok:
+		return m
+	case mv.top:
+		return m.scrollNotesTo(0)
+	case mv.bottom:
+		return m.scrollNotesTo(len(n.lines))
 	}
+	return m.scrollNotesTo(n.offset + mv.rows)
+}
+
+// scrollNotesTo scrolls the open Release Notes to show line offset
+// first, kept inside them.
+func (m Model) scrollNotesTo(offset int) Model {
+	n := *m.notes
+	n.offset = min(max(offset, 0), max(len(n.lines)-n.height, 0))
 	m.notes = &n
 	return m
 }
