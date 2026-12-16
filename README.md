@@ -108,6 +108,10 @@ cd cronos-time-keeper
 make build        # binary at bin/cronos
 ```
 
+A binary from `make build` is a [Development build](#development-builds),
+which keeps its own config and database. To use Cronos from source with your
+real data, install a release or use `go install` instead.
+
 ### Updating
 
 ```sh
@@ -463,6 +467,10 @@ config file or database from an earlier version, in `.config\cronos\` or
 `.local\share\cronos\` under your profile, keeps being used until one
 exists at the new location.
 
+A [Development build](#development-builds) keeps its own
+`config-dev.toml` and `cronos-dev.db` in the same folders, and never uses
+the earlier Windows locations.
+
 To back up your data, copy the database file.
 
 ### Settings
@@ -518,6 +526,29 @@ make fmt      # gofmt
 make vet      # go vet
 make vulncheck  # govulncheck: known vulnerabilities in code Cronos calls
 ```
+
+### Development builds
+
+`make run` and `make build` make a **Development build**, and so does any
+build with no version at all, such as `go run ./cmd/cronos`. Every other
+build is a **Release build**: GitHub releases, `go install`, and a plain
+`go build` in a git checkout, which Go stamps with a version. Which kind a binary is gets fixed when it's built; no flag,
+setting or environment variable changes it.
+
+A Development build keeps its own config file and database, so work on
+Cronos never touches your real data. They sit beside the Release build's,
+in the folders listed under [Configuration](#configuration), and start
+empty or from defaults:
+
+| What     | Release build | Development build |
+| -------- | ------------- | ----------------- |
+| Config   | `config.toml` | `config-dev.toml` |
+| Database | `cronos.db`   | `cronos-dev.db`   |
+
+When working on Cronos, build with `make`, not a plain `go build` or
+`go install` from the repo: those make a Release build, which uses your
+real config and database. `make build VERSION=…` is still a Development
+build.
 
 Project layout:
 

@@ -21,8 +21,16 @@ import (
 // records.
 var version string
 
+// buildMarker is set to developmentMarker at build time, with -ldflags
+// "-X main.buildMarker=development", by make run and make build. Nothing at
+// run time can change it.
+var buildMarker string
+
+// developmentMarker is the buildMarker of a Development build.
+const developmentMarker = "development"
+
 func main() {
-	locs, err := paths.Default()
+	locs, err := paths.Default(buildType())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "cronos: %v\n", err)
 		os.Exit(1)
@@ -68,6 +76,16 @@ func buildVersion() string {
 		return info.Main.Version
 	}
 	return ""
+}
+
+// buildType is which kind of build this binary is: a Development build when
+// make marked it as one or it has no version at all, a Release build
+// otherwise. See docs/adr/0004-development-builds-keep-their-own-data.md.
+func buildType() paths.Build {
+	if buildMarker == developmentMarker || buildVersion() == "" {
+		return paths.Development
+	}
+	return paths.Release
 }
 
 // executable is the path of this binary with symlinks resolved, or "" if

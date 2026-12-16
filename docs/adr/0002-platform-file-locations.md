@@ -22,6 +22,10 @@ Cronos now locates both files per platform:
 The locations are still not a Cronos setting: there is no flag or config key
 for them, only the platform's own conventions.
 
+A Development build keeps its own `config-dev.toml` and `cronos-dev.db` in
+these same directories, without the earlier-Windows-install fallback; see
+ADR 0004.
+
 ## Considered Options
 
 - **Keep one fixed path everywhere**: simplest to document, but wrong for
