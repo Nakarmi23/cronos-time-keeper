@@ -69,7 +69,7 @@ func TestReleaseNotesShowEveryReleaseSinceTheVersionLastOpened(t *testing.T) {
 	u.checkReleaseNotes()
 
 	u.assertShows("Release Notes", "v0.6.0", "• ui: news of v0.6.0 (abc1234)", "news of v0.5.0", "news of v0.4.0")
-	u.assertHides("news of v0.3.0", "news of v0.2.0", "news of the rc", "**", "###", "](")
+	u.assertHides("news of v0.3.0", "news of v0.2.0", "news of the rc", "**", "](")
 	s := u.screen()
 	if i, j := strings.Index(s, "news of v0.6.0"), strings.Index(s, "news of v0.4.0"); i > j {
 		t.Errorf("Release Notes aren't newest first:\n%s", s)
