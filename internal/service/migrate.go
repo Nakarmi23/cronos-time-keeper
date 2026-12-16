@@ -80,6 +80,12 @@ var schemaMigrations = []string{
 		last_checked_at TEXT,
 		skipped_version TEXT
 	)`,
+	// 7: what update_state needs for Release Notes: the version last
+	// opened in the TUI, and the Release Notes an Update saved for the
+	// version it installed, shown at its first launch even offline.
+	`ALTER TABLE update_state ADD COLUMN last_opened_version TEXT;
+	ALTER TABLE update_state ADD COLUMN release_notes_version TEXT;
+	ALTER TABLE update_state ADD COLUMN release_notes TEXT`,
 }
 
 // migrate applies every migration newer than the database's schema version,
