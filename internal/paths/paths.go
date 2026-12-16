@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/Nakarmi23/cronos-time-keeper/internal/build"
 )
 
 // Platform is what locating the files reads from the machine, so the rules
@@ -24,25 +26,12 @@ type Platform struct {
 	Exists func(path string) bool
 }
 
-// Build is which kind of build is locating its files. See
-// docs/adr/0004-development-builds-keep-their-own-data.md.
-type Build int
-
-const (
-	// Release is a build meant for use, sharing one config file and
-	// database with every other Release build on the machine.
-	Release Build = iota
-	// Development is a build made while working on Cronos, which keeps
-	// its own config file and database beside the Release build's.
-	Development
-)
-
 // The directory Cronos keeps its files in.
 const appDir = "cronos"
 
 // files returns the names of b's config file and database.
-func (b Build) files() (config, database string) {
-	if b == Development {
+func files(b build.Type) (config, database string) {
+	if b == build.Development {
 		return "config-dev.toml", "cronos-dev.db"
 	}
 	return "config.toml", "cronos.db"
@@ -56,7 +45,7 @@ type Locations struct {
 
 // Default returns where b's config file and database live on this
 // machine.
-func Default(b Build) (Locations, error) {
+func Default(b build.Type) (Locations, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return Locations{}, fmt.Errorf("find home directory: %w", err)
@@ -74,12 +63,12 @@ func Default(b Build) (Locations, error) {
 }
 
 // Locate returns where b's config file and database live on p.
-func Locate(b Build, p Platform) Locations {
-	configFile, databaseFile := b.files()
+func Locate(b build.Type, p Platform) Locations {
+	configFile, databaseFile := files(b)
 	if p.GOOS == "windows" {
 		config := windowsJoin(appDataDir(p, "APPDATA", "Roaming"), appDir, configFile)
 		database := windowsJoin(appDataDir(p, "LOCALAPPDATA", "Local"), appDir, databaseFile)
-		if b == Development {
+		if b == build.Development {
 			// The old locations predate Development builds, so a
 			// Development build never falls back to them.
 			return Locations{Config: config, Database: database}

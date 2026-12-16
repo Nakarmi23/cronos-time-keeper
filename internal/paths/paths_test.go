@@ -3,6 +3,7 @@ package paths_test
 import (
 	"testing"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/build"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/paths"
 )
 
@@ -37,7 +38,7 @@ func assertLocations(t *testing.T, got paths.Locations, config, database string)
 func TestXDGDirectoriesAreUsedWhenAbsolute(t *testing.T) {
 	for _, goos := range []string{"linux", "darwin"} {
 		t.Run(goos, func(t *testing.T) {
-			got := paths.Locate(paths.Release, platform(goos, "/home/ann", map[string]string{
+			got := paths.Locate(build.Release, platform(goos, "/home/ann", map[string]string{
 				"XDG_CONFIG_HOME": "/xdg/config",
 				"XDG_DATA_HOME":   "/xdg/data",
 			}))
@@ -53,7 +54,7 @@ func TestUnsetOrRelativeXDGKeepsTheHomeDotFolders(t *testing.T) {
 	} {
 		for _, goos := range []string{"linux", "darwin"} {
 			t.Run(name+"/"+goos, func(t *testing.T) {
-				got := paths.Locate(paths.Release, platform(goos, "/home/ann", env))
+				got := paths.Locate(build.Release, platform(goos, "/home/ann", env))
 				assertLocations(t, got,
 					"/home/ann/.config/cronos/config.toml",
 					"/home/ann/.local/share/cronos/cronos.db")
@@ -72,7 +73,7 @@ var windowsEnv = map[string]string{
 }
 
 func TestWindowsUsesAppData(t *testing.T) {
-	got := paths.Locate(paths.Release, platform("windows", `C:\Users\ann`, windowsEnv))
+	got := paths.Locate(build.Release, platform("windows", `C:\Users\ann`, windowsEnv))
 
 	assertLocations(t, got,
 		`C:\Users\ann\AppData\Roaming\cronos\config.toml`,
@@ -100,14 +101,14 @@ func TestWindowsKeepsUsingFilesFromEarlierInstalls(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := paths.Locate(paths.Release, platform("windows", `C:\Users\ann`, windowsEnv, tt.files...))
+			got := paths.Locate(build.Release, platform("windows", `C:\Users\ann`, windowsEnv, tt.files...))
 			assertLocations(t, got, tt.config, tt.database)
 		})
 	}
 }
 
 func TestWindowsWithoutAppDataVariablesUsesTheProfileAppData(t *testing.T) {
-	got := paths.Locate(paths.Release, platform("windows", `C:\Users\ann`, nil))
+	got := paths.Locate(build.Release, platform("windows", `C:\Users\ann`, nil))
 
 	assertLocations(t, got, newWindowsConfig, newWindowsDatabase)
 }
@@ -134,7 +135,7 @@ func TestDevelopmentBuildKeepsItsOwnFilesBesideTheReleaseBuilds(t *testing.T) {
 	} {
 		for _, goos := range []string{"linux", "darwin"} {
 			t.Run(name+"/"+goos, func(t *testing.T) {
-				got := paths.Locate(paths.Development, platform(goos, "/home/ann", tt.env))
+				got := paths.Locate(build.Development, platform(goos, "/home/ann", tt.env))
 				assertLocations(t, got, tt.config, tt.database)
 			})
 		}
@@ -149,7 +150,7 @@ func TestWindowsDevelopmentBuildUsesOnlyAppData(t *testing.T) {
 	}
 	for name, files := range tests {
 		t.Run(name, func(t *testing.T) {
-			got := paths.Locate(paths.Development, platform("windows", `C:\Users\ann`, windowsEnv, files...))
+			got := paths.Locate(build.Development, platform("windows", `C:\Users\ann`, windowsEnv, files...))
 			assertLocations(t, got,
 				`C:\Users\ann\AppData\Roaming\cronos\config-dev.toml`,
 				`C:\Users\ann\AppData\Local\cronos\cronos-dev.db`)

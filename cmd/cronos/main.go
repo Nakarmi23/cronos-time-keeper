@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/build"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/cli"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/paths"
@@ -81,11 +82,11 @@ func buildVersion() string {
 // buildType is which kind of build this binary is: a Development build when
 // make marked it as one or it has no version at all, a Release build
 // otherwise. See docs/adr/0004-development-builds-keep-their-own-data.md.
-func buildType() paths.Build {
+func buildType() build.Type {
 	if buildMarker == developmentMarker || buildVersion() == "" {
-		return paths.Development
+		return build.Development
 	}
-	return paths.Release
+	return build.Release
 }
 
 // executable is the path of this binary with symlinks resolved, or "" if
