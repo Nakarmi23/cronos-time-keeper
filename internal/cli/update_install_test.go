@@ -44,6 +44,8 @@ type publishedRelease struct {
 	// badChecksum publishes a checksums.txt whose sum for the archive is
 	// wrong, as for a corrupted or tampered download.
 	badChecksum bool
+	// notes is the release's Release Notes, in Markdown.
+	notes string
 }
 
 // archiveName is the name GoReleaser gives the archive of tag for this OS
@@ -122,7 +124,7 @@ func newReleasesGitHub(t *testing.T, releases ...publishedRelease) *fakeGitHub {
 			for _, rel := range releases {
 				dl := gh.URL + "/download/" + rel.tag + "/"
 				list = append(list, releaseWithAssets{
-					release: stableRelease(rel.tag),
+					release: release{TagName: rel.tag, HTMLURL: releaseURL(rel.tag), Body: rel.notes},
 					Assets: []releaseAsset{
 						{Name: archiveName(rel.tag), BrowserDownloadURL: dl + archiveName(rel.tag)},
 						{Name: "checksums.txt", BrowserDownloadURL: dl + "checksums.txt"},
@@ -384,5 +386,89 @@ func TestUpdateIgnoresTheTUIsCheckSettingWindowAndSkippedVersion(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(exe); string(got) != "cronos v0.4.0" {
 		t.Errorf("executable holds %q, want the v0.4.0 binary", got)
+	}
+}
+
+// openedAs makes a database at dbPath in use, with a Client, last opened
+// in the TUI as version.
+func openedAs(t *testing.T, dbPath, version string) {
+	t.Helper()
+	svc, err := service.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	ctx := context.Background()
+	if _, err := svc.CreateClient(ctx, service.NewClient{Name: "Acme", Currency: "EUR"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RecordVersionOpened(ctx, version); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdateSavesTheReleaseNotesSinceTheVersionLastOpened(t *testing.T) {
+	gh := newReleasesGitHub(t,
+		publishedRelease{tag: "v0.5.0", binary: "cronos v0.5.0", notes: "### Features\n\n* reports"},
+		publishedRelease{tag: "v0.4.0", binary: "cronos v0.4.0", notes: "### Features\n\n* Updates"},
+		publishedRelease{tag: "v0.3.0", binary: "cronos v0.3.0", notes: "### Features\n\n* old news"},
+		publishedRelease{tag: "v0.2.0", binary: "cronos v0.2.0", notes: "### Features\n\n* older news"},
+	)
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "cronos.db")
+	// The TUI was last opened as v0.2.0, and v0.3.0 installed since by
+	// other means.
+	openedAs(t, dbPath, "v0.2.0")
+	exe := filepath.Join(t.TempDir(), "cronos")
+	if err := os.WriteFile(exe, []byte("current binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+
+	code := cli.Run([]string{"update"}, cli.Env{
+		Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr,
+		DBPath: dbPath, ConfigPath: filepath.Join(dir, "config.toml"),
+		Version: "v0.3.0", GitHubAPI: gh.URL, Executable: exe,
+	})
+
+	if code != 0 {
+		t.Fatalf("cronos update = %d, stderr %q", code, stderr.String())
+	}
+	svc, err := service.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	st, err := svc.UpdateState(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.ReleaseNotesVersion != "v0.5.0" {
+		t.Errorf("Release Notes saved for %q, want v0.5.0", st.ReleaseNotesVersion)
+	}
+	notes := st.ReleaseNotes
+	for _, want := range []string{"v0.5.0", "reports", "v0.4.0", "Updates", "v0.3.0", "old news"} {
+		if !strings.Contains(notes, want) {
+			t.Errorf("saved Release Notes lack %q:\n%s", want, notes)
+		}
+	}
+	if strings.Contains(notes, "older news") {
+		t.Errorf("saved Release Notes include v0.2.0's, opened before:\n%s", notes)
+	}
+	if i, j := strings.Index(notes, "reports"), strings.Index(notes, "Updates"); i > j {
+		t.Errorf("saved Release Notes aren't newest first:\n%s", notes)
+	}
+}
+
+func TestUpdateMakesNoDatabaseToSaveReleaseNotesIn(t *testing.T) {
+	gh := newReleasesGitHub(t, publishedRelease{tag: "v0.4.0", binary: "cronos v0.4.0", notes: "* Updates"})
+
+	r := runAsVersion(t, "v0.3.0", gh.URL, "update")
+
+	if r.code != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr: %s", r.code, r.stderr)
+	}
+	if _, err := os.Stat(r.dbPath); !os.IsNotExist(err) {
+		t.Errorf("cronos update made a database at %s", r.dbPath)
 	}
 }

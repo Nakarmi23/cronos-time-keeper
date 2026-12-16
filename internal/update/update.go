@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"golang.org/x/mod/semver"
@@ -68,12 +69,84 @@ func (c Checker) Check(ctx context.Context, current string) (*Release, error) {
 	return newest, nil
 }
 
+// ReleaseNotes is the Release Notes of every stable release after after
+// up to and including upTo, newest first, as one Markdown document with
+// each release under a heading naming its version. An after of "" means
+// upTo's alone. It is "" when no such release is published. Both are
+// versions from ReleaseVersion.
+func (c Checker) ReleaseNotes(ctx context.Context, after, upTo string) (string, error) {
+	releases, err := c.releases(ctx)
+	if err != nil {
+		return "", fmt.Errorf("getting Release Notes: %w", err)
+	}
+	var notes []apiRelease
+	for _, r := range releases {
+		inRange := semver.Compare(r.TagName, after) > 0 && semver.Compare(r.TagName, upTo) <= 0
+		if after == "" {
+			inRange = semver.Compare(r.TagName, upTo) == 0
+		}
+		if r.stable() && inRange {
+			notes = append(notes, r)
+		}
+	}
+	slices.SortFunc(notes, func(a, b apiRelease) int { return semver.Compare(b.TagName, a.TagName) })
+	var doc []string
+	for _, r := range notes {
+		doc = append(doc, r.notes())
+	}
+	return strings.Join(doc, "\n\n"), nil
+}
+
+// NotesStore keeps the Release Notes an Update saves for the version it
+// installed, so they show when that version is first opened, even offline.
+type NotesStore interface {
+	SaveReleaseNotes(ctx context.Context, version, notes string) error
+}
+
+// SaveReleaseNotes saves in store the Release Notes of the release tag,
+// just installed over current: those since the version the TUI was last
+// opened as, lastOpened, or else since current. It saves nothing when no
+// release in between has any published.
+func (c Checker) SaveReleaseNotes(ctx context.Context, store NotesStore, lastOpened, current, tag string) error {
+	notes, err := c.ReleaseNotes(ctx, notesAfter(lastOpened, current), tag)
+	if err != nil || notes == "" {
+		return err
+	}
+	return store.SaveReleaseNotes(ctx, tag, notes)
+}
+
+// notesAfter is the version the Release Notes of an Update from current
+// start after: lastOpened, the version the TUI was last opened as, when it
+// is older, since the Release Notes of versions installed since without
+// opening the TUI haven't been seen either, or else current.
+func notesAfter(lastOpened, current string) string {
+	if opened, ok := ReleaseVersion(lastOpened); ok && semver.Compare(opened, current) < 0 {
+		return opened
+	}
+	return current
+}
+
+// notes is r's Release Notes, under a heading naming its version unless
+// they start with one, as release-please writes them.
+func (r apiRelease) notes() string {
+	body := strings.TrimSpace(strings.ReplaceAll(r.Body, "\r\n", "\n"))
+	first, _, _ := strings.Cut(body, "\n")
+	if strings.HasPrefix(first, "#") && strings.Contains(first, strings.TrimPrefix(r.TagName, "v")) {
+		return body
+	}
+	if body == "" {
+		body = "No Release Notes were published for this release."
+	}
+	return "## " + r.TagName + "\n\n" + body
+}
+
 // apiRelease is the part of a release in GitHub's API that Cronos reads.
 type apiRelease struct {
 	TagName    string `json:"tag_name"`
 	HTMLURL    string `json:"html_url"`
 	Draft      bool   `json:"draft"`
 	Prerelease bool   `json:"prerelease"`
+	Body       string `json:"body"`
 	Assets     []struct {
 		Name               string `json:"name"`
 		BrowserDownloadURL string `json:"browser_download_url"`
