@@ -82,7 +82,10 @@ type Model struct {
 	// little faded towards its text, once the terminal says what that
 	// background is.
 	stripColor color.Color
-	svc        *service.Service
+	// lightBackground is whether the terminal's background is light, as
+	// it says when asked, or else taken to be dark.
+	lightBackground bool
+	svc             *service.Service
 	// dataChanged checks whether the data changed elsewhere since it last
 	// did, which tests replace.
 	dataChanged func(context.Context) (bool, error)
@@ -173,6 +176,7 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 	case tea.BackgroundColorMsg:
 		m.stripColor = lipgloss.Darken(msg.Color, 0.08)
+		m.lightBackground = !msg.IsDark()
 		if msg.IsDark() {
 			m.stripColor = lipgloss.Lighten(msg.Color, 0.12)
 		}

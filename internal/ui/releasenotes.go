@@ -86,8 +86,14 @@ type releaseNotes struct {
 	// markdown is the Release Notes in Markdown.
 	markdown string
 	open     bool
+	// lines is markdown rendered for width and light, a light terminal
+	// background or a dark one, as of the last fit: rendering takes too
+	// long to do for every message.
+	lines []string
+	width int
+	light bool
 	// offset is the first line in view, and height how many fit, as of
-	// the last view.
+	// the last fit.
 	offset, height int
 	pendingG       bool
 }
@@ -125,7 +131,7 @@ func (m Model) releaseNotesShown(press tea.KeyPressMsg) Model {
 	n := *m.notes
 	mv, ok := readMotion(press, &n.pendingG, n.height)
 	if ok {
-		count := len(markdownLines(n.markdown, m.notesWidth()))
+		count := len(n.lines)
 		switch {
 		case mv.top:
 			n.offset = 0
@@ -162,16 +168,20 @@ func (m Model) notesHeight() int {
 	return max(m.height-12, 3)
 }
 
-// fitNotes keeps the Release Notes' window inside them, at the height the
-// screen has room for.
+// fitNotes renders the Release Notes for the screen's width and
+// background, when either changed, and keeps their window inside them, at
+// the height the screen has room for.
 func (m Model) fitNotes() Model {
 	if m.notes == nil {
 		return m
 	}
 	n := *m.notes
+	if n.lines == nil || n.width != m.notesWidth() || n.light != m.lightBackground {
+		n.width, n.light = m.notesWidth(), m.lightBackground
+		n.lines = markdownLines(n.markdown, n.width, n.light)
+	}
 	n.height = m.notesHeight()
-	count := len(markdownLines(n.markdown, m.notesWidth()))
-	n.offset = min(max(n.offset, 0), max(count-n.height, 0))
+	n.offset = min(max(n.offset, 0), max(len(n.lines)-n.height, 0))
 	m.notes = &n
 	return m
 }
@@ -179,7 +189,7 @@ func (m Model) fitNotes() Model {
 // releaseNotesView is the Release Notes' dialog box.
 func (m Model) releaseNotesView() string {
 	n := m.notes
-	lines := markdownLines(n.markdown, m.notesWidth())
+	lines := n.lines
 	from, to := min(n.offset, len(lines)), min(n.offset+n.height, len(lines))
 	body := headerStyle.Render("Release Notes") + dimStyle.Render(" · new in "+n.version) + "\n\n" +
 		strings.Join(lines[from:to], "\n")
