@@ -554,6 +554,7 @@ Project layout:
 
 ```
 cmd/cronos/        entrypoint
+internal/build/    which kind of build a binary is (Release or Development)
 internal/cli/      Cobra commands
 internal/config/   config file loading and defaults
 internal/paths/    where the config file and database live on each platform
