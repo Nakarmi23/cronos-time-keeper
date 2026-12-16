@@ -22,6 +22,8 @@ type release struct {
 	HTMLURL    string `json:"html_url"`
 	Draft      bool   `json:"draft"`
 	Prerelease bool   `json:"prerelease"`
+	// Body is the release's Release Notes, in Markdown.
+	Body string `json:"body,omitempty"`
 }
 
 // stableRelease is a published, non-pre-release release tagged tag.

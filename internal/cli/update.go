@@ -1,14 +1,17 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 )
 
@@ -60,12 +63,40 @@ func (a *app) newUpdateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			a.saveReleaseNotes(cmd.Context(), checker, current, rel.Tag)
 			fmt.Fprintf(out, "Updated to %s\n", rel.Tag)
 			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&check, "check", false, "only report whether a newer release exists")
 	return cmd
+}
+
+// saveReleaseNotes saves the Release Notes of the release tag just
+// installed over current, for the TUI to show when it next opens, even
+// offline. It only writes to a database that exists already, so it
+// never makes one, such as for another user under sudo. Failing only
+// warns: the Update worked, and the TUI fetches the notes itself when
+// none are saved.
+func (a *app) saveReleaseNotes(ctx context.Context, checker update.Checker, current, tag string) {
+	if _, err := os.Stat(a.env.DBPath); err != nil {
+		return
+	}
+	err := func() error {
+		svc, err := service.Open(a.env.DBPath)
+		if err != nil {
+			return err
+		}
+		defer svc.Close()
+		st, err := svc.UpdateState(ctx)
+		if err != nil {
+			return err
+		}
+		return checker.SaveReleaseNotes(ctx, svc, st.LastOpenedVersion, current, tag)
+	}()
+	if err != nil {
+		warn(a.env.Stderr, "couldn't save the Release Notes of %s; Cronos fetches them when it next opens: %v", tag, err)
+	}
 }
 
 // progressLine shows how far a download of a release has got on one line
