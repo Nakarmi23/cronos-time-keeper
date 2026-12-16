@@ -97,3 +97,47 @@ func TestWritingUpdateStateIsNotADataChange(t *testing.T) {
 		t.Errorf("DataChanged() = %v, %v after writing Update state, want false", changed, err)
 	}
 }
+
+func TestTheLastVersionOpenedIsKeptAndClearsSavedReleaseNotes(t *testing.T) {
+	ctx := context.Background()
+	svc, path := openUpdateStateDB(t)
+
+	if err := svc.SaveReleaseNotes(ctx, "v0.5.0", "## v0.5.0\n\n* faster"); err != nil {
+		t.Fatalf("SaveReleaseNotes: %v", err)
+	}
+	st := mustUpdateState(t, svc)
+	if st.ReleaseNotesVersion != "v0.5.0" || st.ReleaseNotes != "## v0.5.0\n\n* faster" {
+		t.Errorf("UpdateState = %+v, want the Release Notes for v0.5.0 saved", st)
+	}
+
+	if err := svc.RecordVersionOpened(ctx, "v0.5.0"); err != nil {
+		t.Fatalf("RecordVersionOpened: %v", err)
+	}
+	svc.Close()
+
+	reopened, err := service.Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { reopened.Close() })
+	st = mustUpdateState(t, reopened)
+	want := service.UpdateState{LastOpenedVersion: "v0.5.0"}
+	if st != want {
+		t.Errorf("UpdateState after opening v0.5.0 = %+v, want %+v", st, want)
+	}
+}
+
+func TestHasDataTellsAFreshDatabaseFromOneInUse(t *testing.T) {
+	ctx := context.Background()
+	svc, _ := openUpdateStateDB(t)
+
+	if has, err := svc.HasData(ctx); err != nil || has {
+		t.Errorf("HasData() on a new database = %v, %v, want false", has, err)
+	}
+	if _, err := svc.CreateClient(ctx, service.NewClient{Name: "Acme", Currency: "EUR"}); err != nil {
+		t.Fatalf("CreateClient: %v", err)
+	}
+	if has, err := svc.HasData(ctx); err != nil || !has {
+		t.Errorf("HasData() with a Client = %v, %v, want true", has, err)
+	}
+}
