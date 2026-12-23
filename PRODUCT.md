@@ -384,6 +384,7 @@ Release Notes of every release since the version last opened there.
 | Config file for defaults (e.g. currency)       | Done    |
 | Platform file locations (XDG, AppData)         | Done    |
 | Development builds keep their own data         | Done    |
+| Development builds never Update                | Done    |
 | Add, list, show and edit Clients               | Done    |
 | Archive, restore and delete Clients            | Done    |
 | Add, list, show and edit Projects              | Done    |
@@ -514,6 +515,9 @@ A **Development build**, made by `make run` or `make build` or with no
 version at all, keeps its own `config-dev.toml` and `cronos-dev.db` in the
 same folders, starting empty or from defaults, and never opens a Release
 build's files. Which kind a build is gets fixed when it is built.
+A Development build never Updates: no check or offer in the TUI, no Release
+Notes, and `cronos update` (with or without `--check`) refuses and points to
+the GitHub releases page.
 
 On every start, `cronos` creates the file if it is missing and writes the
 default for any unset setting that has one; settings you have chosen are kept.

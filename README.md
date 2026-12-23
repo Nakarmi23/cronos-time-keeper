@@ -126,6 +126,10 @@ progress, then prints `Updated to vX.Y.Z`. You don't need to close the
 terminal UI first: on Windows the running copy is moved aside and removed
 on a later run. Your tracked time, Clients and Projects are never touched.
 
+A [Development build](#development-builds) never Updates: the terminal UI
+makes no check and shows no Release Notes, and `cronos update`, with or
+without `--check`, refuses and points to the GitHub releases page.
+
 - The terminal UI checks for a newer release when it opens, at most once a
   day, and offers it in a dialog: `y` updates, showing the download's
   progress, then Cronos starts again by itself in the same terminal, with
@@ -549,6 +553,12 @@ When working on Cronos, build with `make`, not a plain `go build` or
 `go install` from the repo: those make a Release build, which uses your
 real config and database. `make build VERSION=…` is still a Development
 build.
+
+A Development build never Updates, so the binary you're working on is never
+replaced: no Update check or offer, no Release Notes, and `cronos update`
+refuses. Install a release from the
+[GitHub releases page](https://github.com/Nakarmi23/cronos-time-keeper/releases)
+to Update.
 
 Project layout:
 

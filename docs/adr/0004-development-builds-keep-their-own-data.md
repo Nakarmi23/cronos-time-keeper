@@ -50,3 +50,6 @@ Release build's files.
   any release's.
 - Moving existing files to the development names is a one-time manual step,
   not app behaviour.
+- A Development build never Updates and never shows Release Notes, so the
+  binary being worked on is never replaced and a Release build's Update state
+  is never disturbed. See [ADR 0003](0003-update-from-github-releases.md).
