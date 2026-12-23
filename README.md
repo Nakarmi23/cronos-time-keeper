@@ -525,6 +525,7 @@ make test     # run the tests
 make fmt      # gofmt
 make vet      # go vet
 make vulncheck  # govulncheck: known vulnerabilities in code Cronos calls
+make dev-reset  # delete development config, database and .sandbox/
 ```
 
 ### Development builds
@@ -544,6 +545,13 @@ empty or from defaults:
 | -------- | ------------- | ----------------- |
 | Config   | `config.toml` | `config-dev.toml` |
 | Database | `cronos.db`   | `cronos-dev.db`   |
+
+`make dev-reset` throws away the Development build's files in one step:
+`config-dev.toml`, `cronos-dev.db` (with any SQLite sidecar files) and the
+gitignored `.sandbox/` folder. It succeeds whether or not those files exist
+and never touches the Release build's `config.toml` or `cronos.db`, so it is
+a safe way to start over after a messy debugging session or when another
+branch's migrations left the development database wrong.
 
 When working on Cronos, build with `make`, not a plain `go build` or
 `go install` from the repo: those make a Release build, which uses your
