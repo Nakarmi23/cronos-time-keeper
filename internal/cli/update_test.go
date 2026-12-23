@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/build"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/cli"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
@@ -99,7 +100,18 @@ func runAsVersion(t *testing.T, version, api string, args ...string) updateRun {
 
 // runAsVersionAt is runAsVersion with its executable at exe.
 func runAsVersionAt(t *testing.T, version, api, exe string, args ...string) updateRun {
+	return runAsBuild(t, build.Release, version, api, exe, args...)
+}
+
+// runAsBuild is runAsVersionAt for a build of typ. If exe does not yet
+// exist, it writes the current binary to it, as runAsVersion does.
+func runAsBuild(t *testing.T, typ build.Type, version, api, exe string, args ...string) updateRun {
 	t.Helper()
+	if _, err := os.Stat(exe); err != nil {
+		if err := os.WriteFile(exe, []byte("current binary"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	dbPath := filepath.Join(t.TempDir(), "data", "cronos.db")
 	var stdout, stderr bytes.Buffer
 	r := updateRun{executable: exe}
@@ -118,6 +130,7 @@ func runAsVersionAt(t *testing.T, version, api, exe string, args ...string) upda
 		Version:    version,
 		GitHubAPI:  api,
 		Executable: exe,
+		Build:      typ,
 	})
 	r.stdout, r.stderr = stdout.String(), stderr.String()
 	return r
@@ -211,16 +224,53 @@ func TestUpdateCheckAcceptsVersionWithoutV(t *testing.T) {
 func TestUpdateCheckRefusesDevBuild(t *testing.T) {
 	gh := newFakeGitHub(t, stableRelease("v0.4.0"))
 
-	r := runAsVersion(t, "", gh.URL, "update", "--check")
+	r := runAsBuild(t, build.Development, "", gh.URL, "cronos", "update", "--check")
 
 	if r.code != 1 {
 		t.Errorf("exit code = %d, want 1", r.code)
 	}
-	if !strings.Contains(r.stderr, "dev builds don't Update") {
-		t.Errorf("stderr does not explain that dev builds don't Update:\n%s", r.stderr)
+	if !strings.Contains(r.stderr, "Development builds don't Update") {
+		t.Errorf("stderr does not explain that Development builds don't Update:\n%s", r.stderr)
 	}
 	if n := gh.hits.Load(); n != 0 {
 		t.Errorf("contacted GitHub %d times, want 0", n)
+	}
+	assertBinaryUnchanged(t, r)
+}
+
+// TestADevelopmentBuildRefusesUpdate checks `cronos update` and
+// `cronos update --check` refuse in any Development build, whether it has
+// a release-looking version or none: exit 1, the refusal message, no
+// contact to GitHub, and a binary left unchanged.
+func TestADevelopmentBuildRefusesUpdate(t *testing.T) {
+	tests := map[string]struct {
+		version string
+	}{
+		"release-looking":    {version: "v0.3.0"},
+		"a git describe one": {version: "v0.3.0-27-g3c4ec8e"},
+		"no version":         {version: ""},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			for _, args := range [][]string{
+				{"update"},
+				{"update", "--check"},
+			} {
+				gh := newFakeGitHub(t, stableRelease("v0.4.0"))
+				r := runAsBuild(t, build.Development, tc.version, gh.URL, "cronos", args...)
+
+				if r.code != 1 {
+					t.Errorf("%s: exit code = %d, want 1", args, r.code)
+				}
+				if !strings.Contains(r.stderr, "Development builds don't Update") {
+					t.Errorf("%s: stderr does not explain that Development builds don't Update:\n%s", args, r.stderr)
+				}
+				if n := gh.hits.Load(); n != 0 {
+					t.Errorf("%s: contacted GitHub %d times, want 0", args, n)
+				}
+				assertBinaryUnchanged(t, r)
+			}
+		})
 	}
 }
 

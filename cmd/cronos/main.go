@@ -48,6 +48,7 @@ func main() {
 		Version:         buildVersion(),
 		GitHubAPI:       update.DefaultAPI,
 		Executable:      executable(),
+		Build:           buildType(),
 	})
 	// Only now that the TUI has restored the terminal and the database is
 	// closed does an Update's new version take this one's place.
@@ -121,6 +122,7 @@ func runTUI(svc *service.Service, cfg config.Config, configPath string) error {
 		Executable: executable(),
 		Relaunch:   func(tag string) { relaunchAs = tag },
 		UpdatedTo:  updatedTo,
+		Build:      buildType(),
 	})
 	_, err := tea.NewProgram(m).Run()
 	return err

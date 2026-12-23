@@ -15,9 +15,8 @@ import (
 	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 )
 
-// errDevBuild is why a build with no release version, such as one built
-// from source, refuses to Update.
-var errDevBuild = errors.New("this is a dev build with no release version, and dev builds don't Update; install a release from https://github.com/" + update.Repo + "/releases")
+// errDevBuild is why a Development build refuses to Update.
+var errDevBuild = errors.New("Development builds don't Update; run make update-sandbox to try Updates, or install a release from https://github.com/" + update.Repo + "/releases")
 
 // updateTimeout is how long `cronos update` waits for GitHub to list its
 // releases.
@@ -83,6 +82,7 @@ func (a *app) newUpdateCmd() *cobra.Command {
 // false for a dev build.
 func (a *app) updater(store update.Store) (update.Updater, bool) {
 	return update.New(update.Config{
+		Build:      a.env.Build,
 		Version:    a.env.Version,
 		API:        a.env.GitHubAPI,
 		Executable: a.env.Executable,

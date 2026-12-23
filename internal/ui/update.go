@@ -9,12 +9,18 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/build"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 )
 
 // Updates is what the TUI needs to offer an Update.
 type Updates struct {
-	// Version is this build's version. A build with none never checks.
+	// Build is whether this build is a Release or a Development one. Only
+	// a Release build checks; a Development one never does, whatever its
+	// version reports.
+	Build build.Type
+	// Version is this build's version. A build with no release version,
+	// such as a Development one, never checks.
 	Version string
 	// GitHubAPI is the base URL of GitHub's REST API, where releases are
 	// looked up.
@@ -33,7 +39,8 @@ type Updates struct {
 
 // WithUpdates makes m check for an Update and Release Notes when it
 // opens, as described by u, and say so when it was just updated. Without
-// it, or for a build with no release version, m never checks.
+// it, or for a Development build, or any other with no release version,
+// m never checks.
 func (m Model) WithUpdates(u Updates) Model {
 	m.updates = u
 	m.updater = nil
@@ -43,6 +50,7 @@ func (m Model) WithUpdates(u Updates) Model {
 		store = m.svc
 	}
 	updater, ok := update.New(update.Config{
+		Build:      u.Build,
 		Version:    u.Version,
 		API:        u.GitHubAPI,
 		Executable: u.Executable,

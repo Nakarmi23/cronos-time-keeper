@@ -286,8 +286,8 @@ func TestUpdateRefusesADevBuild(t *testing.T) {
 
 	r := runAsVersion(t, "", gh.URL, "update")
 
-	if r.code != 1 || !strings.Contains(r.stderr, "dev build") {
-		t.Errorf("exit %d, stderr %q; want 1 and an error saying dev builds don't Update", r.code, r.stderr)
+	if r.code != 1 || !strings.Contains(r.stderr, "Development builds don't Update") {
+		t.Errorf("exit %d, stderr %q; want 1 and an error saying Development builds don't Update", r.code, r.stderr)
 	}
 	if n := gh.hits.Load(); n != 0 {
 		t.Errorf("contacted GitHub %d times, want 0", n)
