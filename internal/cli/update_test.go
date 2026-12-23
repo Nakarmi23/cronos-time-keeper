@@ -98,20 +98,24 @@ func runAsVersion(t *testing.T, version, api string, args ...string) updateRun {
 	return runAsVersionAt(t, version, api, exe, args...)
 }
 
+// tempExe writes a current binary in a temp dir and returns its path.
+func tempExe(t *testing.T) string {
+	t.Helper()
+	exe := filepath.Join(t.TempDir(), "cronos")
+	if err := os.WriteFile(exe, []byte("current binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return exe
+}
+
 // runAsVersionAt is runAsVersion with its executable at exe.
 func runAsVersionAt(t *testing.T, version, api, exe string, args ...string) updateRun {
 	return runAsBuild(t, build.Release, version, api, exe, args...)
 }
 
-// runAsBuild is runAsVersionAt for a build of typ. If exe does not yet
-// exist, it writes the current binary to it, as runAsVersion does.
+// runAsBuild is runAsVersionAt for a build of typ.
 func runAsBuild(t *testing.T, typ build.Type, version, api, exe string, args ...string) updateRun {
 	t.Helper()
-	if _, err := os.Stat(exe); err != nil {
-		if err := os.WriteFile(exe, []byte("current binary"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
 	dbPath := filepath.Join(t.TempDir(), "data", "cronos.db")
 	var stdout, stderr bytes.Buffer
 	r := updateRun{executable: exe}
@@ -224,7 +228,7 @@ func TestUpdateCheckAcceptsVersionWithoutV(t *testing.T) {
 func TestUpdateCheckRefusesDevBuild(t *testing.T) {
 	gh := newFakeGitHub(t, stableRelease("v0.4.0"))
 
-	r := runAsBuild(t, build.Development, "", gh.URL, "cronos", "update", "--check")
+	r := runAsBuild(t, build.Development, "", gh.URL, tempExe(t), "update", "--check")
 
 	if r.code != 1 {
 		t.Errorf("exit code = %d, want 1", r.code)
@@ -257,7 +261,7 @@ func TestADevelopmentBuildRefusesUpdate(t *testing.T) {
 				{"update", "--check"},
 			} {
 				gh := newFakeGitHub(t, stableRelease("v0.4.0"))
-				r := runAsBuild(t, build.Development, tc.version, gh.URL, "cronos", args...)
+				r := runAsBuild(t, build.Development, tc.version, gh.URL, tempExe(t), args...)
 
 				if r.code != 1 {
 					t.Errorf("%s: exit code = %d, want 1", args, r.code)
