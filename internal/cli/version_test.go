@@ -10,19 +10,19 @@ import (
 	"github.com/Nakarmi23/cronos-time-keeper/internal/cli"
 )
 
-// versionOutput runs the cronos root command with args against a fresh,
-// migrated database in a temp dir, capturing its output and exit code
-// exactly as it would be for this build's Version and Build. A run with no
-// database is left behind, since --version opens none.
-func versionOutput(t *testing.T, dbPath, configPath string, vstring string, buildType build.Type, args ...string) (string, int) {
+// versionOutput runs the cronos root command with args, capturing its stdout
+// and exit code as they would be for a build with this version and type. It
+// opens no database, since --version needs none; the paths only fill cli.Env.
+func versionOutput(t *testing.T, vstring string, buildType build.Type, args ...string) (string, int) {
 	t.Helper()
+	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
 	code := cli.Run(args, cli.Env{
 		Stdin:      strings.NewReader(""),
 		Stdout:     &stdout,
 		Stderr:     &stderr,
-		DBPath:     dbPath,
-		ConfigPath: configPath,
+		DBPath:     filepath.Join(dir, "cronos.db"),
+		ConfigPath: filepath.Join(dir, "config.toml"),
 		Version:    vstring,
 		Build:      buildType,
 		GitHubAPI:  "",
@@ -32,9 +32,6 @@ func versionOutput(t *testing.T, dbPath, configPath string, vstring string, buil
 }
 
 func TestVersionPrintsBuildDesignation(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "data", "cronos.db")
-	configPath := filepath.Join(filepath.Dir(dbPath), "config", "config.toml")
-
 	tests := []struct {
 		name      string
 		version   string
@@ -63,7 +60,7 @@ func TestVersionPrintsBuildDesignation(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			stdout, code := versionOutput(t, dbPath, configPath, tc.version, tc.buildType, "--version")
+			stdout, code := versionOutput(t, tc.version, tc.buildType, "--version")
 
 			if code != 0 {
 				t.Errorf("exit code = %d, want 0", code)
