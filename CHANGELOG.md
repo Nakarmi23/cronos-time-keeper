@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.4.0](https://github.com/Nakarmi23/cronos-time-keeper/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **build:** say so in the header and --version on Development builds ([04a5798](https://github.com/Nakarmi23/cronos-time-keeper/commit/04a5798b9ae5c66d5d268182fc576a1c3c704ca2))
+* **cli:** install the newest release with cronos update ([2630a6d](https://github.com/Nakarmi23/cronos-time-keeper/commit/2630a6daa6482373fe79dc8dfcd0aa279412693b)), refs [#164](https://github.com/Nakarmi23/cronos-time-keeper/issues/164)
+* **cli:** save the Release Notes after cronos update ([6b3782c](https://github.com/Nakarmi23/cronos-time-keeper/commit/6b3782c695aab20f56f55c8202d65b3ee45770be))
+* **cli:** show whether an Update is available with cronos update --check ([226fafb](https://github.com/Nakarmi23/cronos-time-keeper/commit/226fafb7f0d38cb1ffbb6baece727ab84efa0589)), refs [#168](https://github.com/Nakarmi23/cronos-time-keeper/issues/168)
+* **install:** update an existing Cronos on Windows with update.ps1 ([35a22e0](https://github.com/Nakarmi23/cronos-time-keeper/commit/35a22e046f2ad5d56de9cf4b1eb7e3ed9886cbae)), refs [#171](https://github.com/Nakarmi23/cronos-time-keeper/issues/171)
+* **install:** update an existing Cronos with update.sh ([#179](https://github.com/Nakarmi23/cronos-time-keeper/issues/179)) ([24f344d](https://github.com/Nakarmi23/cronos-time-keeper/commit/24f344d72b0eea27c611b825ab26affcee9958f0)), refs [#170](https://github.com/Nakarmi23/cronos-time-keeper/issues/170)
+* **paths:** keep Development builds' config and database apart ([81d023f](https://github.com/Nakarmi23/cronos-time-keeper/commit/81d023f8fe3048f34b8e60c6ee11862ff56d252c)), refs [#189](https://github.com/Nakarmi23/cronos-time-keeper/issues/189)
+* **service:** keep the last version opened and saved Release Notes ([9751995](https://github.com/Nakarmi23/cronos-time-keeper/commit/9751995e810b4f514d013f396cef27b6b3799fc2))
+* **service:** keep Update state in the database ([b0f5e0d](https://github.com/Nakarmi23/cronos-time-keeper/commit/b0f5e0ddfb6101d99febf71c0f0eb9b5f6221f43))
+* **ui:** offer an Update when the TUI opens ([9073918](https://github.com/Nakarmi23/cronos-time-keeper/commit/90739180cbc5f866f9856348bdde8d237d02e3fb)), refs [#165](https://github.com/Nakarmi23/cronos-time-keeper/issues/165)
+* **ui:** scroll the Release Notes with the mouse wheel ([e7c736b](https://github.com/Nakarmi23/cronos-time-keeper/commit/e7c736b6f82a614692fd54ddf7e403967e9fac21)), refs [#184](https://github.com/Nakarmi23/cronos-time-keeper/issues/184)
+* **ui:** show Release Notes after a version change ([3042291](https://github.com/Nakarmi23/cronos-time-keeper/commit/3042291c800a026f169b2efc75017f379ab56e39))
+* **ui:** show Update progress, allow cancelling, and relaunch ([ab9f52a](https://github.com/Nakarmi23/cronos-time-keeper/commit/ab9f52adc5e2d51cd0acf20e4544d8c9602add0d)), refs [#166](https://github.com/Nakarmi23/cronos-time-keeper/issues/166)
+* **update:** give Development builds no Updater ([76a8176](https://github.com/Nakarmi23/cronos-time-keeper/commit/76a8176579ea7b4ee5bed92a8eb6c0f45ab52e12))
+* **update:** skip the TUI check and refuse cronos update in Development builds ([fc5505d](https://github.com/Nakarmi23/cronos-time-keeper/commit/fc5505d35115697a1244a0f9ad08a22cbc70b08c))
+
+
+### Bug Fixes
+
+* **install:** leave the user PATH alone when the folder is on the system PATH ([976dea0](https://github.com/Nakarmi23/cronos-time-keeper/commit/976dea020678414c7a8aebdbcbda251003023cf0))
+* **install:** replace a running cronos.exe on Windows ([3b7b2b4](https://github.com/Nakarmi23/cronos-time-keeper/commit/3b7b2b49249e6ff1988b1058badd52476fbd5940))
+* **install:** surface a failed restore and test install while .old is locked ([b7599a7](https://github.com/Nakarmi23/cronos-time-keeper/commit/b7599a753559b7dc5c44b376b9af9716a2c1cb51))
+* **service:** suggest cronos update when the database is newer than the build ([76831c1](https://github.com/Nakarmi23/cronos-time-keeper/commit/76831c1fc23041613d9361b0cb2e6adb88d14c2b))
+* **update:** point Development builds at the releases page only ([b8ab475](https://github.com/Nakarmi23/cronos-time-keeper/commit/b8ab475128fbd8ad37ec7eac371adf7c134826c1))
+
+
+### Build and Dependencies
+
+* **deps:** bump the go-modules group with 2 updates ([c5efef1](https://github.com/Nakarmi23/cronos-time-keeper/commit/c5efef191b98166dfca880466a0fb90dc6a86cc8))
+* **deps:** bump the go-modules group with 3 updates ([16d7e7c](https://github.com/Nakarmi23/cronos-time-keeper/commit/16d7e7ce7b202b160fd6f1c04a892fc5b2f33a45))
+* **go:** require Go 1.26.12 for standard library security fixes ([3013faa](https://github.com/Nakarmi23/cronos-time-keeper/commit/3013faa5a5921836120c7e0329c6b5c129a2ad58))
+* **release:** mark release archive names as a contract with installed copies ([3373b3c](https://github.com/Nakarmi23/cronos-time-keeper/commit/3373b3c5129ccacc7c40fc4e3fa6ca21fb57191f))
+
 ## [0.3.0](https://github.com/Nakarmi23/cronos-time-keeper/compare/v0.2.1...v0.3.0) (2026-12-06)
 
 
