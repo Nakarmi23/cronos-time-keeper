@@ -523,6 +523,12 @@ the GitHub releases page. It also says it is a Development build, with a dim
 in `cronos --version` (or just `dev` when it has no version), so you're always
 clear which data is on screen.
 
+`make dev-reset` throws away the Development build's files in one step —
+`config-dev.toml`, `cronos-dev.db` (with any SQLite sidecar files) and the
+gitignored `.sandbox/` folder — without touching the Release build's data,
+making it a safe way to start over after a messy debugging session or when
+another branch's migrations left the development database wrong.
+
 On every start, `cronos` creates the file if it is missing and writes the
 default for any unset setting that has one; settings you have chosen are kept.
 Commands that only print (`--help`, `--version`, `completion` and Tab

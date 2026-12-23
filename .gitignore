@@ -16,5 +16,8 @@
 # /brag launch-video output
 brag-output*/
 
+# Sandbox: deleted by `make dev-reset`
+/.sandbox/
+
 # Ralph loop state: logs, plans, pid files (config in .ralph/ is committed)
 /.ralph/state/
