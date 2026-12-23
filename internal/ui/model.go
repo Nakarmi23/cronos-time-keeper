@@ -15,6 +15,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/build"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
@@ -485,6 +486,9 @@ func (m Model) form() string {
 func (m Model) statusBar() string {
 	sep := dimStyle.Render(" · ")
 	bar := appNameStyle.Render("Cronos") + sep + "Track" + sep
+	if m.updates.Build == build.Development {
+		bar = appNameStyle.Render("Cronos") + " " + dimStyle.Render("dev") + sep + "Track" + sep
+	}
 	timer := m.timerStatus()
 	badge := ""
 	if kind, ok := m.history.worstUnseen(); ok {

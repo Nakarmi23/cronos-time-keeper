@@ -48,7 +48,7 @@ type Env struct {
 	Executable string
 	// Build is whether this build is a Release or a Development one. main
 	// passes buildType(). Only a Release build Updates; a Development one
-	// refuses, whatever its version reports.
+	// refuses, whatever its version reports, and says so in --version.
 	Build build.Type
 }
 
@@ -152,6 +152,8 @@ func (a *app) newRootCmd() *cobra.Command {
 	version := a.env.Version
 	if version == "" {
 		version = "dev"
+	} else if a.env.Build == build.Development {
+		version += " (development build)"
 	}
 	root := &cobra.Command{
 		Use:               "cronos",

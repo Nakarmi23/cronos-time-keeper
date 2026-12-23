@@ -17,7 +17,7 @@ import (
 type Updates struct {
 	// Build is whether this build is a Release or a Development one. Only
 	// a Release build checks; a Development one never does, whatever its
-	// version reports.
+	// version reports, and shows a dev tag in the header.
 	Build build.Type
 	// Version is this build's version. A build with no release version,
 	// such as a Development one, never checks.
