@@ -16,7 +16,7 @@ import (
 )
 
 // errDevBuild is why a Development build refuses to Update.
-var errDevBuild = errors.New("Development builds don't Update; run make update-sandbox to try Updates, or install a release from https://github.com/" + update.Repo + "/releases")
+var errDevBuild = errors.New("Development builds don't Update; run make update-sandbox to try Updates, or install a release from https://github.com/" + update.Repo + "/releases") //nolint:staticcheck // "Development build" is a defined term, capitalised on purpose
 
 // updateTimeout is how long `cronos update` waits for GitHub to list its
 // releases.
