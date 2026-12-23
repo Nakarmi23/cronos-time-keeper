@@ -544,14 +544,14 @@ Cronos never touches your real data. They sit beside the Release build's,
 in the folders listed under [Configuration](#configuration), and start
 empty or from defaults:
 
-A Development build says so, with a dim `dev` tag after the app name in
-the TUI's status bar and `(development build)` in `cronos --version`, so
-you're always clear which data is on screen.
-
 | What     | Release build | Development build |
 | -------- | ------------- | ----------------- |
 | Config   | `config.toml` | `config-dev.toml` |
 | Database | `cronos.db`   | `cronos-dev.db`   |
+
+A Development build says so, with a dim `dev` tag after the app name in
+the TUI's status bar and `(development build)` in `cronos --version`, so
+you're always clear which data is on screen.
 
 When working on Cronos, build with `make`, not a plain `go build` or
 `go install` from the repo: those make a Release build, which uses your
