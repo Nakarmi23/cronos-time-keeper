@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/build"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/update/updatetest"
 )
@@ -79,6 +80,19 @@ func TestABuildWithNoReleaseVersionHasNoUpdater(t *testing.T) {
 		if _, ok := update.New(update.Config{Version: version}); ok {
 			t.Errorf("New(%q) reported a release version", version)
 		}
+	}
+}
+
+func TestADevelopmentBuildHasNoUpdater(t *testing.T) {
+	for _, version := range []string{"", "dev", "v0.3.0-27-g3c4ec8e", "v0.3.0"} {
+		if _, ok := update.New(update.Config{Build: build.Development, Version: version}); ok {
+			t.Errorf("New(build=%v, %q) reported an Updater", build.Development, version)
+		}
+	}
+
+	// A Release build with a release-looking version still gets one.
+	if _, ok := update.New(update.Config{Build: build.Release, Version: "0.3.0"}); !ok {
+		t.Error("New(build=Release, \"0.3.0\") reported no Updater")
 	}
 }
 

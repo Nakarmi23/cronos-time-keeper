@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/build"
 	"golang.org/x/mod/semver"
 )
 
@@ -48,6 +49,10 @@ type Store interface {
 
 // Config is what an Updater is made from.
 type Config struct {
+	// Build is whether the build this Updater is made for is a Release or
+	// a Development build. Only a Release build gets one, however its
+	// version reports.
+	Build build.Type
 	// Version is this build's version, as it reports it.
 	Version string
 	// API is the base URL of GitHub's REST API, where releases are looked
@@ -85,8 +90,12 @@ const checkInterval = 24 * time.Hour
 const saveNotesTimeout = 10 * time.Second
 
 // New is the Updater for the build c describes. It reports false for a
-// build with no release version, such as a dev build: those never Update.
+// Development build, and for any other build with no release version:
+// those never Update.
 func New(c Config) (Updater, bool) {
+	if c.Build == build.Development {
+		return Updater{}, false
+	}
 	current, ok := ReleaseVersion(c.Version)
 	if !ok {
 		return Updater{}, false
