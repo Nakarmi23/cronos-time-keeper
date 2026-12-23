@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/build"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/update"
@@ -45,6 +46,10 @@ type Env struct {
 	// Update replaces. Copies of it an earlier Update left aside are
 	// removed when a run starts.
 	Executable string
+	// Build is whether this build is a Release or a Development one. main
+	// passes buildType(). Only a Release build Updates; a Development one
+	// refuses, whatever its version reports.
+	Build build.Type
 }
 
 // Run executes the command tree with args (without the program name) and
