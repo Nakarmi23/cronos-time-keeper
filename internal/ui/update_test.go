@@ -457,7 +457,10 @@ func aDayLater(t *testing.T, svc *service.Service) {
 
 func TestADevelopmentBuildOpensWithNoUpdateOfferAndNoReleaseNotes(t *testing.T) {
 	gh := releasesWithNotes(t)
-	u := launchWith(t, newService(t), config.Config{DefaultCurrency: "EUR"})
+	// Last opened at v0.2.0, so a Release build at v0.3.0 would show notes.
+	svc := inUse(t, newService(t), "v0.2.0")
+	before := mustUpdateStateOf(t, svc)
+	u := launchWith(t, svc, config.Config{DefaultCurrency: "EUR"})
 	u.m = u.m.(ui.Model).WithUpdates(ui.Updates{
 		Build:      build.Development,
 		Version:    "0.3.0",
@@ -469,4 +472,10 @@ func TestADevelopmentBuildOpensWithNoUpdateOfferAndNoReleaseNotes(t *testing.T) 
 	u.open()
 
 	u.assertHides("Update available", "Release Notes")
+	if gh.Hits() != 0 {
+		t.Errorf("a Development build contacted GitHub %d times", gh.Hits())
+	}
+	if after := mustUpdateStateOf(t, svc); after != before {
+		t.Errorf("a Development build changed the Update state: %+v, was %+v", after, before)
+	}
 }
