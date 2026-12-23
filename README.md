@@ -223,7 +223,7 @@ The full lists are below: [Commands](#commands),
 | Command                            | What it does |
 | ---------------------------------- | ------------ |
 | `cronos`                           | Open the TUI |
-| `cronos --version`                 | Print the version |
+| `cronos --version`                 | Print the version, with `(development build)` added on a Development build (or `dev` when it has none) |
 | `cronos start [project]`           | Start the Timer, on a Project or with no Project. `-d` sets the Description, `--at` starts it earlier today, `--billable`/`--no-billable` override Billable. If a Timer is running, it switches, asking for the old one's Description first if it has none (`--stop-description` in scripts) |
 | `cronos stop`                      | Stop the Timer. `--at` stops it earlier today, `-d` sets the Description (needed when it has none) |
 | `cronos status`                    | Show the running Timer and how long it has run |
@@ -543,6 +543,10 @@ A Development build keeps its own config file and database, so work on
 Cronos never touches your real data. They sit beside the Release build's,
 in the folders listed under [Configuration](#configuration), and start
 empty or from defaults:
+
+A Development build says so, with a dim `dev` tag after the app name in
+the TUI's status bar and `(development build)` in `cronos --version`, so
+you're always clear which data is on screen.
 
 | What     | Release build | Development build |
 | -------- | ------------- | ----------------- |

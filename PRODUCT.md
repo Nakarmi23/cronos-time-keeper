@@ -385,6 +385,7 @@ Release Notes of every release since the version last opened there.
 | Platform file locations (XDG, AppData)         | Done    |
 | Development builds keep their own data         | Done    |
 | Development builds never Update                | Done    |
+| Development builds say so (dev tag, --version) | Done    |
 | Add, list, show and edit Clients               | Done    |
 | Archive, restore and delete Clients            | Done    |
 | Add, list, show and edit Projects              | Done    |
@@ -441,7 +442,7 @@ Release Notes of every release since the version last opened there.
 | Command                       | What it does                                   |
 | ----------------------------- | ---------------------------------------------- |
 | `cronos`                      | Open the TUI                                   |
-| `cronos --version`            | Print the version of Cronos                    |
+| `cronos --version`            | Print the version of Cronos, with `(development build)` on a Development build (or `dev` when it has none) |
 | `cronos start [project]`      | Start the Timer, on a Project or with no Project (`-d` Description, `--at` an earlier time today, `--billable`/`--no-billable`); switches if one is running, asking for its Description first when it has none (`--stop-description` in scripts) |
 | `cronos stop`                 | Stop the Timer (`--at` an earlier time today, `-d` a Description, needed when it has none) |
 | `cronos status`               | Show the running Timer and how long it has run |
@@ -517,7 +518,10 @@ same folders, starting empty or from defaults, and never opens a Release
 build's files. Which kind a build is gets fixed when it is built.
 A Development build never Updates: no check or offer in the TUI, no Release
 Notes, and `cronos update` (with or without `--check`) refuses and points to
-the GitHub releases page.
+the GitHub releases page. It also says it is a Development build, with a dim
+`dev` tag in the TUI's status bar and `(development build)` after the version
+in `cronos --version` (or just `dev` when it has no version), so you're always
+clear which data is on screen.
 
 On every start, `cronos` creates the file if it is missing and writes the
 default for any unset setting that has one; settings you have chosen are kept.
