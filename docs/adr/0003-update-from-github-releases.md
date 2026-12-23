@@ -6,7 +6,9 @@ downloads the release archive for its OS and CPU, verifies it against the
 release's `checksums.txt`, replaces its own binary and starts again.
 `cronos update` does the same on demand. This applies to every build that
 knows its version, including `go install` builds, which are replaced by the
-release binary; versionless source builds never check.
+release binary; versionless source builds never check. Development builds
+never Update whatever their version; see
+[ADR 0004](0004-development-builds-keep-their-own-data.md).
 
 Users installed Cronos from a script, an archive or `go install`, and there
 is no package manager to lean on, so without this most copies would stay on

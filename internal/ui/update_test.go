@@ -13,6 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/Nakarmi23/cronos-time-keeper/internal/build"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/config"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/service"
 	"github.com/Nakarmi23/cronos-time-keeper/internal/ui"
@@ -452,4 +453,20 @@ func aDayLater(t *testing.T, svc *service.Service) {
 	if err := svc.RecordUpdateCheck(context.Background(), time.Now().Add(-25*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestADevelopmentBuildOpensWithNoUpdateOfferAndNoReleaseNotes(t *testing.T) {
+	gh := releasesWithNotes(t)
+	u := launchWith(t, newService(t), config.Config{DefaultCurrency: "EUR"})
+	u.m = u.m.(ui.Model).WithUpdates(ui.Updates{
+		Build:      build.Development,
+		Version:    "0.3.0",
+		GitHubAPI:  gh.URL,
+		Executable: install(t).path,
+		Relaunch:   func(tag string) { u.relaunched = append(u.relaunched, tag) },
+	})
+
+	u.open()
+
+	u.assertHides("Update available", "Release Notes")
 }
